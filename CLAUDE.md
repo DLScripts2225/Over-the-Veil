@@ -13,6 +13,7 @@ Do NOT read: `.godot/`, `bin/`, `obj/`, `*.import`, `*.uid`.
 ## Layout
 - `Scripts/Core` pure C# (no Godot types): UnitRoster, GameState, math, morale, data records.
 - `Scripts/Campaign`, `Scripts/Battle`, `Scripts/Magic` — simulation (pure C#) + `*View`/`*Node` presentation classes.
+- `Scripts/App` — autoload `Game` (GameStateNode) + SceneRouter (all scene paths).
 - `Scripts/UI` — Godot Control code. `Scenes/` — minimal `.tscn` (root node + script); build geometry in C#.
 
 ## Rules
