@@ -1,0 +1,14 @@
+# Godot
+.godot/
+.import/
+export_presets.cfg
+*.translation
+# .NET
+bin/
+obj/
+*.user
+.vs/
+.vscode/
+mono_crash.*
+# Claude local
+.claude/settings.local.json

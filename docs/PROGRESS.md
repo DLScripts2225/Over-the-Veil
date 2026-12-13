@@ -1,0 +1,15 @@
+# Progress
+
+Current phase: **Phase 1 — not started**
+
+| Phase | Status | Notes |
+|---|---|---|
+| 0 Repo + skeleton | done | Folders, csproj, project.godot, docs, Claude settings |
+| 1 Scaffold, Roster & State Flow | todo | `docs/prompts/phase1.md` |
+| 2 Western Front Campaign Map | todo | `docs/prompts/phase2.md` |
+| 3 Tactical Trench Battle Core | todo | `docs/prompts/phase3.md` |
+| 4 Spells, Traits & Polish | todo | `docs/prompts/phase4.md` |
+
+## Log
+<!-- Newest first. One or two lines per session: what changed, what's next, known issues. -->
+- 2026-12-13: Repo skeleton created. .NET 8 SDK must be installed before `dotnet build` works.

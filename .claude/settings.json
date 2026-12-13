@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dotnet build:*)",
+      "Bash(dotnet restore:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
+    ],
+    "deny": [
+      "Read(./.godot/**)",
+      "Read(./bin/**)",
+      "Read(./obj/**)",
+      "Read(./**/*.import)",
+      "Read(./**/*.uid)"
+    ]
+  }
+}
