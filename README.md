@@ -4,7 +4,7 @@ Supernatural WWI Western Front strategy prototype — turn-based campaign + real
 
 ## Requirements
 - Godot 4.8 .NET (mono)
-- .NET 8 SDK or newer
+- .NET 10 SDK
 
 ## Build
 ```

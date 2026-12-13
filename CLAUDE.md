@@ -1,7 +1,7 @@
 # Over the Veil — Claude guide
 
 Supernatural WWI Western Front strategy game. Turn-based campaign map + real-time-with-pause trench battles.
-Godot 4.8 .NET (C#, net8.0). Zero external assets: all visuals procedural.
+Godot 4.8 .NET (C#, net10.0). Zero external assets: all visuals procedural.
 
 ## Read only what the task needs
 - `docs/PROGRESS.md` — current phase + what's done. Read first, update at end of each task.
