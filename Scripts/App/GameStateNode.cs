@@ -52,13 +52,13 @@ public partial class GameStateNode : Node
 
         State.PendingBattle = null; // triggers showcase battle in BattleScreen
         SceneRouter.GoToBattle(this);
-        await WaitFrames(10);
+        await WaitFrames(30); // let volumetric fog / SSIL temporal accumulation settle
 
         if (GetTree().CurrentScene is BattleScreen battle)
         {
             var cam = battle.GetRtsCamera();
             cam.SetView(new Vector3(0f, 1.5f, 0f), 68f, 30f, -18f);
-            await WaitFrames(5);
+            await WaitFrames(20);
             SaveShot(System.IO.Path.Combine(outDir, "02_battlefield_overview.png"));
 
             cam.SetView(new Vector3(-7.5f, 1.0f, -31.5f), 9.5f, 19f, 26f);
@@ -68,6 +68,14 @@ public partial class GameStateNode : Node
             cam.SetView(new Vector3(5.5f, 1.2f, 32f), 11f, 20f, 154f);
             await WaitFrames(5);
             SaveShot(System.IO.Path.Combine(outDir, "04_units_zoom_central.png"));
+
+            cam.SetView(new Vector3(3f, 0.0f, -15f), 7.5f, 28f, 20f);
+            await WaitFrames(20);
+            SaveShot(System.IO.Path.Combine(outDir, "05_trench_closeup.png"));
+
+            cam.SetView(new Vector3(-22f, 1.5f, 0f), 14f, 22f, 200f);
+            await WaitFrames(20);
+            SaveShot(System.IO.Path.Combine(outDir, "06_objective_flag.png"));
         }
 
         GD.Print($"[Over the Veil] Saved screenshots to {outDir}");

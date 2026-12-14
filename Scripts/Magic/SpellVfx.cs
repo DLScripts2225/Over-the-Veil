@@ -5,24 +5,40 @@ using OverTheVeil.UI;
 
 namespace OverTheVeil.Magic;
 
-/// <summary>Procedural 3D spell VFX (emissive arcane rings + GPU particles) and targeting reticle.</summary>
+/// <summary>
+/// Diegetic spell VFX: a scorched sigil decal burned into the mud whose rune lines glow faintly,
+/// a hovering HDR Aether core (the only thing bright enough to bloom), drifting embers and smoke.
+/// The aiming reticle is a faint painted ring decal rather than a neon torus.
+/// </summary>
 public partial class SpellVfx : Node3D
 {
-    private readonly List<(Node3D Root, float Remaining)> _effects = new();
-    private MeshInstance3D _reticle = null!;
+    private sealed class Effect
+    {
+        public required Node3D Root;
+        public required Decal Sigil;
+        public required MeshInstance3D Core;
+        public required OmniLight3D Light;
+        public required GpuParticles3D Embers;
+        public float Remaining;
+        public float Total;
+        public float Phase;
+    }
+
+    private readonly List<Effect> _effects = new();
+    private Decal _reticle = null!;
 
     public override void _Ready()
     {
-        _reticle = new MeshInstance3D
+        _reticle = new Decal
         {
-            Mesh = new TorusMesh { InnerRadius = 0.92f, OuterRadius = 1.0f },
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = UiKit.Veil,
-                EmissionEnabled = true,
-                Emission = UiKit.Veil,
-                EmissionEnergyMultiplier = 1.4f,
-            },
+            TextureAlbedo = DecalTextures.Reticle(),
+            TextureEmission = DecalTextures.Reticle(),
+            Modulate = new Color(UiKit.Veil, 0.7f),
+            EmissionEnergy = 0.3f,
+            AlbedoMix = 0.6f,
+            UpperFade = 0.3f,
+            CullMask = 1,
+            LowerFade = 0.3f,
             Visible = false,
         };
         AddChild(_reticle);
@@ -32,76 +48,105 @@ public partial class SpellVfx : Node3D
     {
         _reticle.Visible = visible;
         if (!visible) return;
-        float y = TerrainTextures.SampleHeight(pos.X, pos.Z);
-        _reticle.Position = new Vector3(pos.X, y + 0.25f, pos.Z);
-        _reticle.Scale = new Vector3(radius, 1f, radius);
+        float y = TerrainField.SampleHeight(pos.X, pos.Z);
+        _reticle.Position = new Vector3(pos.X, y, pos.Z);
+        _reticle.Size = new Vector3(radius * 2f, 6f, radius * 2f);
     }
 
     public void SpawnEffect(ActiveSpellZone zone)
     {
         var def = SpellBook.Get(zone.SpellId);
-        var color = UiKit.ToColor(NationInfo.AccentColor(def.Nation));
-        float y = TerrainTextures.SampleHeight(zone.Center.X, zone.Center.Z);
+        var accent = UiKit.ToColor(NationInfo.AccentColor(def.Nation));
+        // Aether reads as cold violet-white bleeding into the nation's colour.
+        var aether = UiKit.Veil.Lerp(accent, 0.45f);
+        float y = TerrainField.SampleHeight(zone.Center.X, zone.Center.Z);
 
-        var root = new Node3D { Position = new Vector3(zone.Center.X, y + 0.2f, zone.Center.Z) };
+        var root = new Node3D { Position = new Vector3(zone.Center.X, y, zone.Center.Z) };
         AddChild(root);
 
-        // Glowing ground sigil ring
-        root.AddChild(new MeshInstance3D
+        var scorch = new Decal
         {
-            Mesh = new TorusMesh { InnerRadius = zone.Radius * 0.88f, OuterRadius = zone.Radius },
+            Size = new Vector3(zone.Radius * 2.3f, 6f, zone.Radius * 2.3f),
+            TextureAlbedo = DecalTextures.Scorch(),
+            Modulate = new Color(1f, 1f, 1f, 0.85f),
+            UpperFade = 0.3f,
+            CullMask = 1,
+            LowerFade = 0.3f,
+        };
+        root.AddChild(scorch);
+
+        var sigil = new Decal
+        {
+            Size = new Vector3(zone.Radius * 2f, 6f, zone.Radius * 2f),
+            TextureAlbedo = DecalTextures.Sigil(),
+            TextureEmission = DecalTextures.Sigil(),
+            Modulate = new Color(aether, 0.7f),
+            AlbedoMix = 0.12f,
+            EmissionEnergy = 0.25f,
+            UpperFade = 0.3f,
+            CullMask = 1,
+            LowerFade = 0.3f,
+        };
+        root.AddChild(sigil);
+
+        var core = new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = 0.14f, Height = 0.28f, RadialSegments = 12, Rings = 6 },
             MaterialOverride = new StandardMaterial3D
             {
-                AlbedoColor = color,
+                AlbedoColor = Colors.Black,
                 EmissionEnabled = true,
-                Emission = color,
-                EmissionEnergyMultiplier = 1.8f,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                Emission = aether.Lightened(0.35f),
+                EmissionEnergyMultiplier = 6f,
             },
-        });
-
-        // Translucent arcane dome / column
-        root.AddChild(new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = zone.Radius * 0.75f, BottomRadius = zone.Radius * 0.9f, Height = 3.2f, RadialSegments = 18 },
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(color.R, color.G, color.B, 0.16f),
-                EmissionEnabled = true,
-                Emission = color,
-                EmissionEnergyMultiplier = 0.9f,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-            },
-            Position = new Vector3(0f, 1.6f, 0f),
-        });
-
-        // Rising GPU particle burst
-        var pMat = new ParticleProcessMaterial
-        {
-            EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Sphere,
-            EmissionSphereRadius = zone.Radius * 0.65f,
-            Direction = new Vector3(0f, 1f, 0f),
-            InitialVelocityMin = 2.0f,
-            InitialVelocityMax = 5.5f,
-            Gravity = new Vector3(0f, 0.5f, 0f),
-            Color = color,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Position = new Vector3(0f, 1.3f, 0f),
         };
-        var particles = new GpuParticles3D
+        root.AddChild(core);
+
+        var light = new OmniLight3D
         {
-            Amount = 48,
-            Lifetime = 1.4f,
-            ProcessMaterial = pMat,
-            DrawPass1 = new SphereMesh
+            LightColor = aether,
+            LightEnergy = 1.4f,
+            OmniRange = zone.Radius * 1.6f,
+            OmniAttenuation = 1.6f,
+            Position = core.Position,
+        };
+        root.AddChild(light);
+
+        var embers = new GpuParticles3D
+        {
+            Amount = 40,
+            Lifetime = 2.6f,
+            Position = new Vector3(0f, 0.2f, 0f),
+            DrawPass1 = BattleParticles.EmberQuad(aether, 2.4f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            ProcessMaterial = new ParticleProcessMaterial
             {
-                Radius = 0.16f,
-                Height = 0.32f,
-                Material = new StandardMaterial3D { AlbedoColor = color, EmissionEnabled = true, Emission = color, EmissionEnergyMultiplier = 2.0f },
+                EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Ring,
+                EmissionRingAxis = Vector3.Up,
+                EmissionRingRadius = zone.Radius * 0.85f,
+                EmissionRingInnerRadius = zone.Radius * 0.2f,
+                EmissionRingHeight = 0.1f,
+                Direction = Vector3.Up,
+                Spread = 20f,
+                InitialVelocityMin = 0.4f,
+                InitialVelocityMax = 1.2f,
+                Gravity = new Vector3(0.1f, 0.25f, 0f),
+                ColorRamp = BattleParticles.FadeRamp(0.9f),
+                TurbulenceEnabled = true,
+                TurbulenceNoiseStrength = 0.8f,
             },
         };
-        root.AddChild(particles);
+        root.AddChild(embers);
+        root.AddChild(BattleParticles.SmokeColumn(new Vector3(0f, 0.2f, 0f), 0.18f));
 
-        _effects.Add((root, Math.Max(2.2f, zone.Remaining)));
+        float total = Math.Max(2.2f, zone.Remaining);
+        _effects.Add(new Effect
+        {
+            Root = root, Sigil = sigil, Core = core, Light = light, Embers = embers,
+            Remaining = total, Total = total, Phase = (float)GD.RandRange(0.0, 6.28),
+        });
     }
 
     public override void _Process(double delta)
@@ -109,18 +154,26 @@ public partial class SpellVfx : Node3D
         float dt = (float)delta;
         for (int i = _effects.Count - 1; i >= 0; i--)
         {
-            var (root, rem) = _effects[i];
-            rem -= dt;
-            if (rem <= 0f)
+            var e = _effects[i];
+            e.Remaining -= dt;
+            if (e.Remaining <= 0f)
             {
-                root.QueueFree();
+                e.Root.QueueFree();
                 _effects.RemoveAt(i);
+                continue;
             }
-            else
-            {
-                root.RotateY(dt * 0.7f);
-                _effects[i] = (root, rem);
-            }
+
+            // Ease in over 0.3 s, fade out over the last second; the core breathes.
+            float age = e.Total - e.Remaining;
+            float k = Math.Clamp(age / 0.3f, 0f, 1f) * Math.Clamp(e.Remaining / 1f, 0f, 1f);
+            e.Phase += dt;
+            float pulse = 0.8f + 0.2f * MathF.Sin(e.Phase * 5.3f);
+            e.Sigil.EmissionEnergy = 0.25f * k * pulse;
+            e.Sigil.RotateY(dt * 0.15f);
+            e.Light.LightEnergy = 1.4f * k * pulse;
+            e.Core.Scale = Vector3.One * Math.Max(0.01f, k * pulse);
+            e.Core.Position = new Vector3(0f, 1.3f + 0.08f * MathF.Sin(e.Phase * 1.7f), 0f);
+            if (e.Remaining < 1f) e.Embers.Emitting = false;
         }
     }
 }

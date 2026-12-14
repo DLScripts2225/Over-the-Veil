@@ -2,90 +2,63 @@ using Godot;
 
 namespace OverTheVeil.Battle;
 
-/// <summary>Procedural PBR mud/earth/grass terrain textures and heightfield for Total War-style battlefields.</summary>
+/// <summary>
+/// Terrain texture sets for the splat shader. Uses the CC0 PBR PNGs from Tools/AssetPipeline when present,
+/// otherwise generates tileable procedural albedo/normal pairs so the game has zero required assets.
+/// </summary>
 public static class TerrainTextures
 {
-    public readonly record struct Crater(float X, float Z, float Radius, float Depth);
+    /// <summary>Ground height; kept here for existing callers (units, VFX).</summary>
+    public static float SampleHeight(float x, float z) => TerrainField.SampleHeight(x, z);
 
-    public static readonly Crater[] Craters = BuildCraters();
+    public enum Layer { WetMud, DryEarth, DeadGrass }
 
-    private static Crater[] BuildCraters()
+    private static readonly Dictionary<Layer, (Texture2D Albedo, Texture2D Normal)> Cache = new();
+
+    public static (Texture2D Albedo, Texture2D Normal) Get(Layer layer)
     {
-        var rng = new Random(1917);
-        var list = new Crater[38];
-        for (int i = 0; i < list.Length; i++)
+        if (Cache.TryGetValue(layer, out var hit)) return hit;
+        (Texture2D, Texture2D)? pbr = layer switch
         {
-            float x = (float)(rng.NextDouble() * 96.0 - 48.0);
-            float z = (float)(rng.NextDouble() * 34.0 - 17.0);
-            float r = (float)(1.3 + rng.NextDouble() * 2.4);
-            float d = (float)(0.28 + rng.NextDouble() * 0.42);
-            list[i] = new Crater(x, z, r, d);
-        }
-        return list;
+            Layer.WetMud => TryLoadPair("mud"),
+            Layer.DeadGrass => TryLoadPair("grass"),
+            // Dry earth: same photo as the mud, re-tinted/rescaled and rough in the shader.
+            _ => HasPair("mud") ? Get(Layer.WetMud) : null,
+        };
+        var result = pbr ?? BuildProcedural(layer, 256);
+        Cache[layer] = result;
+        return result;
     }
 
-    /// <summary>World-space terrain height at (x, z), shared by terrain mesh, trenches, and grounded units.</summary>
-    public static float SampleHeight(float x, float z)
+    /// <summary>Seamless low-frequency noise for breaking up splat borders in the shader.</summary>
+    public static Texture2D BreakupNoise() => new NoiseTexture2D
     {
-        // Gentle rolling WWI hills rising subtly on flanks and behind rear lines
-        float hills = 0.55f * MathF.Sin(x * 0.055f + 0.6f) * MathF.Cos(z * 0.06f)
-                    + 0.35f * MathF.Sin(x * 0.11f - z * 0.08f)
-                    + Math.Max(0f, (MathF.Abs(z) - 24f) * 0.045f);
+        Width = 256, Height = 256, Seamless = true, GenerateMipmaps = true,
+        Noise = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, Frequency = 0.02f, FractalOctaves = 4, Seed = 1916 },
+    };
 
-        // Flatten slightly along trench lines
-        float trenchFlat = 1f;
-        foreach (float tz in new[] { -28f, -15f, 15f, 28f })
-        {
-            float dz = MathF.Abs(z - tz);
-            if (dz < 3.5f) trenchFlat = Math.Min(trenchFlat, dz / 3.5f);
-        }
+    private static bool HasPair(string name)
+        => System.IO.File.Exists(ProjectSettings.GlobalizePath($"res://Assets/Textures/Terrain/{name}_albedo.png"))
+        && System.IO.File.Exists(ProjectSettings.GlobalizePath($"res://Assets/Textures/Terrain/{name}_normal.png"));
 
-        float h = hills * (0.35f + 0.65f * trenchFlat);
-
-        // Sculpt shell craters with raised earthen rims
-        foreach (var c in Craters)
-        {
-            float dx = x - c.X, dz = z - c.Z;
-            float dist = MathF.Sqrt(dx * dx + dz * dz);
-            if (dist < c.Radius * 1.45f)
-            {
-                float t = dist / c.Radius;
-                if (t < 1f)
-                    h -= c.Depth * (1f - t * t);
-                else
-                {
-                    float rim = 1f - (t - 1f) / 0.45f;
-                    h += c.Depth * 0.28f * rim * rim;
-                }
-            }
-        }
-        return h;
+    private static (Texture2D, Texture2D)? TryLoadPair(string name)
+    {
+        var a = TryLoadPng($"Assets/Textures/Terrain/{name}_albedo.png");
+        var n = TryLoadPng($"Assets/Textures/Terrain/{name}_normal.png");
+        return a is not null && n is not null ? (a, n) : null;
     }
 
-    public static Color SampleVertexColor(float x, float z, float h)
+    private static ImageTexture? TryLoadPng(string relPath)
     {
-        float nmlBlend = Math.Clamp(1f - MathF.Abs(z) / 26f, 0f, 1f);
-        Color rearGrass = new(0.14f, 0.17f, 0.09f);
-        Color earthMud = new(0.14f, 0.10f, 0.07f);
-        Color churnedMud = new(0.09f, 0.07f, 0.05f);
-
-        Color baseCol = rearGrass.Lerp(earthMud, Math.Clamp(nmlBlend * 1.25f, 0f, 1f));
-        baseCol = baseCol.Lerp(churnedMud, Math.Clamp(nmlBlend * 0.85f, 0f, 1f));
-
-        // Darken waterlogged crater floors
-        foreach (var c in Craters)
-        {
-            float dx = x - c.X, dz = z - c.Z;
-            float dist = MathF.Sqrt(dx * dx + dz * dz);
-            if (dist < c.Radius)
-                baseCol = baseCol.Lerp(new Color(0.04f, 0.045f, 0.04f), (1f - dist / c.Radius) * 0.85f);
-        }
-
-        if (h > 0.35f) baseCol = baseCol.Lightened(Math.Clamp((h - 0.35f) * 0.08f, 0f, 0.10f));
-        return baseCol;
+        string abs = ProjectSettings.GlobalizePath("res://" + relPath);
+        if (!System.IO.File.Exists(abs)) return null;
+        var img = new Image();
+        if (img.Load(abs) != Error.Ok) return null;
+        img.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(img);
     }
 
-    public static (ImageTexture Albedo, ImageTexture Normal) BuildMudDetailTextures(int size = 256)
+    private static (Texture2D, Texture2D) BuildProcedural(Layer layer, int size)
     {
         var albedo = Image.CreateEmpty(size, size, false, Image.Format.Rgb8);
         var normal = Image.CreateEmpty(size, size, false, Image.Format.Rgb8);
@@ -96,22 +69,37 @@ public static class TerrainTextures
             {
                 float u = (float)x / size, v = (float)y / size;
                 float n1 = PeriodicNoise(u * 8f, v * 8f, 8);
-                float n2 = PeriodicNoise(u * 16f, v * 16f, 16) * 0.5f;
-                float n3 = PeriodicNoise(u * 32f, v * 32f, 32) * 0.25f;
-                float h = (n1 + n2 + n3) / 1.75f;
+                float n2 = PeriodicNoise(u * 16f, v * 16f, 16);
+                float n3 = PeriodicNoise(u * 32f, v * 32f, 32);
+                float h; Color c;
+                switch (layer)
+                {
+                    case Layer.WetMud: // smooth, slick, dark
+                        h = (n1 + 0.35f * n2) / 1.35f;
+                        c = new Color(0.20f, 0.16f, 0.12f).Lerp(new Color(0.13f, 0.11f, 0.09f), n2);
+                        break;
+                    case Layer.DryEarth: // broken clods with dark cracks
+                        float clod = MathF.Pow(1f - MathF.Abs(n2 * 2f - 1f), 3f);
+                        h = (n1 * 0.5f + clod + 0.3f * n3) / 1.8f;
+                        c = new Color(0.36f, 0.29f, 0.22f).Lerp(new Color(0.18f, 0.14f, 0.11f), 1f - h);
+                        break;
+                    default: // flattened straw-coloured dead grass streaks
+                        float streak = PeriodicNoise(u * 64f, v * 64f, 64) * 0.6f + n3 * 0.4f;
+                        h = streak;
+                        c = new Color(0.40f, 0.35f, 0.22f).Lerp(new Color(0.22f, 0.20f, 0.13f), 1f - streak);
+                        break;
+                }
                 heights[x, y] = h;
-                float c = 0.65f + h * 0.35f;
-                albedo.SetPixel(x, y, new Color(c, c * 0.94f, c * 0.86f));
+                albedo.SetPixel(x, y, c);
             }
 
+        float strength = layer == Layer.WetMud ? 1.2f : 3.0f;
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
-                float hl = heights[(x - 1 + size) % size, y];
-                float hr = heights[(x + 1) % size, y];
-                float hd = heights[x, (y - 1 + size) % size];
-                float hu = heights[x, (y + 1) % size];
-                var n = new Vector3((hl - hr) * 2.5f, (hd - hu) * 2.5f, 1f).Normalized();
+                float hl = heights[(x - 1 + size) % size, y], hr = heights[(x + 1) % size, y];
+                float hd = heights[x, (y - 1 + size) % size], hu = heights[x, (y + 1) % size];
+                var n = new Vector3((hl - hr) * strength, (hd - hu) * strength, 1f).Normalized();
                 normal.SetPixel(x, y, new Color(n.X * 0.5f + 0.5f, n.Y * 0.5f + 0.5f, n.Z * 0.5f + 0.5f));
             }
 
@@ -120,7 +108,7 @@ public static class TerrainTextures
         return (ImageTexture.CreateFromImage(albedo), ImageTexture.CreateFromImage(normal));
     }
 
-    private static float PeriodicNoise(float x, float y, int period)
+    public static float PeriodicNoise(float x, float y, int period)
     {
         int xi = (int)MathF.Floor(x), yi = (int)MathF.Floor(y);
         float xf = x - xi, yf = y - yi;

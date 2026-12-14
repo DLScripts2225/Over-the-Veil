@@ -10,7 +10,7 @@ public partial class RegimentView : Node3D
     public SquadState Squad { get; }
     private readonly MultiMeshInstance3D _multiMeshNode = new();
     private readonly MultiMesh _multiMesh = new();
-    private readonly MeshInstance3D _selectionRing = new();
+    private readonly Decal _selectionRing = new();
     private readonly Label3D _banner = new();
 
     public RegimentView(SquadState squad) => Squad = squad;
@@ -25,16 +25,17 @@ public partial class RegimentView : Node3D
         _multiMesh.InstanceCount = def.ModelCount;
 
         _multiMeshNode.Multimesh = _multiMesh;
+        _multiMeshNode.Layers = 2; // keep ground decals (cull mask 1) off the soldiers
         AddChild(_multiMeshNode);
 
-        _selectionRing.Mesh = new TorusMesh { InnerRadius = 2.6f, OuterRadius = 2.85f };
-        _selectionRing.MaterialOverride = new StandardMaterial3D
-        {
-            AlbedoColor = accent,
-            EmissionEnabled = true,
-            Emission = accent,
-            EmissionEnergyMultiplier = 0.8f,
-        };
+        // Painted ground ring (decal) instead of a floating neon torus.
+        _selectionRing.Size = new Vector3(5.8f, 5f, 5.8f);
+        _selectionRing.TextureAlbedo = DecalTextures.Reticle();
+        _selectionRing.TextureEmission = DecalTextures.Reticle();
+        _selectionRing.Modulate = new Color(accent.Lightened(0.2f), 0.85f);
+        _selectionRing.EmissionEnergy = 0.25f;
+        _selectionRing.AlbedoMix = 0.5f;
+        _selectionRing.CullMask = 1;
         _selectionRing.Visible = false;
         AddChild(_selectionRing);
 
@@ -86,7 +87,7 @@ public partial class RegimentView : Node3D
         }
 
         _selectionRing.Visible = selected;
-        _selectionRing.Position = center + new Vector3(0f, 0.10f, 0f);
+        _selectionRing.Position = center;
         _banner.Position = center + new Vector3(0f, Squad.Def.VisualTag == "ah_golem" ? 4.4f : 2.95f, 0f);
         string state = Squad.IsRouted ? " [ROUTED]" : (Squad.IsInTrench ? " [TRENCH]" : "");
         _banner.Text = $"{Squad.Def.Name} ({alive}/{Squad.Def.ModelCount}){state}";
