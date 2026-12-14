@@ -16,6 +16,7 @@ public partial class BattlefieldGenerator : Node3D
         BuildTrenchesWithSandbags(sim.Trenches);
         BuildBarbedWireFrames();
         BuildShatteredTreesAndRuins(sim.Objectives);
+        BuildBattlefieldSmoke();
         BuildObjectives(sim.Objectives);
     }
 
@@ -23,10 +24,10 @@ public partial class BattlefieldGenerator : Node3D
     {
         var skyMat = new ProceduralSkyMaterial
         {
-            SkyTopColor = new Color(0.18f, 0.21f, 0.26f),
-            SkyHorizonColor = new Color(0.55f, 0.44f, 0.34f),
-            GroundBottomColor = new Color(0.12f, 0.10f, 0.08f),
-            GroundHorizonColor = new Color(0.32f, 0.27f, 0.22f),
+            SkyTopColor = new Color(0.16f, 0.19f, 0.24f),
+            SkyHorizonColor = new Color(0.58f, 0.45f, 0.34f),
+            GroundBottomColor = new Color(0.10f, 0.08f, 0.07f),
+            GroundHorizonColor = new Color(0.30f, 0.25f, 0.20f),
             SunAngleMax = 18f,
         };
         AddChild(new WorldEnvironment
@@ -38,9 +39,18 @@ public partial class BattlefieldGenerator : Node3D
                 AmbientLightSource = Godot.Environment.AmbientSource.Sky,
                 AmbientLightEnergy = 0.72f,
                 TonemapMode = Godot.Environment.ToneMapper.Aces,
+                SsaoEnabled = true,
+                SsaoRadius = 1.4f,
+                SsaoIntensity = 1.8f,
+                GlowEnabled = true,
+                GlowIntensity = 0.45f,
+                GlowBloom = 0.25f,
+                VolumetricFogEnabled = true,
+                VolumetricFogDensity = 0.012f,
+                VolumetricFogAlbedo = new Color(0.45f, 0.40f, 0.35f),
                 FogEnabled = true,
                 FogLightColor = new Color(0.42f, 0.37f, 0.32f),
-                FogDensity = 0.0042f,
+                FogDensity = 0.0038f,
             }
         });
 
@@ -84,18 +94,79 @@ public partial class BattlefieldGenerator : Node3D
 
         st.GenerateNormals();
         st.GenerateTangents();
-        var (albedo, normal) = TerrainTextures.BuildMudDetailTextures(256);
 
-        var mat = new StandardMaterial3D
+        var shader = GD.Load<Shader>("res://Assets/Shaders/battlefield_terrain.gdshader");
+        var mat = new ShaderMaterial { Shader = shader };
+        var pbrMudA = TryLoadPng("Assets/Textures/Terrain/mud_albedo.png");
+        var pbrMudN = TryLoadPng("Assets/Textures/Terrain/mud_normal.png");
+        var pbrGrassA = TryLoadPng("Assets/Textures/Terrain/grass_albedo.png");
+        var pbrGrassN = TryLoadPng("Assets/Textures/Terrain/grass_normal.png");
+
+        if (pbrMudA is not null && pbrMudN is not null && pbrGrassA is not null && pbrGrassN is not null)
         {
-            VertexColorUseAsAlbedo = true,
-            AlbedoTexture = albedo,
-            NormalEnabled = true,
-            NormalTexture = normal,
-            NormalScale = 1.15f,
-            Roughness = 0.88f,
-        };
+            mat.SetShaderParameter("use_pbr_textures", true);
+            mat.SetShaderParameter("mud_albedo", pbrMudA);
+            mat.SetShaderParameter("mud_normal", pbrMudN);
+            mat.SetShaderParameter("grass_albedo", pbrGrassA);
+            mat.SetShaderParameter("grass_normal", pbrGrassN);
+        }
+        else
+        {
+            var (albedo, normal) = TerrainTextures.BuildMudDetailTextures(256);
+            mat.SetShaderParameter("use_pbr_textures", false);
+            mat.SetShaderParameter("mud_albedo", albedo);
+            mat.SetShaderParameter("mud_normal", normal);
+        }
         AddChild(new MeshInstance3D { Mesh = st.Commit(), MaterialOverride = mat });
+    }
+
+    private void BuildBattlefieldSmoke()
+    {
+        var pMat = new ParticleProcessMaterial
+        {
+            EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
+            EmissionBoxExtents = new Vector3(44f, 0.5f, 14f),
+            Direction = new Vector3(0.35f, 1f, 0.1f),
+            Spread = 25f,
+            InitialVelocityMin = 0.8f,
+            InitialVelocityMax = 1.8f,
+            Gravity = new Vector3(0.15f, 0.1f, 0f),
+            ScaleMin = 1.8f,
+            ScaleMax = 4.2f,
+            Color = new Color(0.34f, 0.31f, 0.28f, 0.22f),
+        };
+        var smokeMesh = new SphereMesh
+        {
+            Radius = 0.85f,
+            Height = 1.7f,
+            RadialSegments = 8,
+            Rings = 4,
+            Material = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.32f, 0.30f, 0.27f, 0.20f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                Roughness = 1.0f,
+            },
+        };
+        AddChild(new GpuParticles3D
+        {
+            Amount = 42,
+            Lifetime = 6.5f,
+            Preprocess = 4.0f,
+            ProcessMaterial = pMat,
+            DrawPass1 = smokeMesh,
+            Position = new Vector3(0f, 0.5f, 0f),
+        });
+    }
+
+    private static ImageTexture? TryLoadPng(string relPath)
+    {
+        string abs = ProjectSettings.GlobalizePath("res://" + relPath);
+        if (!System.IO.File.Exists(abs)) return null;
+        var img = new Image();
+        if (img.Load(abs) != Error.Ok) return null;
+        img.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(img);
     }
 
     private void BuildTrenchesWithSandbags(IReadOnlyList<TrenchSegment> trenches)

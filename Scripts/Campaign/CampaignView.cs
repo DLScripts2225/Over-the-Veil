@@ -115,13 +115,26 @@ public partial class CampaignView : Node3D
         }
         st.GenerateNormals();
 
+        var mapTex = TryLoadMapImage("Assets/Maps/western_front_1916.png")
+                     ?? TryLoadMapImage("Assets/Maps/western_front_1916.jpg")
+                     ?? CampaignMapTexture.BuildAlbedoTexture(1024, 640);
         var mapMat = new StandardMaterial3D
         {
-            AlbedoTexture = CampaignMapTexture.BuildAlbedoTexture(1024, 640),
+            AlbedoTexture = mapTex,
             Roughness = 0.82f,
             Metallic = 0.04f,
         };
         AddChild(new MeshInstance3D { Mesh = st.Commit(), MaterialOverride = mapMat });
+    }
+
+    private static ImageTexture? TryLoadMapImage(string relPath)
+    {
+        string abs = ProjectSettings.GlobalizePath("res://" + relPath);
+        if (!System.IO.File.Exists(abs)) return null;
+        var img = new Image();
+        if (img.Load(abs) != Error.Ok) return null;
+        img.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(img);
     }
 
     public void Refresh(CampaignSim sim, string? selectedArmyId)

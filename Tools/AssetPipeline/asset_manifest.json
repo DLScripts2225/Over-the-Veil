@@ -1,0 +1,25 @@
+{
+  "outputDir": "../../Assets/Models/Units",
+  "units": [
+    { "visualTag": "fr_poilu", "prompt": "Realistic 1916 WWI French Poilu infantry soldier standing in A-pose, horizon blue wool greatcoat, steel Adrian helmet with crest, leather webbing, Lebel rifle with bayonet, game-ready low-poly PBR 3D model" },
+    { "visualTag": "fr_beret", "prompt": "Realistic 1916 WWI French Chasseurs Alpins elite mountain soldier in dark blue uniform and wide beret, rifle, game-ready PBR 3D model" },
+    { "visualTag": "fr_fieldgun", "prompt": "Realistic 1916 WWI French Canon de 75mm artillery field gun, spoked wooden wheels, steel gun shield, horizon blue paint, weathered metal PBR 3D model" },
+    { "visualTag": "fr_templar", "prompt": "Stylized realistic WWI French Templar knight in horizon blue greatcoat with polished steel breastplate, gilded pauldrons, glowing gold halo crest on Adrian helmet, occult trench warfare PBR 3D model" },
+    { "visualTag": "fr_cuirassier", "prompt": "Realistic WWI French mounted cuirassier cavalryman on warhorse with steel breastplate and glowing golden lance, PBR 3D model" },
+    { "visualTag": "gb_tommy", "prompt": "Realistic 1916 WWI British Tommy infantry soldier in A-pose, khaki wool service tunic, Brodie dish steel helmet, canvas webbing, Lee-Enfield rifle, game-ready PBR 3D model" },
+    { "visualTag": "gb_mg", "prompt": "Realistic 1916 WWI British Vickers heavy machine gun on brass tripod with ammo belt, weathered gunmetal PBR 3D model" },
+    { "visualTag": "gb_tank", "prompt": "Realistic 1916 WWI British Mark IV rhomboid heavy tank with side sponsons, 6-pounder guns, weathered muddy khaki steel armor, PBR 3D model" },
+    { "visualTag": "gb_mistwalker", "prompt": "Supernatural WWI British trench scout in tattered khaki hooded greatcoat with glowing storm-cyan visor eyes and trench shotgun, PBR 3D model" },
+    { "visualTag": "gb_sapper", "prompt": "Supernatural WWI British sapper in khaki uniform with copper Tesla coil backpack and arc lightning rifle, glowing cyan coils, PBR 3D model" },
+    { "visualTag": "de_infantry", "prompt": "Realistic 1916 WWI German Infanterie soldier in A-pose, feldgrau wool tunic, M1916 Stahlhelm steel helmet, black jackboots, Mauser rifle, game-ready PBR 3D model" },
+    { "visualTag": "de_sturm", "prompt": "Realistic 1916 WWI German Sturmtruppen stormtrooper in feldgrau uniform, Stahlhelm, stick grenades on belt, trench armor plate, MP18, PBR 3D model" },
+    { "visualTag": "de_mortar", "prompt": "Realistic 1916 WWI German Minenwerfer heavy trench mortar on wheeled steel carriage, feldgrau weathered iron PBR 3D model" },
+    { "visualTag": "de_ironhex", "prompt": "Supernatural WWI German heavy trench soldier in dark iron Sappenpanzer gothic plate armor and Stahlhelm with glowing viridian green occult runes, PBR 3D model" },
+    { "visualTag": "de_alchemist", "prompt": "Supernatural WWI German gas-mask alchemist trooper in rubberized feldgrau coat carrying glowing green chemical tank and sprayer, PBR 3D model" },
+    { "visualTag": "ah_landwehr", "prompt": "Realistic 1916 WWI Austro-Hungarian Landwehr infantry soldier in A-pose, pike-gray wool uniform, kepi cap, Mannlicher rifle, game-ready PBR 3D model" },
+    { "visualTag": "ah_fez", "prompt": "Realistic 1916 WWI Austro-Hungarian Bosniak assault soldier in pike-gray uniform and crimson fez cap, rifle and bayonet, PBR 3D model" },
+    { "visualTag": "ah_siegemortar", "prompt": "Realistic 1916 WWI Austro-Hungarian Skoda 305mm heavy siege mortar cannon, massive barrel and steel platform, weathered iron PBR 3D model" },
+    { "visualTag": "ah_revenant", "prompt": "Supernatural WWI undead Austro-Hungarian trench revenant soldier in muddy tattered pike-gray greatcoat with glowing spectral violet eyes, PBR 3D model" },
+    { "visualTag": "ah_golem", "prompt": "Towering supernatural WWI Prague Golem made of cracked weathered clay and stone slabs with glowing spectral violet occult sigil carved in its chest, PBR 3D model" }
+  ]
+}

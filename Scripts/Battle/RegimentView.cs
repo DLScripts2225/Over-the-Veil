@@ -21,7 +21,7 @@ public partial class RegimentView : Node3D
         var accent = UiKit.ToColor(NationInfo.AccentColor(def.Nation));
 
         _multiMesh.TransformFormat = MultiMesh.TransformFormatEnum.Transform3D;
-        _multiMesh.Mesh = UnitMeshBuilder.GetMesh(def); // multi-surface historical uniform materials
+        _multiMesh.Mesh = UnitAssetLoader.GetUnitMesh(def); // custom .glb if present, else procedural historical uniform
         _multiMesh.InstanceCount = def.ModelCount;
 
         _multiMeshNode.Multimesh = _multiMesh;

@@ -15,7 +15,12 @@
       "Read(./bin/**)",
       "Read(./obj/**)",
       "Read(./**/*.import)",
-      "Read(./**/*.uid)"
+      "Read(./**/*.uid)",
+      "Read(./Assets/**/*.glb)",
+      "Read(./Assets/**/*.png)",
+      "Read(./Assets/**/*.jpg)",
+      "Read(./Assets/**/*.exr)",
+      "Read(./Assets/**/*.ktx)"
     ]
   }
 }

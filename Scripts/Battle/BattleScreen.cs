@@ -1,18 +1,22 @@
 using Godot;
 using OverTheVeil.App;
 using OverTheVeil.Core;
+using OverTheVeil.Magic;
 using OverTheVeil.UI;
 
 namespace OverTheVeil.Battle;
 
-/// <summary>Phase 3 tactical trench battle controller, input handler, and HUD.</summary>
+/// <summary>Phase 3/4 tactical trench battle controller, input handler, spell bar, and HUD.</summary>
 public partial class BattleScreen : Node3D
 {
     private BattleSim _sim = null!;
     private BattlefieldGenerator _field = null!;
     private RtsCamera _rtsCam = null!;
+    private SpellVfx _vfx = null!;
     private readonly List<RegimentView> _views = new();
     private readonly HashSet<string> _selectedIds = new();
+    private readonly Dictionary<string, Button> _spellButtons = new();
+    private string? _armedSpellId;
 
     private Alliance _playerSide = Alliance.Entente;
     private bool _dragging;
@@ -21,6 +25,7 @@ public partial class BattleScreen : Node3D
     private Control _boxOverlay = null!;
 
     private Label _topLabel = null!;
+    private Label _aetherLabel = null!;
     private Label _cardLabel = null!;
     private PanelContainer _endModal = null!;
     private Label _endTitle = null!;
@@ -38,6 +43,10 @@ public partial class BattleScreen : Node3D
 
         _rtsCam = new RtsCamera();
         AddChild(_rtsCam);
+
+        _vfx = new SpellVfx();
+        AddChild(_vfx);
+        _sim.SpellCast += _vfx.SpawnEffect;
 
         foreach (var sq in _sim.Squads)
         {
@@ -102,12 +111,35 @@ public partial class BattleScreen : Node3D
         row.AddChild(UiKit.MakeButton("2x", () => _sim.SpeedMultiplier = 2f, 70));
         row.AddChild(UiKit.MakeButton("Retreat", () => FinishBattle(false), 120));
 
-        // Bottom unit card
-        var botPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 54) };
+        // Bottom HUD: unit card + Aether spell bar
+        var botPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 86) };
         botPanel.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
         hud.AddChild(botPanel);
-        _cardLabel = UiKit.MakeLabel("Left-click/drag to select regiments • Right-click to move, attack, or garrison trench", 16, UiKit.Parchment);
-        botPanel.AddChild(_cardLabel);
+
+        var botCol = new VBoxContainer();
+        botCol.AddThemeConstantOverride("separation", 4);
+        botPanel.AddChild(botCol);
+
+        _cardLabel = UiKit.MakeLabel("Left-click/drag to select • Right-click to move/attack/garrison • Click a spell then left-click map to cast", 15, UiKit.Parchment);
+        botCol.AddChild(_cardLabel);
+
+        var spellRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        spellRow.AddThemeConstantOverride("separation", 10);
+        botCol.AddChild(spellRow);
+
+        _aetherLabel = UiKit.MakeLabel("Aether: 25/100", 17, UiKit.Veil.Lightened(0.3f), HorizontalAlignment.Left);
+        spellRow.AddChild(_aetherLabel);
+
+        foreach (var sp in SpellBook.ForAlliance(_playerSide))
+        {
+            var id = sp.Id;
+            var btn = UiKit.MakeButton($"{sp.Name} ({sp.AetherCost:0}Ae)", () => _armedSpellId = _armedSpellId == id ? null : id, 220);
+            btn.CustomMinimumSize = new Vector2(220, 36);
+            btn.AddThemeFontSizeOverride("font_size", 14);
+            btn.TooltipText = sp.ShortDesc;
+            spellRow.AddChild(btn);
+            _spellButtons[id] = btn;
+        }
 
         // End modal
         _endModal = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(420, 180) };
@@ -147,6 +179,16 @@ public partial class BattleScreen : Node3D
         {
             if (mb.ButtonIndex == MouseButton.Left)
             {
+                if (mb.Pressed && _armedSpellId is not null)
+                {
+                    var hit = RayGround(mb.Position);
+                    if (hit is not null && _sim.TryCastSpell(_playerSide, _armedSpellId, hit.Value))
+                    {
+                        _armedSpellId = null;
+                        _vfx.ShowReticle(false, default, 1f);
+                    }
+                    return;
+                }
                 if (mb.Pressed)
                 {
                     _dragging = true;
@@ -163,13 +205,22 @@ public partial class BattleScreen : Node3D
             }
             else if (mb.ButtonIndex == MouseButton.Right && mb.Pressed)
             {
+                if (_armedSpellId is not null) { _armedSpellId = null; _vfx.ShowReticle(false, default, 1f); return; }
                 HandleRightOrder(mb.Position);
             }
         }
-        else if (@event is InputEventMouseMotion mm && _dragging)
+        else if (@event is InputEventMouseMotion mm)
         {
-            _dragEnd = mm.Position;
-            _boxOverlay.QueueRedraw();
+            if (_armedSpellId is not null)
+            {
+                var hit = RayGround(mm.Position);
+                if (hit is not null) _vfx.ShowReticle(true, hit.Value, SpellBook.Get(_armedSpellId).Radius);
+            }
+            if (_dragging)
+            {
+                _dragEnd = mm.Position;
+                _boxOverlay.QueueRedraw();
+            }
         }
     }
 
@@ -249,6 +300,15 @@ public partial class BattleScreen : Node3D
         int entObj = _sim.Objectives.Count(o => o.Controller == Alliance.Entente);
         int cpObj = _sim.Objectives.Count(o => o.Controller == Alliance.CentralPowers);
         _topLabel.Text = $"  {_sim.Setup.SectorName}  |  Time {_sim.ElapsedTime:0}s ({spd})  |  Objectives: Entente {entObj} - {cpObj} Central Powers";
+        float ae = _sim.Aether.Get(_playerSide);
+        _aetherLabel.Text = $"Aether: {ae:0}/{AetherPool.MaxAether:0}";
+        foreach (var (id, btn) in _spellButtons)
+        {
+            var sp = SpellBook.Get(id);
+            float cd = _sim.SpellCooldown(_playerSide, id);
+            btn.Disabled = cd > 0f || ae < sp.AetherCost;
+            btn.Text = cd > 0f ? $"{sp.Name} ({cd:0}s)" : $"{(_armedSpellId == id ? "▶ " : "")}{sp.Name} ({sp.AetherCost:0}Ae)";
+        }
 
         if (_selectedIds.Count == 1)
         {

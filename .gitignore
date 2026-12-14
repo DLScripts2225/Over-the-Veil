@@ -12,3 +12,6 @@ obj/
 mono_crash.*
 # Claude local
 .claude/settings.local.json
+# Downloaded / generated large binary assets (re-fetch via Tools/AssetPipeline)
+Assets/Textures/Terrain/*.png
+Assets/Models/Units/*.glb

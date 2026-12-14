@@ -15,3 +15,16 @@ mono_crash.*
 **/*.import
 export_presets.cfg
 *.translation
+
+# Binary 3D/2D art assets (keep out of AI context for zero quota cost)
+Assets/**/*.glb
+Assets/**/*.gltf
+Assets/**/*.fbx
+Assets/**/*.obj
+Assets/**/*.bin
+Assets/**/*.png
+Assets/**/*.jpg
+Assets/**/*.jpeg
+Assets/**/*.webp
+Assets/**/*.exr
+Assets/**/*.ktx

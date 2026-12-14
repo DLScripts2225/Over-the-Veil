@@ -1,6 +1,7 @@
 namespace OverTheVeil.Battle;
 
 using OverTheVeil.Core;
+using OverTheVeil.Magic;
 
 /// <summary>Pure C# real-time-with-pause tactical trench battle simulation.</summary>
 public sealed class BattleSim
@@ -12,11 +13,15 @@ public sealed class BattleSim
     public List<SquadState> Squads { get; } = new();
     public List<TrenchSegment> Trenches { get; } = new();
     public List<BattleObjective> Objectives { get; } = new();
+    public AetherPool Aether { get; } = new();
+    public List<ActiveSpellZone> ActiveSpells { get; } = new();
+    private readonly Dictionary<(Alliance, string), float> _cooldowns = new();
 
     public float SpeedMultiplier { get; set; } = 1f; // 0 = paused, 1 = 1x, 2 = 2x
     public float ElapsedTime { get; private set; }
     public bool IsFinished { get; private set; }
     public Alliance? Winner { get; private set; }
+    public event Action<ActiveSpellZone>? SpellCast;
 
     public BattleSim(BattleSetup setup)
     {
@@ -108,18 +113,109 @@ public sealed class BattleSim
         s.GarrisonTrenchId = null;
     }
 
+    public float SpellCooldown(Alliance side, string spellId) =>
+        _cooldowns.TryGetValue((side, spellId), out var cd) ? Math.Max(0f, cd) : 0f;
+
+    public bool TryCastSpell(Alliance side, string spellId, Vec2 center)
+    {
+        if (IsFinished) return false;
+        var spell = SpellBook.Get(spellId);
+        if (spell.Alliance != side || SpellCooldown(side, spellId) > 0f) return false;
+        if (!Aether.TrySpend(side, spell.AetherCost)) return false;
+
+        _cooldowns[(side, spellId)] = spell.Cooldown;
+        var zone = new ActiveSpellZone(spellId, side, ClampToField(center), spell.Radius, spell.Duration);
+        ActiveSpells.Add(zone);
+        ApplyInstantSpell(zone);
+        SpellCast?.Invoke(zone);
+        return true;
+    }
+
+    private void ApplyInstantSpell(ActiveSpellZone zone)
+    {
+        foreach (var sq in Squads.Where(s => s.Position.DistanceTo(zone.Center) <= zone.Radius))
+        {
+            bool ally = sq.Side == zone.Caster;
+            switch (zone.SpellId)
+            {
+                case "fr_aegis_sigil" when ally && sq.IsAlive:
+                    sq.AegisTimer = Math.Max(sq.AegisTimer, zone.Remaining);
+                    break;
+                case "fr_solar_flare" when !ally && sq.IsCombatEffective:
+                    sq.Suppression = Math.Min(100f, sq.Suppression + 55f);
+                    break;
+                case "gb_spectral_mist" when ally && sq.IsAlive:
+                    sq.ConcealedTimer = Math.Max(sq.ConcealedTimer, zone.Remaining);
+                    break;
+                case "gb_arc_tempest" when !ally && sq.IsAlive:
+                    int lost = sq.ApplyDamage(240f);
+                    Aether.OnModelsLost(sq.Side, lost, sq.Def.Has(UnitTrait.MassConscription));
+                    sq.Suppression = Math.Min(100f, sq.Suppression + 30f);
+                    break;
+                case "de_viridian_barrage" when !ally && sq.IsAlive:
+                    int vLost = sq.ApplyDamage(160f);
+                    Aether.OnModelsLost(sq.Side, vLost, sq.Def.Has(UnitTrait.MassConscription));
+                    sq.CorrodedTimer = Math.Max(sq.CorrodedTimer, zone.Remaining);
+                    break;
+                case "de_iron_hex_surge" when ally && sq.IsAlive:
+                    sq.HexSurgeTimer = Math.Max(sq.HexSurgeTimer, zone.Remaining);
+                    sq.Suppression = 0f;
+                    break;
+                case "ah_raise_muddead" when ally && sq.IsAlive:
+                    sq.HealModels(Math.Max(2, sq.Def.ModelCount / 4));
+                    break;
+                case "ah_dread_toll" when !ally && sq.IsCombatEffective && !sq.Def.IsUnbreakable:
+                    sq.Morale = Math.Max(0f, sq.Morale - 32f);
+                    if (sq.Morale <= 0f) { sq.IsRouted = true; LeaveTrench(sq); }
+                    break;
+            }
+        }
+    }
+
     public void Step(float rawDelta)
     {
         if (IsFinished || SpeedMultiplier <= 0f) return;
         float dt = Math.Min(rawDelta, 0.05f) * SpeedMultiplier;
         ElapsedTime += dt;
 
+        Aether.Tick(dt);
+        UpdateSpellsAndTimers(dt);
         RunBasicAi();
         UpdateMovement(dt);
         UpdateCombat(dt);
         UpdateMoraleAndSuppression(dt);
         UpdateObjectives(dt);
         CheckVictory();
+    }
+
+    private void UpdateSpellsAndTimers(float dt)
+    {
+        foreach (var k in _cooldowns.Keys.ToList())
+            _cooldowns[k] = Math.Max(0f, _cooldowns[k] - dt);
+
+        foreach (var s in Squads)
+        {
+            s.AegisTimer = Math.Max(0f, s.AegisTimer - dt);
+            s.ConcealedTimer = Math.Max(0f, s.ConcealedTimer - dt);
+            s.HexSurgeTimer = Math.Max(0f, s.HexSurgeTimer - dt);
+            s.CorrodedTimer = Math.Max(0f, s.CorrodedTimer - dt);
+        }
+
+        for (int i = ActiveSpells.Count - 1; i >= 0; i--)
+        {
+            var z = ActiveSpells[i];
+            z.Remaining -= dt;
+            if (z.SpellId == "de_viridian_barrage")
+            {
+                foreach (var sq in Squads.Where(s => s.Side != z.Caster && s.IsAlive && s.Position.DistanceTo(z.Center) <= z.Radius))
+                {
+                    int lost = sq.ApplyDamage(28f * dt);
+                    Aether.OnModelsLost(sq.Side, lost, sq.Def.Has(UnitTrait.MassConscription));
+                    sq.CorrodedTimer = Math.Max(sq.CorrodedTimer, 2f);
+                }
+            }
+            if (z.Remaining <= 0f) ActiveSpells.RemoveAt(i);
+        }
     }
 
     private void RunBasicAi()
@@ -133,7 +229,27 @@ public sealed class BattleSim
             if (s.Def.Has(UnitTrait.Artillery))
                 IssueAttack(s.Id, enemy.Id);
             else
-                IssueMove(s.Id, enemy.Position * 0.35f); // advance toward No Man's Land
+            {
+                var openTrench = Trenches.FirstOrDefault(t => t.Side == aiSide && t.OccupantSquadId is null && MathF.Abs(t.Center.Z) < 20f);
+                if (openTrench is not null && s.Def.HasRanged && s.Position.DistanceTo(openTrench.Center) < 18f)
+                    IssueGarrison(s.Id, openTrench.Id);
+                else
+                    IssueMove(s.Id, enemy.Position * 0.35f);
+            }
+        }
+
+        // AI casts an affordable spell on cooldown
+        foreach (var sp in SpellBook.ForAlliance(aiSide))
+        {
+            if (Aether.Get(aiSide) < sp.AetherCost || SpellCooldown(aiSide, sp.Id) > 0f) continue;
+            var targetSquad = sp.TargetKind == SpellTargetKind.FriendlyArea
+                ? Squads.FirstOrDefault(s => s.Side == aiSide && s.IsCombatEffective)
+                : Squads.FirstOrDefault(s => s.Side != aiSide && s.IsCombatEffective);
+            if (targetSquad is not null)
+            {
+                TryCastSpell(aiSide, sp.Id, targetSquad.Position);
+                break;
+            }
         }
     }
 
@@ -201,25 +317,50 @@ public sealed class BattleSim
 
             float dist = atk.Position.DistanceTo(target.Position);
             float scale = (float)atk.AliveModels / atk.Def.ModelCount;
-            float supPenalty = 1f - 0.5f * (atk.Suppression / 100f);
+            float supPenalty = atk.HexSurgeTimer > 0f ? 1f : 1f - 0.5f * (atk.Suppression / 100f);
+
+            // Supernatural aura/buff mitigation
+            bool hasAegisAura = Squads.Any(a => a.Side == target.Side && a.IsCombatEffective && a.Def.Has(UnitTrait.AegisAura) && a.Position.DistanceTo(target.Position) < 9f);
+            float wardMult = (target.AegisTimer > 0f || hasAegisAura) ? 0.5f : 1f;
+            if (target.HexSurgeTimer > 0f || target.Def.Has(UnitTrait.RunicPlate)) wardMult *= 0.75f;
+            float concealMult = target.IsConcealed && dist > 10f ? 0.45f : 1f;
 
             if (dist <= 2.8f)
             {
-                float meleeDps = atk.Def.MeleeDps * scale * supPenalty;
-                target.ApplyDamage(meleeDps * dt);
-                target.Suppression = Math.Min(100f, target.Suppression + 12f * dt);
+                float meleeDps = atk.Def.MeleeDps * scale * supPenalty * wardMult;
+                int lost = target.ApplyDamage(meleeDps * dt);
+                Aether.OnModelsLost(target.Side, lost, target.Def.Has(UnitTrait.MassConscription));
+                if (target.HexSurgeTimer <= 0f)
+                    target.Suppression = Math.Min(100f, target.Suppression + (atk.Def.Has(UnitTrait.BlindingCharge) ? 24f : 12f) * dt);
                 atk.FireFlashTimer = 0.15f;
             }
             else if (atk.Def.HasRanged && dist <= atk.Def.Range)
             {
-                bool ap = atk.Def.Has(UnitTrait.ArmorPiercing) || atk.Def.Has(UnitTrait.Artillery);
+                bool ap = atk.Def.Has(UnitTrait.ArmorPiercing) || atk.Def.Has(UnitTrait.Artillery) || target.CorrodedTimer > 0f;
                 float armorMult = ap ? 1f : 1f - target.Def.Armor / 100f;
                 float coverMult = target.IsInTrench && !atk.Def.Has(UnitTrait.Indirect) ? 0.5f : 1f;
-                float dps = atk.Def.RangedDps * scale * supPenalty * armorMult * coverMult;
-                target.ApplyDamage(dps * dt);
+                float dps = atk.Def.RangedDps * scale * supPenalty * armorMult * coverMult * wardMult * concealMult;
+                int lost = target.ApplyDamage(dps * dt);
+                Aether.OnModelsLost(target.Side, lost, target.Def.Has(UnitTrait.MassConscription));
 
-                float supGain = atk.Def.Has(UnitTrait.HeavySuppression) || atk.Def.Has(UnitTrait.Artillery) ? 18f : 7f;
-                target.Suppression = Math.Min(100f, target.Suppression + supGain * (target.IsInTrench ? 0.5f : 1f) * dt);
+                // ArcConduit chain lightning splash to a second nearby enemy
+                if (atk.Def.Has(UnitTrait.ArcConduit))
+                {
+                    var chain = Squads.FirstOrDefault(e => e.Side == target.Side && e.Id != target.Id && e.IsAlive && e.Position.DistanceTo(target.Position) < 8f);
+                    if (chain is not null)
+                    {
+                        int cLost = chain.ApplyDamage(dps * 0.4f * dt);
+                        Aether.OnModelsLost(chain.Side, cLost, chain.Def.Has(UnitTrait.MassConscription));
+                    }
+                }
+                if (atk.Def.Has(UnitTrait.ViridianHazard))
+                    target.CorrodedTimer = Math.Max(target.CorrodedTimer, 3f);
+
+                if (target.HexSurgeTimer <= 0f)
+                {
+                    float supGain = atk.Def.Has(UnitTrait.HeavySuppression) || atk.Def.Has(UnitTrait.Artillery) ? 18f : 7f;
+                    target.Suppression = Math.Min(100f, target.Suppression + supGain * (target.IsInTrench ? 0.5f : 1f) * dt);
+                }
                 atk.FireFlashTimer = 0.2f;
             }
         }

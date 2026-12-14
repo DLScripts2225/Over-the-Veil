@@ -68,10 +68,15 @@ public sealed class SquadState
     public float Suppression { get; set; } // 0..100
     public bool IsRouted { get; set; }
     public float FireFlashTimer { get; set; }
+    public float AegisTimer { get; set; }
+    public float ConcealedTimer { get; set; }
+    public float HexSurgeTimer { get; set; }
+    public float CorrodedTimer { get; set; }
 
     public bool IsAlive => AliveModels > 0;
     public bool IsCombatEffective => IsAlive && !IsRouted;
     public bool IsInTrench => GarrisonTrenchId is not null;
+    public bool IsConcealed => ConcealedTimer > 0f || (Def.Has(UnitTrait.ShroudStep) && Suppression < 35f);
 
     public SquadState(string id, int specIndex, Alliance side, UnitDefinition def, int models, Vec2 pos, Vec2 facing)
     {
@@ -89,9 +94,10 @@ public sealed class SquadState
 
     public float TotalHp => AliveModels <= 0 ? 0f : (AliveModels - 1) * Def.HpPerModel + CurrentModelHp;
 
-    public void ApplyDamage(float dmg)
+    public int ApplyDamage(float dmg)
     {
-        if (dmg <= 0f || AliveModels <= 0) return;
+        if (dmg <= 0f || AliveModels <= 0) return 0;
+        int before = AliveModels;
         float remaining = dmg;
         while (remaining > 0f && AliveModels > 0)
         {
@@ -107,5 +113,31 @@ public sealed class SquadState
                 CurrentModelHp = AliveModels > 0 ? Def.HpPerModel : 0f;
             }
         }
+        return before - AliveModels;
+    }
+
+    public void HealModels(int count)
+    {
+        if (count <= 0) return;
+        AliveModels = Math.Min(Def.ModelCount, AliveModels + count);
+        if (AliveModels > 0 && CurrentModelHp <= 0f) CurrentModelHp = Def.HpPerModel;
+    }
+}
+
+public sealed class ActiveSpellZone
+{
+    public string SpellId { get; }
+    public Alliance Caster { get; }
+    public Vec2 Center { get; }
+    public float Radius { get; }
+    public float Remaining { get; set; }
+
+    public ActiveSpellZone(string spellId, Alliance caster, Vec2 center, float radius, float duration)
+    {
+        SpellId = spellId;
+        Caster = caster;
+        Center = center;
+        Radius = radius;
+        Remaining = duration;
     }
 }
