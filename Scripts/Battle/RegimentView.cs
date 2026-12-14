@@ -4,7 +4,7 @@ using OverTheVeil.UI;
 
 namespace OverTheVeil.Battle;
 
-/// <summary>Renders one regiment via MultiMeshInstance3D, selection ring, and floating banner.</summary>
+/// <summary>Renders one regiment via multi-material MultiMeshInstance3D, terrain-grounded with natural formation jitter.</summary>
 public partial class RegimentView : Node3D
 {
     public SquadState Squad { get; }
@@ -18,22 +18,13 @@ public partial class RegimentView : Node3D
     public override void _Ready()
     {
         var def = Squad.Def;
-        var primary = UiKit.ToColor(NationInfo.PrimaryColor(def.Nation));
         var accent = UiKit.ToColor(NationInfo.AccentColor(def.Nation));
 
         _multiMesh.TransformFormat = MultiMesh.TransformFormatEnum.Transform3D;
-        _multiMesh.Mesh = UnitMeshBuilder.GetMesh(def);
+        _multiMesh.Mesh = UnitMeshBuilder.GetMesh(def); // multi-surface historical uniform materials
         _multiMesh.InstanceCount = def.ModelCount;
 
         _multiMeshNode.Multimesh = _multiMesh;
-        _multiMeshNode.MaterialOverride = new StandardMaterial3D
-        {
-            AlbedoColor = primary,
-            Roughness = 0.65f,
-            EmissionEnabled = def.IsSupernatural,
-            Emission = def.IsSupernatural ? accent : Colors.Black,
-            EmissionEnergyMultiplier = def.IsSupernatural ? 0.55f : 0f,
-        };
         AddChild(_multiMeshNode);
 
         _selectionRing.Mesh = new TorusMesh { InnerRadius = 2.6f, OuterRadius = 2.85f };
@@ -48,10 +39,10 @@ public partial class RegimentView : Node3D
         AddChild(_selectionRing);
 
         _banner.Billboard = BaseMaterial3D.BillboardModeEnum.Enabled;
-        _banner.FontSize = 30;
-        _banner.PixelSize = 0.015f;
-        _banner.Modulate = def.IsSupernatural ? accent.Lightened(0.2f) : UiKit.Parchment;
-        _banner.OutlineSize = 6;
+        _banner.FontSize = 24;
+        _banner.PixelSize = 0.011f;
+        _banner.Modulate = def.IsSupernatural ? accent.Lightened(0.25f) : UiKit.Parchment;
+        _banner.OutlineSize = 7;
         AddChild(_banner);
 
         Sync(selected: false);
@@ -62,31 +53,52 @@ public partial class RegimentView : Node3D
         Visible = Squad.IsAlive;
         if (!Squad.IsAlive) return;
 
-        var center = new Vector3(Squad.Position.X, 0f, Squad.Position.Z);
+        float centerY = TerrainTextures.SampleHeight(Squad.Position.X, Squad.Position.Z);
+        var center = new Vector3(Squad.Position.X, centerY, Squad.Position.Z);
         float yaw = Mathf.Atan2(Squad.Facing.X, Squad.Facing.Z);
-        var rot = Basis.FromEuler(new Vector3(0f, yaw, 0f));
+        var baseRot = Basis.FromEuler(new Vector3(0f, yaw, 0f));
 
         int alive = Squad.AliveModels;
         _multiMesh.VisibleInstanceCount = alive;
 
-        int cols = Math.Max(1, (int)MathF.Ceiling(MathF.Sqrt(Squad.Def.ModelCount * 2.2f)));
-        float spacing = Squad.Def.ModelCount <= 6 ? 2.4f : 1.05f;
+        int cols = Math.Max(1, (int)MathF.Ceiling(MathF.Sqrt(Squad.Def.ModelCount * 2.4f)));
+        float spacing = Squad.Def.ModelCount <= 6 ? 2.6f : 1.05f;
         int rows = (int)MathF.Ceiling((float)Squad.Def.ModelCount / cols);
 
         for (int i = 0; i < alive; i++)
         {
             int r = i / cols;
             int c = i % cols;
-            float localX = (c - (cols - 1) * 0.5f) * spacing;
-            float localZ = ((rows - 1) * 0.5f - r) * spacing;
-            Vector3 worldPos = center + rot * new Vector3(localX, 0f, localZ);
-            _multiMesh.SetInstanceTransform(i, new Transform3D(rot, worldPos));
+            // Subtle organic Total War formation jitter (deterministic per soldier)
+            float jx = (Hash(i * 17 + Squad.SpecIndex) - 0.5f) * (Squad.Def.ModelCount > 6 ? 0.22f : 0.08f);
+            float jz = (Hash(i * 31 + Squad.SpecIndex) - 0.5f) * (Squad.Def.ModelCount > 6 ? 0.22f : 0.08f);
+            float jYaw = (Hash(i * 53 + Squad.SpecIndex) - 0.5f) * 0.22f;
+
+            float localX = (c - (cols - 1) * 0.5f) * spacing + jx;
+            float localZ = ((rows - 1) * 0.5f - r) * spacing + jz;
+            Vector3 offset = baseRot * new Vector3(localX, 0f, localZ);
+            float wx = Squad.Position.X + offset.X;
+            float wz = Squad.Position.Z + offset.Z;
+            float wy = TerrainTextures.SampleHeight(wx, wz);
+
+            var rot = Basis.FromEuler(new Vector3(0f, yaw + jYaw, 0f));
+            _multiMesh.SetInstanceTransform(i, new Transform3D(rot, new Vector3(wx, wy, wz)));
         }
 
         _selectionRing.Visible = selected;
-        _selectionRing.Position = center + new Vector3(0f, 0.08f, 0f);
-        _banner.Position = center + new Vector3(0f, Squad.Def.VisualTag == "ah_golem" ? 4.2f : 2.6f, 0f);
+        _selectionRing.Position = center + new Vector3(0f, 0.10f, 0f);
+        _banner.Position = center + new Vector3(0f, Squad.Def.VisualTag == "ah_golem" ? 4.4f : 2.95f, 0f);
         string state = Squad.IsRouted ? " [ROUTED]" : (Squad.IsInTrench ? " [TRENCH]" : "");
         _banner.Text = $"{Squad.Def.Name} ({alive}/{Squad.Def.ModelCount}){state}";
+    }
+
+    private static float Hash(int n)
+    {
+        n = (n ^ 61) ^ (n >> 16);
+        n += n << 3;
+        n ^= n >> 4;
+        n *= 0x27d4eb2d;
+        n ^= n >> 15;
+        return (n & 0xFFFF) / 65535f;
     }
 }

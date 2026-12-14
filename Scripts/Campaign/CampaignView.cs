@@ -4,13 +4,13 @@ using OverTheVeil.UI;
 
 namespace OverTheVeil.Campaign;
 
-/// <summary>Procedural 3D war-room tabletop map for the Western Front campaign.</summary>
+/// <summary>Realistic 3D WWI War-Room relief tabletop map with historical Western Front cartography.</summary>
 public partial class CampaignView : Node3D
 {
     private Camera3D _camera = null!;
     private readonly Node3D _dynamicRoot = new();
-    private Vector3 _focus = new(0f, 0f, 0f);
-    private float _zoom = 20f;
+    private Vector3 _focus = new(0.5f, 0f, 0.5f);
+    private float _zoom = 21f;
 
     public event Action<string>? SectorClicked;
     private IReadOnlyList<Sector> _sectors = Array.Empty<Sector>();
@@ -18,58 +18,110 @@ public partial class CampaignView : Node3D
     public override void _Ready()
     {
         BuildEnvironment();
-        BuildTable();
+        BuildWarTableAndReliefMap();
         AddChild(_dynamicRoot);
 
-        _camera = new Camera3D { Fov = 45f };
+        _camera = new Camera3D { Fov = 42f };
         AddChild(_camera);
         UpdateCamera();
     }
 
     private void BuildEnvironment()
     {
-        var env = new WorldEnvironment
+        AddChild(new WorldEnvironment
         {
             Environment = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = new Color(0.06f, 0.06f, 0.07f),
+                BackgroundColor = new Color(0.05f, 0.045f, 0.04f),
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(0.45f, 0.42f, 0.38f),
-                AmbientLightEnergy = 0.9f,
+                AmbientLightColor = new Color(0.42f, 0.37f, 0.30f),
+                AmbientLightEnergy = 0.75f,
+                TonemapMode = Godot.Environment.ToneMapper.Aces,
             }
-        };
-        AddChild(env);
+        });
 
-        var sun = new DirectionalLight3D
+        // Warm overhead war-room lamp
+        AddChild(new DirectionalLight3D
         {
-            LightColor = new Color(1.0f, 0.92f, 0.78f),
-            LightEnergy = 1.4f,
+            LightColor = new Color(1.0f, 0.89f, 0.72f),
+            LightEnergy = 1.55f,
             ShadowEnabled = true,
-            RotationDegrees = new Vector3(-55f, 30f, 0f),
-        };
-        AddChild(sun);
+            RotationDegrees = new Vector3(-52f, 28f, 0f),
+        });
+
+        // Subtle cool rim fill from window
+        AddChild(new DirectionalLight3D
+        {
+            LightColor = new Color(0.55f, 0.68f, 0.85f),
+            LightEnergy = 0.35f,
+            RotationDegrees = new Vector3(-30f, -145f, 0f),
+        });
     }
 
-    private void BuildTable()
+    private void BuildWarTableAndReliefMap()
     {
-        var tableMat = MakeMat(new Color(0.16f, 0.11f, 0.08f));
-        var table = new MeshInstance3D
+        // Dark walnut war table frame
+        var woodMat = MakeMat(new Color(0.14f, 0.09f, 0.06f), roughness: 0.55f);
+        AddChild(new MeshInstance3D
         {
-            Mesh = new BoxMesh { Size = new Vector3(36f, 0.6f, 24f) },
-            MaterialOverride = tableMat,
-            Position = new Vector3(0f, -0.35f, 0f),
-        };
-        AddChild(table);
+            Mesh = new BoxMesh { Size = new Vector3(35.5f, 0.85f, 23.5f) },
+            MaterialOverride = woodMat,
+            Position = new Vector3(0f, -0.52f, 0f),
+        });
 
-        var mapMat = MakeMat(new Color(0.24f, 0.21f, 0.16f));
-        var map = new MeshInstance3D
+        // Brass corner trim accents
+        var brassMat = MakeMat(new Color(0.68f, 0.54f, 0.25f), roughness: 0.35f, metallic: 0.82f);
+        foreach (float sx in new[] { -16.2f, 16.2f })
+            foreach (float sz in new[] { -10.2f, 10.2f })
+                AddChild(new MeshInstance3D
+                {
+                    Mesh = new BoxMesh { Size = new Vector3(1.4f, 0.14f, 1.4f) },
+                    MaterialOverride = brassMat,
+                    Position = new Vector3(sx, -0.04f, sz),
+                });
+
+        // 3D displaced relief map mesh with historical cartographic texture
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        const int nx = 96, nz = 60;
+        float w = CampaignMapTexture.MapWidth, d = CampaignMapTexture.MapDepth;
+
+        Vector3 V(int ix, int iz)
         {
-            Mesh = new BoxMesh { Size = new Vector3(31f, 0.05f, 20f) },
-            MaterialOverride = mapMat,
-            Position = new Vector3(0f, -0.03f, 0f),
+            float u = (float)ix / nx, v = (float)iz / nz;
+            float x = (u - 0.5f) * w, z = (v - 0.5f) * d;
+            return new Vector3(x, CampaignMapTexture.SampleHeight(x, z), z);
+        }
+
+        for (int iz = 0; iz < nz; iz++)
+        {
+            for (int ix = 0; ix < nx; ix++)
+            {
+                Vector2 uv00 = new((float)ix / nx, (float)iz / nz);
+                Vector2 uv10 = new((float)(ix + 1) / nx, (float)iz / nz);
+                Vector2 uv01 = new((float)ix / nx, (float)(iz + 1) / nz);
+                Vector2 uv11 = new((float)(ix + 1) / nx, (float)(iz + 1) / nz);
+
+                Vector3 p00 = V(ix, iz), p10 = V(ix + 1, iz), p01 = V(ix, iz + 1), p11 = V(ix + 1, iz + 1);
+                st.SetUV(uv00); st.AddVertex(p00);
+                st.SetUV(uv10); st.AddVertex(p10);
+                st.SetUV(uv11); st.AddVertex(p11);
+
+                st.SetUV(uv00); st.AddVertex(p00);
+                st.SetUV(uv11); st.AddVertex(p11);
+                st.SetUV(uv01); st.AddVertex(p01);
+            }
+        }
+        st.GenerateNormals();
+
+        var mapMat = new StandardMaterial3D
+        {
+            AlbedoTexture = CampaignMapTexture.BuildAlbedoTexture(1024, 640),
+            Roughness = 0.82f,
+            Metallic = 0.04f,
         };
-        AddChild(map);
+        AddChild(new MeshInstance3D { Mesh = st.Commit(), MaterialOverride = mapMat });
     }
 
     public void Refresh(CampaignSim sim, string? selectedArmyId)
@@ -79,116 +131,167 @@ public partial class CampaignView : Node3D
             child.QueueFree();
 
         var selectedArmy = selectedArmyId is not null ? sim.ArmyById(selectedArmyId) : null;
+        var roadMat = MakeMat(new Color(0.24f, 0.19f, 0.14f), roughness: 0.7f);
+        var brassMat = MakeMat(new Color(0.72f, 0.58f, 0.28f), roughness: 0.35f, metallic: 0.8f);
 
-        // Connection lines
-        var lineMat = MakeMat(new Color(0.55f, 0.45f, 0.26f));
+        // Military rail/road links conforming to relief height
         foreach (var (a, b) in sim.Sectors.Edges())
         {
-            var p1 = new Vector3(a.Position.X, 0.01f, a.Position.Z);
-            var p2 = new Vector3(b.Position.X, 0.01f, b.Position.Z);
-            var mid = (p1 + p2) * 0.5f;
-            float len = p1.DistanceTo(p2);
-            var strip = new MeshInstance3D
+            const int steps = 8;
+            for (int i = 0; i < steps; i++)
             {
-                Mesh = new BoxMesh { Size = new Vector3(0.14f, 0.02f, len) },
-                MaterialOverride = lineMat,
-                Position = mid,
-            };
-            strip.LookAtFromPosition(mid, p2, Vector3.Up);
-            _dynamicRoot.AddChild(strip);
+                if (i % 2 == 1) continue; // dashed cartographic rail line
+                float t0 = (float)i / steps, t1 = (float)(i + 0.75f) / steps;
+                float x0 = Mathf.Lerp(a.Position.X, b.Position.X, t0), z0 = Mathf.Lerp(a.Position.Z, b.Position.Z, t0);
+                float x1 = Mathf.Lerp(a.Position.X, b.Position.X, t1), z1 = Mathf.Lerp(a.Position.Z, b.Position.Z, t1);
+                var p0 = new Vector3(x0, CampaignMapTexture.SampleHeight(x0, z0) + 0.04f, z0);
+                var p1 = new Vector3(x1, CampaignMapTexture.SampleHeight(x1, z1) + 0.04f, z1);
+                var mid = (p0 + p1) * 0.5f;
+                var seg = new MeshInstance3D
+                {
+                    Mesh = new BoxMesh { Size = new Vector3(0.11f, 0.03f, p0.DistanceTo(p1)) },
+                    MaterialOverride = roadMat,
+                    Position = mid,
+                };
+                seg.LookAtFromPosition(mid, p1, Vector3.Up);
+                _dynamicRoot.AddChild(seg);
+            }
         }
 
-        // Sector discs
+        // Historical fortified sector markers
         foreach (var s in sim.Sectors.All)
         {
             bool reachable = selectedArmy is not null
                 && selectedArmy.MovementPoints > 0
                 && sim.Sectors.AreConnected(selectedArmy.SectorId, s.Id);
 
-            Color discColor = s.Owner == Alliance.Entente
-                ? new Color(0.26f, 0.42f, 0.62f)
-                : new Color(0.50f, 0.25f, 0.24f);
-            if (reachable) discColor = discColor.Lightened(0.28f);
+            float y = CampaignMapTexture.SampleHeight(s.Position.X, s.Position.Z);
+            var pos = new Vector3(s.Position.X, y + 0.05f, s.Position.Z);
 
-            var pos = new Vector3(s.Position.X, 0.04f, s.Position.Z);
-            var disc = new MeshInstance3D
+            Color factionCol = s.Owner == Alliance.Entente
+                ? new Color(0.24f, 0.42f, 0.64f)
+                : new Color(0.56f, 0.22f, 0.20f);
+            if (reachable) factionCol = factionCol.Lightened(0.22f);
+
+            // Outer brass medallion ring
+            _dynamicRoot.AddChild(new MeshInstance3D
             {
-                Mesh = new CylinderMesh { TopRadius = 1.25f, BottomRadius = 1.35f, Height = 0.12f },
-                MaterialOverride = MakeMat(discColor),
+                Mesh = new CylinderMesh { TopRadius = 1.12f, BottomRadius = 1.24f, Height = 0.10f, RadialSegments = 20 },
+                MaterialOverride = brassMat,
                 Position = pos,
-            };
-            _dynamicRoot.AddChild(disc);
+            });
+            // Inner enamel faction plate
+            _dynamicRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.96f, BottomRadius = 0.98f, Height = 0.13f, RadialSegments = 20 },
+                MaterialOverride = MakeMat(factionCol, roughness: 0.45f),
+                Position = pos + new Vector3(0f, 0.02f, 0f),
+            });
+            // Miniature stone bastion turret
+            _dynamicRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(0.45f, 0.22f, 0.45f) },
+                MaterialOverride = MakeMat(new Color(0.62f, 0.58f, 0.50f), roughness: 0.85f),
+                Position = pos + new Vector3(0f, 0.15f, 0f),
+            });
 
             if (reachable)
             {
-                var ring = new MeshInstance3D
+                _dynamicRoot.AddChild(new MeshInstance3D
                 {
-                    Mesh = new TorusMesh { InnerRadius = 1.38f, OuterRadius = 1.52f },
-                    MaterialOverride = MakeMat(new Color(0.95f, 0.85f, 0.35f), emit: true),
-                    Position = new Vector3(pos.X, 0.08f, pos.Z),
-                };
-                _dynamicRoot.AddChild(ring);
+                    Mesh = new TorusMesh { InnerRadius = 1.28f, OuterRadius = 1.40f },
+                    MaterialOverride = MakeMat(new Color(0.95f, 0.82f, 0.30f), emit: true),
+                    Position = pos + new Vector3(0f, 0.05f, 0f),
+                });
             }
 
-            var label = new Label3D
+            _dynamicRoot.AddChild(new Label3D
             {
-                Text = $"{s.Name}\n+{s.ReqIncome}R / +{s.AetherIncome}Ae",
-                Position = new Vector3(pos.X, 0.16f, pos.Z + 1.65f),
-                RotationDegrees = new Vector3(-55f, 0f, 0f),
-                FontSize = 36,
-                PixelSize = 0.01f,
+                Text = $"{s.Name}\n+{s.ReqIncome}R  +{s.AetherIncome}Ae",
+                Position = pos + new Vector3(0f, 0.55f, 1.45f),
+                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+                FontSize = 26,
+                PixelSize = 0.011f,
                 Modulate = UiKit.Parchment,
-                OutlineSize = 6,
-            };
-            _dynamicRoot.AddChild(label);
+                OutlineSize = 8,
+            });
         }
 
-        // Army tokens
+        // Miniature war-room army figurines & standards
         foreach (var army in sim.Armies)
         {
             var sec = sim.Sectors.Get(army.SectorId);
-            var pos = new Vector3(sec.Position.X, 0.35f, sec.Position.Z);
+            float y = CampaignMapTexture.SampleHeight(sec.Position.X, sec.Position.Z);
+            var pos = new Vector3(sec.Position.X, y + 0.16f, sec.Position.Z);
             var primary = UiKit.ToColor(NationInfo.PrimaryColor(army.PrimaryNation));
             var accent = UiKit.ToColor(NationInfo.AccentColor(army.PrimaryNation));
 
-            var token = new MeshInstance3D
+            // Carved wooden plinth
+            _dynamicRoot.AddChild(new MeshInstance3D
             {
-                Mesh = new CylinderMesh { TopRadius = 0.55f, BottomRadius = 0.68f, Height = 0.55f },
-                MaterialOverride = MakeMat(primary),
-                Position = pos,
-            };
-            _dynamicRoot.AddChild(token);
-
-            var crest = new MeshInstance3D
+                Mesh = new CylinderMesh { TopRadius = 0.58f, BottomRadius = 0.68f, Height = 0.18f, RadialSegments = 16 },
+                MaterialOverride = MakeMat(new Color(0.18f, 0.12f, 0.08f), roughness: 0.5f),
+                Position = pos + new Vector3(0f, 0.09f, 0f),
+            });
+            // Miniature soldier figurine (coat + head + helmet)
+            _dynamicRoot.AddChild(new MeshInstance3D
             {
-                Mesh = new BoxMesh { Size = new Vector3(0.42f, 0.55f, 0.16f) },
+                Mesh = new CylinderMesh { TopRadius = 0.18f, BottomRadius = 0.28f, Height = 0.72f, RadialSegments = 10 },
+                MaterialOverride = MakeMat(primary, roughness: 0.55f),
+                Position = pos + new Vector3(-0.14f, 0.54f, 0f),
+            });
+            _dynamicRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new SphereMesh { Radius = 0.16f, Height = 0.32f, RadialSegments = 10, Rings = 6 },
+                MaterialOverride = MakeMat(new Color(0.82f, 0.68f, 0.56f), roughness: 0.7f),
+                Position = pos + new Vector3(-0.14f, 1.02f, 0f),
+            });
+            _dynamicRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.22f, BottomRadius = 0.24f, Height = 0.10f, RadialSegments = 12 },
+                MaterialOverride = MakeMat(primary.Darkened(0.25f), roughness: 0.4f, metallic: 0.5f),
+                Position = pos + new Vector3(-0.14f, 1.14f, 0f),
+            });
+            // Brass flagpole + nation pennant
+            _dynamicRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.03f, BottomRadius = 0.035f, Height = 1.65f, RadialSegments = 8 },
+                MaterialOverride = brassMat,
+                Position = pos + new Vector3(0.24f, 0.95f, 0f),
+            });
+            _dynamicRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(0.75f, 0.42f, 0.04f) },
+                MaterialOverride = MakeMat(primary, roughness: 0.6f),
+                Position = pos + new Vector3(0.60f, 1.50f, 0f),
+            });
+            _dynamicRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(0.24f, 0.43f, 0.05f) },
                 MaterialOverride = MakeMat(accent, emit: true),
-                Position = pos + new Vector3(0f, 0.45f, 0f),
-            };
-            _dynamicRoot.AddChild(crest);
+                Position = pos + new Vector3(0.60f, 1.50f, 0f),
+            });
 
             if (army.Id == selectedArmyId)
             {
-                var sel = new MeshInstance3D
+                _dynamicRoot.AddChild(new MeshInstance3D
                 {
-                    Mesh = new TorusMesh { InnerRadius = 0.78f, OuterRadius = 0.92f },
-                    MaterialOverride = MakeMat(new Color(1f, 0.9f, 0.35f), emit: true),
-                    Position = new Vector3(pos.X, 0.14f, pos.Z),
-                };
-                _dynamicRoot.AddChild(sel);
+                    Mesh = new TorusMesh { InnerRadius = 0.72f, OuterRadius = 0.84f },
+                    MaterialOverride = MakeMat(new Color(1f, 0.88f, 0.30f), emit: true),
+                    Position = pos + new Vector3(0f, 0.06f, 0f),
+                });
             }
 
-            var tag = new Label3D
+            _dynamicRoot.AddChild(new Label3D
             {
-                Text = $"{army.Name}\n({army.Regiments.Count} reg / {army.TotalModels})",
-                Position = pos + new Vector3(0f, 1.1f, 0f),
+                Text = $"{army.Name} ({army.Regiments.Count} reg)",
+                Position = pos + new Vector3(0f, 2.15f, 0f),
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-                FontSize = 34,
-                PixelSize = 0.01f,
-                Modulate = accent.Lightened(0.25f),
-                OutlineSize = 6,
-            };
-            _dynamicRoot.AddChild(tag);
+                FontSize = 26,
+                PixelSize = 0.011f,
+                Modulate = accent.Lightened(0.3f),
+                OutlineSize = 8,
+            });
         }
     }
 
@@ -214,55 +317,38 @@ public partial class CampaignView : Node3D
     {
         if (@event is InputEventMouseButton mb && mb.Pressed)
         {
-            if (mb.ButtonIndex == MouseButton.WheelUp)
-            {
-                _zoom = Math.Clamp(_zoom - 1.5f, 10f, 32f);
-                UpdateCamera();
-            }
-            else if (mb.ButtonIndex == MouseButton.WheelDown)
-            {
-                _zoom = Math.Clamp(_zoom + 1.5f, 10f, 32f);
-                UpdateCamera();
-            }
-            else if (mb.ButtonIndex == MouseButton.Left)
-            {
-                TryPickSector(mb.Position);
-            }
+            if (mb.ButtonIndex == MouseButton.WheelUp) { _zoom = Math.Clamp(_zoom - 1.5f, 10f, 32f); UpdateCamera(); }
+            else if (mb.ButtonIndex == MouseButton.WheelDown) { _zoom = Math.Clamp(_zoom + 1.5f, 10f, 32f); UpdateCamera(); }
+            else if (mb.ButtonIndex == MouseButton.Left) TryPickSector(mb.Position);
         }
     }
 
     private void TryPickSector(Vector2 screenPos)
     {
-        var origin = _camera.ProjectRayOrigin(screenPos);
-        var dir = _camera.ProjectRayNormal(screenPos);
-        var hit = new Plane(Vector3.Up, 0f).IntersectsRay(origin, dir);
+        var hit = new Plane(Vector3.Up, 0.1f).IntersectsRay(_camera.ProjectRayOrigin(screenPos), _camera.ProjectRayNormal(screenPos));
         if (hit is null) return;
-
         var p = hit.Value;
         Sector? best = null;
         float bestDist = 1.9f;
         foreach (var s in _sectors)
         {
             float d = MathF.Sqrt((p.X - s.Position.X) * (p.X - s.Position.X) + (p.Z - s.Position.Z) * (p.Z - s.Position.Z));
-            if (d < bestDist)
-            {
-                bestDist = d;
-                best = s;
-            }
+            if (d < bestDist) { bestDist = d; best = s; }
         }
         if (best is not null) SectorClicked?.Invoke(best.Id);
     }
 
     private void UpdateCamera()
     {
-        _camera.Position = _focus + new Vector3(0f, _zoom * 0.85f, _zoom * 0.72f);
+        _camera.Position = _focus + new Vector3(0f, _zoom * 0.88f, _zoom * 0.72f);
         _camera.LookAt(_focus, Vector3.Up);
     }
 
-    private static StandardMaterial3D MakeMat(Color color, bool emit = false) => new()
+    private static StandardMaterial3D MakeMat(Color color, bool emit = false, float roughness = 0.75f, float metallic = 0f) => new()
     {
         AlbedoColor = color,
-        Roughness = 0.75f,
+        Roughness = roughness,
+        Metallic = metallic,
         EmissionEnabled = emit,
         Emission = emit ? color : Colors.Black,
         EmissionEnergyMultiplier = emit ? 0.65f : 0f,

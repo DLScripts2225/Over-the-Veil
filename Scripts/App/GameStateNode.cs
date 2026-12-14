@@ -57,15 +57,15 @@ public partial class GameStateNode : Node
         if (GetTree().CurrentScene is BattleScreen battle)
         {
             var cam = battle.GetRtsCamera();
-            cam.SetView(new Vector3(0f, 0f, 0f), 62f, 48f, 0f);
+            cam.SetView(new Vector3(0f, 1.5f, 0f), 68f, 30f, -18f);
             await WaitFrames(5);
             SaveShot(System.IO.Path.Combine(outDir, "02_battlefield_overview.png"));
 
-            cam.SetView(new Vector3(-4f, 0.8f, -31f), 14f, 26f, 20f);
+            cam.SetView(new Vector3(-7.5f, 1.0f, -31.5f), 9.5f, 19f, 26f);
             await WaitFrames(5);
             SaveShot(System.IO.Path.Combine(outDir, "03_units_zoom_entente.png"));
 
-            cam.SetView(new Vector3(4f, 1.0f, 32f), 14f, 26f, 160f);
+            cam.SetView(new Vector3(5.5f, 1.2f, 32f), 11f, 20f, 154f);
             await WaitFrames(5);
             SaveShot(System.IO.Path.Combine(outDir, "04_units_zoom_central.png"));
         }

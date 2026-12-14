@@ -12,6 +12,7 @@ Current phase: **Phase 4 — not started** (Phases 1–3 done)
 
 ## Log
 <!-- Newest first. One or two lines per session: what changed, what's next, known issues. -->
+- 2026-12-14: Graphics overhaul: 3D relief Western Front cartographic campaign map (`CampaignMapTexture`), multi-material historical WWI soldier/tank/artillery meshes (`MeshPartBuilder`, `UnitMeshBuilder`), displaced mud/grass Total War battlefield (`TerrainTextures`, sandbag trenches, wire frames, ruins, shattered trees, procedural sky). Tests 5/5 pass, build 0 err, screenshots updated in `C:\Game Screenshots`. Next: Phase 4.
 - 2026-12-14: Phase 3 tactical battle (`BattleModels`, `BattleSim`, `UnitMeshBuilder`, `BattlefieldGenerator`, `RtsCamera`, `RegimentView`, `BattleScreen`, `Scenes/Battle.tscn`) + Phase 2 war-room campaign (`SectorGraph`, `Army`, `AutoResolve`, `CampaignSim`, `CampaignView`, `CampaignScreen`) + `Tests/` xUnit suite (5/5 pass). `dotnet build` clean (0 warn/0 err); screenshots captured to `C:\Game Screenshots`. Next: Phase 4.
 - 2026-12-13: Retargeted to net10.0 (.NET 8 EOL). `dotnet build` clean (0 warn); headless run of MainMenu + Campaign OK. Note: Godot needs `C:\Program Files\dotnet` on PATH for editor/import. Next: Phase 2.
 - 2026-12-13: Phase 1 code: Core (Enums, UnitDefinition, UnitRoster x20 + Validate, GameState), App (GameStateNode autoload "Game", SceneRouter), UI (UiKit, MainMenu), Campaign placeholder (CampaignScreen). Next: `dotnet build` + headless smoke test, then Phase 2.
