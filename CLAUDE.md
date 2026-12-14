@@ -20,13 +20,15 @@ Do NOT read: `.godot/`, `bin/`, `obj/`, `*.import`, `*.uid`.
 - Simulation classes never reference `Godot.*`; presentation reads simulation state, not the reverse.
 - Namespaces `OverTheVeil.<Folder>`; file-scoped namespaces; records for immutable data.
 - Keep `.tscn` hand-editable; no imported assets.
-- Build check: `dotnet build` in repo root (must be 0 errors before a phase is done).
-- Godot exe: `C:\Users\My computer\Desktop\Godot_v4.8-stable_mono_win64\Godot_v4.8-stable_mono_win64\Godot_v4.8-stable_mono_win64_console.exe`
+- Build check: `dotnet build --nologo -v q` in repo root (must be 0 errors before a phase is done; add `--no-restore` when packages didn't change).
+- Pure C# tests: `dotnet test Tests/OverTheVeil.Tests.csproj --nologo -v q` before running Godot.
+- Godot exe: check `PATH` first, then `C:\Godot_dotnet\Godot_v4.8-stable_mono_win64_console.exe` (DL102), or `C:\Users\My computer\Desktop\Godot_v4.8-stable_mono_win64\Godot_v4.8-stable_mono_win64\Godot_v4.8-stable_mono_win64_console.exe` (laptop). Do not search the disk for Godot.
   Headless smoke test: `<exe> --headless --path . --quit-after 120`
 
 ## Quota discipline
 - Don't re-read files you just wrote; use Grep/offset reads for big files.
+- Keep new files small and single-purpose (~100–250 lines) so future edits need minimal context.
 - Don't open the whole roster/design doc unless needed; don't explore with broad globs.
-- Prefer small targeted edits over rewriting files. Run `dotnet build` once per batch of changes, not per file.
+- Prefer small targeted edits over rewriting files. Run `dotnet build --nologo -v q` once per batch of changes, not per file.
 - Summarize build errors; don't paste full logs.
 - One phase per session; end by updating `docs/PROGRESS.md` and committing.

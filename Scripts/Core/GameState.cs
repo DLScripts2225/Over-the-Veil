@@ -10,6 +10,7 @@ public sealed class GameState
     public Alliance PlayerAlliance { get; private set; } = Alliance.Entente;
     public Alliance AiAlliance => NationInfo.Opponent(PlayerAlliance);
     public int Turn { get; private set; }
+    public BattleSetup? PendingBattle { get; set; }
 
     private readonly Dictionary<Alliance, int> _requisition = new();
     private readonly Dictionary<Alliance, int> _aether = new();

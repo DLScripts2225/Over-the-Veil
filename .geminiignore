@@ -1,0 +1,17 @@
+# Godot & .NET build/cache
+.godot/
+.import/
+bin/
+obj/
+Tests/bin/
+Tests/obj/
+.vs/
+.vscode/
+*.user
+mono_crash.*
+
+# Godot metadata & binary noise
+**/*.uid
+**/*.import
+export_presets.cfg
+*.translation

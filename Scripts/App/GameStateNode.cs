@@ -1,14 +1,29 @@
 using Godot;
+using OverTheVeil.Battle;
+using OverTheVeil.Campaign;
 using OverTheVeil.Core;
 
 namespace OverTheVeil.App;
 
-/// <summary>Autoload "Game": owns the persistent GameState across scene changes.</summary>
+/// <summary>Autoload "Game": owns the persistent GameState and CampaignSim across scene changes.</summary>
 public partial class GameStateNode : Node
 {
     public static GameStateNode Instance { get; private set; } = null!;
 
     public GameState State { get; } = new();
+    public CampaignSim? Campaign { get; private set; }
+
+    public CampaignSim EnsureCampaign()
+    {
+        if (!State.CampaignActive)
+        {
+            State.StartNewCampaign(Alliance.Entente);
+            Campaign = new CampaignSim(State);
+        }
+        return Campaign ??= new CampaignSim(State);
+    }
+
+    public void ResetCampaign() => Campaign = null;
 
     public override void _EnterTree() => Instance = this;
 
@@ -19,5 +34,55 @@ public partial class GameStateNode : Node
             GD.Print($"[Over the Veil] Roster OK: {UnitRoster.All.Count} units.");
         else
             foreach (var e in errors) GD.PushError($"[Roster] {e}");
+
+        if (OS.GetCmdlineUserArgs().Contains("--capture-screenshots"))
+            _ = CaptureScreenshotsAsync();
+    }
+
+    private async Task CaptureScreenshotsAsync()
+    {
+        const string outDir = @"C:\Game Screenshots";
+        System.IO.Directory.CreateDirectory(outDir);
+
+        State.StartNewCampaign(Alliance.Entente);
+        EnsureCampaign();
+        SceneRouter.GoToCampaign(this);
+        await WaitFrames(8);
+        SaveShot(System.IO.Path.Combine(outDir, "01_campaign_map.png"));
+
+        State.PendingBattle = null; // triggers showcase battle in BattleScreen
+        SceneRouter.GoToBattle(this);
+        await WaitFrames(10);
+
+        if (GetTree().CurrentScene is BattleScreen battle)
+        {
+            var cam = battle.GetRtsCamera();
+            cam.SetView(new Vector3(0f, 0f, 0f), 62f, 48f, 0f);
+            await WaitFrames(5);
+            SaveShot(System.IO.Path.Combine(outDir, "02_battlefield_overview.png"));
+
+            cam.SetView(new Vector3(-4f, 0.8f, -31f), 14f, 26f, 20f);
+            await WaitFrames(5);
+            SaveShot(System.IO.Path.Combine(outDir, "03_units_zoom_entente.png"));
+
+            cam.SetView(new Vector3(4f, 1.0f, 32f), 14f, 26f, 160f);
+            await WaitFrames(5);
+            SaveShot(System.IO.Path.Combine(outDir, "04_units_zoom_central.png"));
+        }
+
+        GD.Print($"[Over the Veil] Saved screenshots to {outDir}");
+        GetTree().Quit();
+    }
+
+    private async Task WaitFrames(int count)
+    {
+        for (int i = 0; i < count; i++)
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+    }
+
+    private void SaveShot(string path)
+    {
+        GetViewport().GetTexture().GetImage().SavePng(path);
+        GD.Print($"[Screenshot] {path}");
     }
 }

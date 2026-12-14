@@ -39,6 +39,7 @@ public partial class MainMenu : Control
 
     private void StartCampaign(Alliance alliance)
     {
+        GameStateNode.Instance.ResetCampaign();
         GameStateNode.Instance.State.StartNewCampaign(alliance);
         SceneRouter.GoToCampaign(this);
     }
