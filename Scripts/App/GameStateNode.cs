@@ -35,6 +35,8 @@ public partial class GameStateNode : Node
         else
             foreach (var e in errors) GD.PushError($"[Roster] {e}");
 
+        UI.WarRoomTheme.Apply();
+
         if (OS.GetCmdlineUserArgs().Contains("--capture-screenshots"))
             _ = CaptureScreenshotsAsync();
     }
@@ -49,6 +51,13 @@ public partial class GameStateNode : Node
         SceneRouter.GoToCampaign(this);
         await WaitFrames(8);
         SaveShot(System.IO.Path.Combine(outDir, "01_campaign_map.png"));
+        var campaignView = GetTree().CurrentScene?.GetChildren().OfType<CampaignView>().FirstOrDefault();
+        if (campaignView is not null)
+        {
+            campaignView.SetCameraView(new Vector3(4f, 0f, 1f), 10f);
+            await WaitFrames(6);
+            SaveShot(System.IO.Path.Combine(outDir, "01b_campaign_closeup.png"));
+        }
 
         State.PendingBattle = null; // triggers showcase battle in BattleScreen
         SceneRouter.GoToBattle(this);

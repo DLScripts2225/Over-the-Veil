@@ -6,7 +6,7 @@ namespace OverTheVeil.UI;
 /// <summary>Small helpers for building procedural UI in code.</summary>
 public static class UiKit
 {
-    public static readonly Color Background = new(0.11f, 0.10f, 0.09f);
+    public static readonly Color Background = new(0.09f, 0.10f, 0.11f); // dark slate
     public static readonly Color Parchment = new(0.86f, 0.80f, 0.66f);
     public static readonly Color Veil = new(0.55f, 0.42f, 1.0f);
 

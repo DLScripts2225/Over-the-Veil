@@ -10,18 +10,48 @@ public static class CampaignMapTexture
 
     public static float SampleHeight(float wx, float wz)
     {
-        if (IsSea(wx, wz)) return -0.22f;
-        float h = 0.04f;
-        // Ardennes & Vosges highlands
-        h += 0.42f * Gaussian(wx, wz, 3.0f, -4.5f, 4.2f);
-        h += 0.55f * Gaussian(wx, wz, 10.5f, 6.2f, 4.5f);
-        h += 0.30f * Gaussian(wx, wz, 12.5f, -3.0f, 5.0f);
-        // Subtle rolling ridges
-        h += 0.08f * (MathF.Sin(wx * 0.45f) * MathF.Cos(wz * 0.55f) + 0.5f * MathF.Sin(wx * 0.9f + wz * 0.7f));
-        // Carve river valleys slightly
-        float riverDist = MinRiverDistance(wx, wz);
-        if (riverDist < 0.7f) h -= (1f - riverDist / 0.7f) * 0.12f;
-        return Math.Max(0.01f, h);
+        if (IsSea(wx, wz)) return 0.0f;
+        float h = 0.05f;
+        // Ardennes: broad, dissected wooded plateau (ridged detail)
+        float ard = Gaussian(wx, wz, 3.0f, -4.5f, 3.6f);
+        h += ard * (0.55f + 0.25f * Ridged(wx * 0.9f, wz * 0.9f));
+        // Vosges: long N-S crest along the Alsace edge
+        h += 0.85f * MathF.Exp(-((wx - 10.6f) * (wx - 10.6f)) / (2f * 1.5f * 1.5f)) * Smooth(1.5f, 6.5f, wz) * (0.8f + 0.2f * Ridged(wx * 1.3f, wz * 1.3f));
+        // Eifel / Hunsrück uplands east of the Ardennes
+        h += 0.35f * Gaussian(wx, wz, 9.5f, -4.0f, 3.6f);
+        // Côtes de Meuse heights around Verdun
+        h += 0.22f * Gaussian(wx, wz, 6.8f, 2.4f, 1.6f);
+        // Gentle rolling country elsewhere
+        h += 0.06f * (MathF.Sin(wx * 0.45f) * MathF.Cos(wz * 0.55f) + 0.5f * MathF.Sin(wx * 0.9f + wz * 0.7f));
+        // Recessed river valleys: deep, broad Meuse and Marne, shallower elsewhere
+        var (major, minor) = RiverDistances(wx, wz);
+        if (major < 1.1f) h -= (1f - Smooth(0f, 1.1f, major)) * (0.18f + h * 0.35f);
+        if (minor < 0.6f) h -= (1f - Smooth(0f, 0.6f, minor)) * 0.08f;
+        return Math.Max(0.015f, h);
+    }
+
+    private static float Ridged(float x, float z)
+        => 1f - MathF.Abs(MathF.Sin(x * 1.7f + MathF.Sin(z * 1.3f)) * MathF.Cos(z * 1.9f - MathF.Sin(x * 0.8f)));
+
+    private static float Smooth(float e0, float e1, float x)
+    {
+        float t = Math.Clamp((x - e0) / (e1 - e0), 0f, 1f);
+        return t * t * (3f - 2f * t);
+    }
+
+    /// <summary>Distance to the Meuse/Marne (major valleys) and to the Somme/Rhine (minor).</summary>
+    private static (float Major, float Minor) RiverDistances(float x, float z)
+    {
+        float major = 99f, minor = 99f;
+        major = Math.Min(major, SegDist(x, z, -13.0f, 6.2f, -4.0f, 4.8f));
+        major = Math.Min(major, SegDist(x, z, -4.0f, 4.8f, 2.5f, 5.2f));
+        major = Math.Min(major, SegDist(x, z, 5.5f, 8.5f, 6.0f, 1.5f));
+        major = Math.Min(major, SegDist(x, z, 6.0f, 1.5f, 2.2f, -5.0f));
+        major = Math.Min(major, SegDist(x, z, 2.2f, -5.0f, 3.0f, -9.8f));
+        minor = Math.Min(minor, SegDist(x, z, -12.5f, -2.6f, -3.0f, -1.6f));
+        minor = Math.Min(minor, SegDist(x, z, 11.5f, 9.5f, 11.8f, 1.0f));
+        minor = Math.Min(minor, SegDist(x, z, 11.8f, 1.0f, 10.2f, -9.5f));
+        return (major, minor);
     }
 
     public static bool IsSea(float wx, float wz)
@@ -55,7 +85,7 @@ public static class CampaignMapTexture
                 }
                 else
                 {
-                    float elev = SampleHeight(wx, wz);
+                    float elev = SampleHeight(wx, wz) * 0.6f;
                     // Aged parchment / olive-sepia military map base
                     col = new Color(0.72f, 0.65f, 0.50f).Lerp(new Color(0.50f, 0.44f, 0.32f), Math.Clamp(elev * 1.45f, 0f, 1f));
 

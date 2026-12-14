@@ -1,6 +1,13 @@
 {
   "permissions": {
+    "defaultMode": "acceptEdits",
+    "additionalDirectories": [
+      "C:\\Game Screenshots"
+    ],
     "allow": [
+      "Edit",
+      "Write",
+      "Bash(cd:*)",
       "Bash(dotnet build:*)",
       "Bash(dotnet test:*)",
       "Bash(dotnet restore:*)",
@@ -8,7 +15,21 @@
       "Bash(git diff:*)",
       "Bash(git log:*)",
       "Bash(git add:*)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(ls:*)",
+      "Bash(cat:*)",
+      "Bash(wc:*)",
+      "Bash(grep:*)",
+      "Bash(sed -n:*)",
+      "Bash(which:*)",
+      "Bash(export PATH:*)",
+      "Bash(timeout:*)",
+      "Bash(python:*)",
+      "Bash(/c/Godot_dotnet/Godot_v4.8-stable_mono_win64_console.exe:*)",
+      "PowerShell(dotnet build:*)",
+      "PowerShell(dotnet test:*)",
+      "PowerShell(& \"C:\\Godot_dotnet\\Godot_v4.8-stable_mono_win64_console.exe\":*)",
+      "Read(C:\\Game Screenshots\\**)"
     ],
     "deny": [
       "Read(./.godot/**)",
