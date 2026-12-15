@@ -13,15 +13,23 @@ public partial class BattleScreen : Node3D
     private BattlefieldGenerator _field = null!;
     private RtsCamera _rtsCam = null!;
     private SpellVfx _vfx = null!;
+    private CombatVfx _combatVfx = null!;
+    private OrderPreviewArrow _orderPreview = null!;
+    private BattleMinimap _minimap = null!;
     private readonly List<RegimentView> _views = new();
     private readonly HashSet<string> _selectedIds = new();
     private readonly Dictionary<string, Button> _spellButtons = new();
+    private readonly Dictionary<string, Button> _unitCards = new();
+    private HBoxContainer _unitCardsRow = null!;
     private string? _armedSpellId;
 
     private Alliance _playerSide = Alliance.Entente;
     private bool _dragging;
     private Vector2 _dragStart;
     private Vector2 _dragEnd;
+    private bool _rightDragging;
+    private Vec2 _rightDragStartGround;
+    private Vec2 _rightDragCurrentGround;
     private Control _boxOverlay = null!;
 
     private Label _topLabel = null!;
@@ -37,6 +45,7 @@ public partial class BattleScreen : Node3D
         var setup = state.PendingBattle ?? CreateFallbackSetup();
 
         _sim = new BattleSim(setup);
+        Playtest.PlaytestWatch.Attach(_sim); // no-op unless launched from the playtest scene with --watch
         _field = new BattlefieldGenerator();
         AddChild(_field);
         _field.Build(_sim);
@@ -48,15 +57,22 @@ public partial class BattleScreen : Node3D
         AddChild(_vfx);
         _sim.SpellCast += _vfx.SpawnEffect;
 
+        _combatVfx = new CombatVfx();
+        AddChild(_combatVfx);
+
+        _orderPreview = new OrderPreviewArrow();
+        AddChild(_orderPreview);
+
         foreach (var sq in _sim.Squads)
         {
-            var view = new RegimentView(sq);
+            var view = new RegimentView(sq, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f));
             AddChild(view);
             _views.Add(view);
         }
 
         BuildHud();
         UpdateHud();
+        Audio.AudioManager.PlayAmbient(Audio.SoundIds.AmbientTrench);
     }
 
     public RtsCamera GetRtsCamera() => _rtsCam;
@@ -110,10 +126,17 @@ public partial class BattleScreen : Node3D
         row.AddChild(UiKit.MakeButton("Pause", () => _sim.SpeedMultiplier = 0f, 95));
         row.AddChild(UiKit.MakeButton("1x", () => _sim.SpeedMultiplier = 1f, 70));
         row.AddChild(UiKit.MakeButton("2x", () => _sim.SpeedMultiplier = 2f, 70));
+        Button? muteBtn = null;
+        muteBtn = UiKit.MakeButton(Audio.AudioManager.Instance?.Mixer.Muted == true ? "Unmute" : "Mute", () =>
+        {
+            bool muted = Audio.AudioManager.ToggleMute();
+            if (muteBtn is not null) muteBtn.Text = muted ? "Unmute" : "Mute";
+        }, 95);
+        row.AddChild(muteBtn);
         row.AddChild(UiKit.MakeButton("Retreat", () => FinishBattle(false), 120));
 
-        // Bottom HUD: unit card + Aether spell bar
-        var botPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 86) };
+        // Bottom HUD: unit card + multi-unit cards + Aether spell bar
+        var botPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 128) };
         botPanel.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
         hud.AddChild(botPanel);
 
@@ -121,8 +144,30 @@ public partial class BattleScreen : Node3D
         botCol.AddThemeConstantOverride("separation", 4);
         botPanel.AddChild(botCol);
 
-        _cardLabel = UiKit.MakeLabel("Left-click/drag to select • Right-click to move/attack/garrison • Click a spell then left-click map to cast", 15, UiKit.Parchment);
+        _cardLabel = UiKit.MakeLabel("Left-click/drag to select • Right-click/drag to move & set facing • Click a spell then left-click map to cast", 14, UiKit.Parchment);
         botCol.AddChild(_cardLabel);
+
+        _unitCardsRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        _unitCardsRow.AddThemeConstantOverride("separation", 6);
+        botCol.AddChild(_unitCardsRow);
+        foreach (var sq in _sim.Squads.Where(s => s.Side == _playerSide))
+        {
+            var sqId = sq.Id;
+            var card = UiKit.MakeButton(sq.Def.Name, () => OnUnitCardClicked(sqId), 150);
+            card.CustomMinimumSize = new Vector2(150, 38);
+            card.AddThemeFontSizeOverride("font_size", 11);
+            _unitCardsRow.AddChild(card);
+            _unitCards[sqId] = card;
+        }
+
+        // Tactical minimap (top-right under top bar)
+        _minimap = new BattleMinimap(_sim, _rtsCam, _selectedIds);
+        _minimap.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+        _minimap.OffsetLeft = -206;
+        _minimap.OffsetRight = -16;
+        _minimap.OffsetTop = 64;
+        _minimap.OffsetBottom = 214;
+        hud.AddChild(_minimap);
 
         var spellRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         spellRow.AddThemeConstantOverride("separation", 10);
@@ -162,6 +207,7 @@ public partial class BattleScreen : Node3D
     public override void _Process(double delta)
     {
         _sim.Step((float)delta);
+        _combatVfx.UpdateFromSim(_sim, (float)delta);
         foreach (var v in _views)
             v.Sync(_selectedIds.Contains(v.Squad.Id));
         _field.UpdateObjectiveVisuals();
@@ -204,10 +250,41 @@ public partial class BattleScreen : Node3D
                     HandleLeftSelect();
                 }
             }
-            else if (mb.ButtonIndex == MouseButton.Right && mb.Pressed)
+            else if (mb.ButtonIndex == MouseButton.Right)
             {
-                if (_armedSpellId is not null) { _armedSpellId = null; _vfx.ShowReticle(false, default, 1f); return; }
-                HandleRightOrder(mb.Position);
+                if (mb.Pressed)
+                {
+                    if (_armedSpellId is not null) { _armedSpellId = null; _vfx.ShowReticle(false, default, 1f); return; }
+                    if (_selectedIds.Count == 0) return;
+                    var hit = RayGround(mb.Position);
+                    if (hit is not null)
+                    {
+                        _rightDragging = true;
+                        _rightDragStartGround = hit.Value;
+                        _rightDragCurrentGround = hit.Value;
+                    }
+                }
+                else if (_rightDragging)
+                {
+                    _rightDragging = false;
+                    _orderPreview.HidePreview();
+                    var deltaGround = _rightDragCurrentGround - _rightDragStartGround;
+                    if (deltaGround.Length > 1.2f)
+                    {
+                        var facing = deltaGround.Normalized();
+                        var right = new Vec2(facing.Z, -facing.X);
+                        int i = 0;
+                        foreach (var id in _selectedIds)
+                        {
+                            float offset = (i++ - (_selectedIds.Count - 1) * 0.5f) * 8f;
+                            _sim.IssueMove(id, _rightDragStartGround + right * offset, facing);
+                        }
+                    }
+                    else
+                    {
+                        HandleRightOrder(mb.Position);
+                    }
+                }
             }
         }
         else if (@event is InputEventMouseMotion mm)
@@ -221,6 +298,19 @@ public partial class BattleScreen : Node3D
             {
                 _dragEnd = mm.Position;
                 _boxOverlay.QueueRedraw();
+            }
+            if (_rightDragging)
+            {
+                var hit = RayGround(mm.Position);
+                if (hit is not null)
+                {
+                    _rightDragCurrentGround = hit.Value;
+                    var deltaGround = _rightDragCurrentGround - _rightDragStartGround;
+                    if (deltaGround.Length > 1.2f)
+                        _orderPreview.ShowPreview(_rightDragStartGround, deltaGround.Normalized(), Math.Max(6f, _selectedIds.Count * 8f));
+                    else
+                        _orderPreview.HidePreview();
+                }
             }
         }
     }
@@ -295,6 +385,14 @@ public partial class BattleScreen : Node3D
         return hit is null ? null : new Vec2(hit.Value.X, hit.Value.Z);
     }
 
+    private void OnUnitCardClicked(string squadId)
+    {
+        if (!Input.IsKeyPressed(Key.Shift)) _selectedIds.Clear();
+        if (!_selectedIds.Add(squadId) && Input.IsKeyPressed(Key.Shift)) _selectedIds.Remove(squadId);
+        var sq = _sim.GetSquad(squadId);
+        if (sq is not null && sq.IsAlive) _rtsCam.PanTo(sq.Position.X, sq.Position.Z);
+    }
+
     private void UpdateHud()
     {
         string spd = _sim.SpeedMultiplier == 0f ? "PAUSED" : $"{_sim.SpeedMultiplier:0}x";
@@ -319,8 +417,18 @@ public partial class BattleScreen : Node3D
         }
         else if (_selectedIds.Count > 1)
         {
-            _cardLabel.Text = $"{_selectedIds.Count} regiments selected — Right-click to move or attack";
+            _cardLabel.Text = $"{_selectedIds.Count} regiments selected — Right-click/drag to position line";
         }
+
+        foreach (var (id, card) in _unitCards)
+        {
+            var sq = _sim.GetSquad(id);
+            if (sq is null || !sq.IsAlive) { card.Visible = false; continue; }
+            card.Visible = true;
+            string mark = _selectedIds.Contains(id) ? "▶ " : "";
+            card.Text = $"{mark}{sq.Def.Name}\n{sq.AliveModels}/{sq.Def.ModelCount} | Mor {sq.Morale:0}";
+        }
+        _minimap.QueueRedraw();
     }
 
     private void FinishBattle(bool useWinner)

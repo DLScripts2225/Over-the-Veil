@@ -24,7 +24,11 @@ public static class UiKit
     {
         var button = new Button { Text = text, CustomMinimumSize = new Vector2(minWidth, 52) };
         button.AddThemeFontSizeOverride("font_size", 22);
-        button.Pressed += onPressed;
+        button.Pressed += () =>
+        {
+            Audio.AudioManager.PlayUi(Audio.SoundIds.UiClick);
+            onPressed();
+        };
         return button;
     }
 

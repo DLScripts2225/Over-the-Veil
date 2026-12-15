@@ -15,3 +15,6 @@ mono_crash.*
 # Downloaded / generated large binary assets (re-fetch via Tools/AssetPipeline)
 Assets/Textures/Terrain/*.png
 Assets/Models/Units/*.glb
+
+# Generated playtest reports
+Playtests/

@@ -22,6 +22,7 @@ public sealed class TrenchSegment
     public Vec2 Center { get; }
     public float HalfWidth { get; }
     public string? OccupantSquadId { get; set; }
+    public bool IsDestroyed { get; set; }
 
     public TrenchSegment(string id, Alliance side, Vec2 center, float halfWidth = 6.5f)
     {
@@ -68,6 +69,8 @@ public sealed class SquadState
     public float Suppression { get; set; } // 0..100
     public bool IsRouted { get; set; }
     public float FireFlashTimer { get; set; }
+    public string? LastFireTargetId { get; set; }
+    public bool LastFireWasMelee { get; set; }
     public float AegisTimer { get; set; }
     public float ConcealedTimer { get; set; }
     public float HexSurgeTimer { get; set; }
@@ -76,6 +79,8 @@ public sealed class SquadState
     public bool IsAlive => AliveModels > 0;
     public bool IsCombatEffective => IsAlive && !IsRouted;
     public bool IsInTrench => GarrisonTrenchId is not null;
+    public bool IsStationary => Order == OrderKind.Hold || (Order == OrderKind.Garrison && Position.DistanceTo(TargetPos) <= 0.4f);
+    public bool FlankAssigned { get; set; }
     public bool IsConcealed => ConcealedTimer > 0f || (Def.Has(UnitTrait.ShroudStep) && Suppression < 35f);
 
     public SquadState(string id, int specIndex, Alliance side, UnitDefinition def, int models, Vec2 pos, Vec2 facing)

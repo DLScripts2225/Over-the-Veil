@@ -47,4 +47,15 @@ public sealed class GameState
         _aether[a] -= aether;
         return true;
     }
+
+    public void Restore(bool active, Alliance player, int turn, int ententeReq, int ententeAether, int cpReq, int cpAether)
+    {
+        CampaignActive = active;
+        PlayerAlliance = player;
+        Turn = turn;
+        _requisition[Alliance.Entente] = ententeReq;
+        _aether[Alliance.Entente] = ententeAether;
+        _requisition[Alliance.CentralPowers] = cpReq;
+        _aether[Alliance.CentralPowers] = cpAether;
+    }
 }

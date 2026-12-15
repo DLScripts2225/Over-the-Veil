@@ -28,3 +28,5 @@ Assets/**/*.jpeg
 Assets/**/*.webp
 Assets/**/*.exr
 Assets/**/*.ktx
+Assets/**/*.wav
+Assets/**/*.ogg

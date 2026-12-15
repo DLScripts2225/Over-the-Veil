@@ -12,6 +12,7 @@ public partial class GameStateNode : Node
 
     public GameState State { get; } = new();
     public CampaignSim? Campaign { get; private set; }
+    public Audio.AudioManager Audio { get; private set; } = null!;
 
     public CampaignSim EnsureCampaign()
     {
@@ -25,7 +26,36 @@ public partial class GameStateNode : Node
 
     public void ResetCampaign() => Campaign = null;
 
-    public override void _EnterTree() => Instance = this;
+    public static string DefaultSavePath => ProjectSettings.GlobalizePath("user://campaign_save.json");
+    public bool HasSaveFile() => System.IO.File.Exists(DefaultSavePath);
+
+    public void SaveCurrentCampaign()
+    {
+        var sim = EnsureCampaign();
+        CampaignPersistence.SaveToFile(DefaultSavePath, State, sim);
+    }
+
+    public bool LoadSavedCampaign()
+    {
+        if (!HasSaveFile()) return false;
+        try
+        {
+            Campaign = CampaignPersistence.LoadFromFile(DefaultSavePath, State);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            GD.PushError($"[SaveLoad] Failed to load campaign: {ex.Message}");
+            return false;
+        }
+    }
+
+    public override void _EnterTree()
+    {
+        Instance = this;
+        Audio = new Audio.AudioManager { Name = "AudioManager" };
+        AddChild(Audio);
+    }
 
     public override void _Ready()
     {
@@ -39,6 +69,8 @@ public partial class GameStateNode : Node
 
         if (OS.GetCmdlineUserArgs().Contains("--capture-screenshots"))
             _ = CaptureScreenshotsAsync();
+        else if (OS.GetCmdlineUserArgs().Contains("--capture-battle-video"))
+            _ = CaptureBattleVideoAsync();
     }
 
     private async Task CaptureScreenshotsAsync()
@@ -108,6 +140,113 @@ public partial class GameStateNode : Node
         }
 
         GD.Print($"[Over the Veil] Saved screenshots to {outDir}");
+        GetTree().Quit();
+    }
+
+    private async Task CaptureBattleVideoAsync()
+    {
+        await WaitFrames(2);
+        if (GetTree().CurrentScene is not BattleScreen)
+        {
+            State.PendingBattle = null;
+            SceneRouter.GoToBattle(this);
+            await WaitFrames(6);
+        }
+
+        if (GetTree().CurrentScene is not BattleScreen battle)
+        {
+            GD.PushError("[VideoCapture] Failed to load BattleScreen.");
+            GetTree().Quit();
+            return;
+        }
+
+        var sim = battle.GetSim();
+        var cam = battle.GetRtsCamera();
+        sim.SpeedMultiplier = 2.0f;
+
+        // Initial tactical orders for Entente squads
+        var firstEnemy = sim.Squads.FirstOrDefault(s => s.Side == Alliance.CentralPowers && s.IsCombatEffective);
+        foreach (var sq in sim.Squads.Where(s => s.Side == Alliance.Entente && s.IsCombatEffective))
+        {
+            if (sq.Def.Has(UnitTrait.Artillery) && firstEnemy is not null)
+                sim.IssueAttack(sq.Id, firstEnemy.Id);
+            else if (sq.Def.VisualTag == "fr_poilu")
+                sim.IssueMove(sq.Id, new Vec2(-12f, -6f));
+            else if (sq.Def.VisualTag == "fr_templar")
+                sim.IssueMove(sq.Id, new Vec2(-2f, 2f));
+            else if (sq.Def.VisualTag == "gb_markiv")
+                sim.IssueMove(sq.Id, new Vec2(4f, 6f));
+            else if (firstEnemy is not null)
+                sim.IssueAttack(sq.Id, firstEnemy.Id);
+        }
+
+        Vector3 trackFocus = new(0f, 1.0f, 4f);
+        int postFinishFrames = -1;
+
+        for (int frame = 0; frame < 660; frame++)
+        {
+            if (frame % 60 == 0 && !sim.IsFinished)
+            {
+                foreach (var sq in sim.Squads.Where(s => s.Side == Alliance.Entente && s.IsCombatEffective && s.Order == OrderKind.Hold))
+                {
+                    var target = sim.Squads
+                        .Where(e => e.Side == Alliance.CentralPowers && e.IsCombatEffective)
+                        .OrderBy(e => e.Position.DistanceTo(sq.Position))
+                        .FirstOrDefault();
+                    if (target is not null) sim.IssueAttack(sq.Id, target.Id);
+                }
+
+                var leadAlly = sim.Squads.FirstOrDefault(s => s.Side == Alliance.Entente && s.IsCombatEffective && !s.Def.Has(UnitTrait.Artillery));
+                if (leadAlly is not null)
+                    sim.TryCastSpell(Alliance.Entente, "fr_aegis_sigil", leadAlly.Position);
+
+                var leadEnemy = sim.Squads.FirstOrDefault(s => s.Side == Alliance.CentralPowers && s.IsCombatEffective);
+                if (leadEnemy is not null)
+                    sim.TryCastSpell(Alliance.Entente, "fr_solar_flare", leadEnemy.Position);
+            }
+
+            if (frame < 150)
+            {
+                float t = frame / 150f;
+                cam.SetView(new Vector3(0f, 1.2f, 0f), Mathf.Lerp(62f, 54f, t), Mathf.Lerp(32f, 28f, t), Mathf.Lerp(-24f, -6f, t));
+            }
+            else if (frame < 330)
+            {
+                float t = (frame - 150) / 180f;
+                var focus = new Vector3(Mathf.Lerp(-2f, 0f, t), 1.0f, Mathf.Lerp(-4f, 4f, t));
+                cam.SetView(focus, Mathf.Lerp(54f, 22f, t), Mathf.Lerp(28f, 20f, t), Mathf.Lerp(-6f, 24f, t));
+                trackFocus = focus;
+            }
+            else if (frame < 510)
+            {
+                float t = (frame - 330) / 180f;
+                var active = sim.Squads.Where(s => s.IsCombatEffective && !s.Def.Has(UnitTrait.Artillery)).ToList();
+                if (active.Count > 0)
+                {
+                    float avgX = active.Average(s => s.Position.X);
+                    float avgZ = active.Average(s => s.Position.Z);
+                    float gy = TerrainTextures.SampleHeight(avgX, avgZ);
+                    trackFocus = trackFocus.Lerp(new Vector3(avgX, gy + 1.0f, avgZ), 0.04f);
+                }
+                cam.SetView(trackFocus, 18f, 17f, Mathf.Lerp(24f, 62f, t));
+            }
+            else
+            {
+                float t = (frame - 510) / 150f;
+                var focus = trackFocus.Lerp(new Vector3(0f, 1.5f, 0f), t);
+                cam.SetView(focus, Mathf.Lerp(18f, 58f, t), Mathf.Lerp(17f, 30f, t), Mathf.Lerp(62f, 18f, t));
+            }
+
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+            if (sim.IsFinished)
+            {
+                if (postFinishFrames < 0) postFinishFrames = 45;
+                if (--postFinishFrames <= 0) break;
+            }
+        }
+
+        GD.Print("[VideoCapture] Finished battle video capture.");
         GetTree().Quit();
     }
 

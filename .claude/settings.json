@@ -41,7 +41,9 @@
       "Read(./Assets/**/*.png)",
       "Read(./Assets/**/*.jpg)",
       "Read(./Assets/**/*.exr)",
-      "Read(./Assets/**/*.ktx)"
+      "Read(./Assets/**/*.ktx)",
+      "Read(./Assets/**/*.wav)",
+      "Read(./Assets/**/*.ogg)"
     ]
   }
 }

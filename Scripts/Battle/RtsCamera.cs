@@ -20,6 +20,15 @@ public partial class RtsCamera : Node3D
         ApplyTransform();
     }
 
+    public Vector3 Focus => _focus;
+
+    public void PanTo(float x, float z)
+    {
+        _focus.X = Math.Clamp(x, -58f, 58f);
+        _focus.Z = Math.Clamp(z, -48f, 48f);
+        ApplyTransform();
+    }
+
     public void SetView(Vector3 focus, float distance, float pitchDeg, float yawDeg = 0f)
     {
         _focus = focus;

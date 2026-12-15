@@ -8,6 +8,7 @@ public partial class MainMenu : Control
 {
     public override void _Ready()
     {
+        Audio.AudioManager.PlayAmbient(Audio.SoundIds.AmbientWarRoom);
         UiKit.AddBackground(this);
 
         var center = new CenterContainer();
@@ -22,6 +23,15 @@ public partial class MainMenu : Control
         column.AddChild(UiKit.MakeLabel("The Western Front, 1916 — where the trenches bleed Aether", 20, UiKit.Veil));
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 30) });
         column.AddChild(UiKit.MakeLabel("Choose your alliance", 24, UiKit.Parchment));
+
+        if (GameStateNode.Instance.HasSaveFile())
+        {
+            column.AddChild(UiKit.MakeButton("Continue Saved Campaign", () =>
+            {
+                if (GameStateNode.Instance.LoadSavedCampaign())
+                    SceneRouter.GoToCampaign(this);
+            }, 480));
+        }
 
         foreach (Alliance alliance in Enum.GetValues<Alliance>())
         {

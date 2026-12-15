@@ -60,6 +60,7 @@ public partial class SpellVfx : Node3D
         // Aether reads as cold violet-white bleeding into the nation's colour.
         var aether = UiKit.Veil.Lerp(accent, 0.45f);
         float y = TerrainField.SampleHeight(zone.Center.X, zone.Center.Z);
+        Audio.AudioManager.PlaySfx3D(Audio.SoundIds.ForSpell(zone.SpellId), new Vector3(zone.Center.X, y, zone.Center.Z));
 
         var root = new Node3D { Position = new Vector3(zone.Center.X, y, zone.Center.Z) };
         AddChild(root);

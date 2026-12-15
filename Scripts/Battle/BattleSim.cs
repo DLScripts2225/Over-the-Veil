@@ -23,6 +23,9 @@ public sealed class BattleSim
     public Alliance? Winner { get; private set; }
     public event Action<ActiveSpellZone>? SpellCast;
 
+    /// <summary>When set, replaces the built-in single-side AI each step (sim, scaled dt). Used by playtests.</summary>
+    public Action<BattleSim, float>? AiOverride { get; set; }
+
     public BattleSim(BattleSetup setup)
     {
         Setup = setup;
@@ -96,13 +99,31 @@ public sealed class BattleSim
     {
         var s = GetSquad(squadId);
         var tr = Trenches.FirstOrDefault(x => x.Id == trenchId);
-        if (s is null || tr is null || !s.IsCombatEffective) return;
+        if (s is null || tr is null || tr.IsDestroyed || !s.IsCombatEffective) return;
         if (tr.OccupantSquadId is not null && tr.OccupantSquadId != s.Id) return;
         LeaveTrench(s);
         s.Order = OrderKind.Garrison;
         s.GarrisonTrenchId = trenchId;
         s.TargetPos = tr.Center;
         tr.OccupantSquadId = s.Id;
+    }
+
+    public void DestroyTrench(string? trenchId)
+    {
+        if (trenchId is null) return;
+        var tr = Trenches.FirstOrDefault(x => x.Id == trenchId);
+        if (tr is null || tr.IsDestroyed) return;
+        tr.IsDestroyed = true;
+        if (tr.OccupantSquadId is not null)
+        {
+            var occ = GetSquad(tr.OccupantSquadId);
+            if (occ is not null && occ.GarrisonTrenchId == trenchId)
+            {
+                occ.GarrisonTrenchId = null;
+                if (occ.Order == OrderKind.Garrison) occ.Order = OrderKind.Hold;
+            }
+            tr.OccupantSquadId = null;
+        }
     }
 
     private void LeaveTrench(SquadState s)
@@ -162,7 +183,9 @@ public sealed class BattleSim
                     sq.Suppression = 0f;
                     break;
                 case "ah_raise_muddead" when ally && sq.IsAlive:
-                    sq.HealModels(Math.Max(2, sq.Def.ModelCount / 4));
+                    sq.HealModels(sq.Def.Has(UnitTrait.DreadUndying)
+                        ? Math.Max(4, sq.Def.ModelCount / 2)
+                        : Math.Max(2, sq.Def.ModelCount / 4));
                     break;
                 case "ah_dread_toll" when !ally && sq.IsCombatEffective && !sq.Def.IsUnbreakable:
                     sq.Morale = Math.Max(0f, sq.Morale - 32f);
@@ -180,7 +203,13 @@ public sealed class BattleSim
 
         Aether.Tick(dt);
         UpdateSpellsAndTimers(dt);
-        RunBasicAi();
+        if (AiOverride is not null)
+            AiOverride(this, dt); // playtests: both sides commanded externally
+        else
+        {
+            var aiSide = Setup.DefenderAlliance == Alliance.CentralPowers ? Alliance.CentralPowers : Setup.AttackerAlliance;
+            BattleAi.Update(this, aiSide);
+        }
         UpdateMovement(dt);
         UpdateCombat(dt);
         UpdateMoraleAndSuppression(dt);
@@ -215,41 +244,6 @@ public sealed class BattleSim
                 }
             }
             if (z.Remaining <= 0f) ActiveSpells.RemoveAt(i);
-        }
-    }
-
-    private void RunBasicAi()
-    {
-        var aiSide = Setup.DefenderAlliance == Alliance.CentralPowers ? Alliance.CentralPowers : Setup.AttackerAlliance;
-        foreach (var s in Squads.Where(x => x.Side == aiSide && x.IsCombatEffective))
-        {
-            if (s.Order != OrderKind.Hold) continue;
-            var enemy = FindNearestEnemy(s);
-            if (enemy is null) continue;
-            if (s.Def.Has(UnitTrait.Artillery))
-                IssueAttack(s.Id, enemy.Id);
-            else
-            {
-                var openTrench = Trenches.FirstOrDefault(t => t.Side == aiSide && t.OccupantSquadId is null && MathF.Abs(t.Center.Z) < 20f);
-                if (openTrench is not null && s.Def.HasRanged && s.Position.DistanceTo(openTrench.Center) < 18f)
-                    IssueGarrison(s.Id, openTrench.Id);
-                else
-                    IssueMove(s.Id, enemy.Position * 0.35f);
-            }
-        }
-
-        // AI casts an affordable spell on cooldown
-        foreach (var sp in SpellBook.ForAlliance(aiSide))
-        {
-            if (Aether.Get(aiSide) < sp.AetherCost || SpellCooldown(aiSide, sp.Id) > 0f) continue;
-            var targetSquad = sp.TargetKind == SpellTargetKind.FriendlyArea
-                ? Squads.FirstOrDefault(s => s.Side == aiSide && s.IsCombatEffective)
-                : Squads.FirstOrDefault(s => s.Side != aiSide && s.IsCombatEffective);
-            if (targetSquad is not null)
-            {
-                TryCastSpell(aiSide, sp.Id, targetSquad.Position);
-                break;
-            }
         }
     }
 
@@ -291,8 +285,10 @@ public sealed class BattleSim
     private float EffectiveSpeed(SquadState s)
     {
         float supMult = 1f - 0.55f * (s.Suppression / 100f);
-        bool inWireZone = Math.Abs(s.Position.Z) is > 8f and < 12f && !s.Def.Has(UnitTrait.WireCrusher);
-        float wireMult = inWireZone ? 0.55f : 1f;
+        bool inWireZone = Math.Abs(s.Position.Z) is > 8f and < 12f
+            && !s.Def.Has(UnitTrait.WireCrusher)
+            && !s.Def.Has(UnitTrait.ColossusTerror);
+        float wireMult = !inWireZone ? 1f : (s.Def.Has(UnitTrait.TrenchRaiders) ? 0.85f : 0.55f);
         return Math.Max(0.4f, s.Def.Speed * supMult * wireMult);
     }
 
@@ -319,29 +315,59 @@ public sealed class BattleSim
             float scale = (float)atk.AliveModels / atk.Def.ModelCount;
             float supPenalty = atk.HexSurgeTimer > 0f ? 1f : 1f - 0.5f * (atk.Suppression / 100f);
 
-            // Supernatural aura/buff mitigation
+            // Supernatural aura/buff & trait mitigation
             bool hasAegisAura = Squads.Any(a => a.Side == target.Side && a.IsCombatEffective && a.Def.Has(UnitTrait.AegisAura) && a.Position.DistanceTo(target.Position) < 9f);
             float wardMult = (target.AegisTimer > 0f || hasAegisAura) ? 0.5f : 1f;
             if (target.HexSurgeTimer > 0f || target.Def.Has(UnitTrait.RunicPlate)) wardMult *= 0.75f;
+            if (target.Def.Has(UnitTrait.Elan) && target.IsInTrench) wardMult *= 0.75f;
+            if (target.Def.Has(UnitTrait.DreadUndying)) wardMult *= 0.85f;
             float concealMult = target.IsConcealed && dist > 10f ? 0.45f : 1f;
 
             if (dist <= 2.8f)
             {
-                float meleeDps = atk.Def.MeleeDps * scale * supPenalty * wardMult;
+                float elanMult = atk.Def.Has(UnitTrait.Elan) ? 1.25f : 1f;
+                float colossusMult = (atk.Def.Has(UnitTrait.ColossusTerror) && target.Def.Has(UnitTrait.Armored)) ? 1.60f : 1f;
+                if (atk.Def.Has(UnitTrait.ColossusTerror) && target.IsInTrench) DestroyTrench(target.GarrisonTrenchId);
+
+                float meleeDps = atk.Def.MeleeDps * scale * supPenalty * wardMult * elanMult * colossusMult;
                 int lost = target.ApplyDamage(meleeDps * dt);
                 Aether.OnModelsLost(target.Side, lost, target.Def.Has(UnitTrait.MassConscription));
                 if (target.HexSurgeTimer <= 0f)
                     target.Suppression = Math.Min(100f, target.Suppression + (atk.Def.Has(UnitTrait.BlindingCharge) ? 24f : 12f) * dt);
                 atk.FireFlashTimer = 0.15f;
+                atk.LastFireTargetId = target.Id;
+                atk.LastFireWasMelee = true;
             }
             else if (atk.Def.HasRanged && dist <= atk.Def.Range)
             {
                 bool ap = atk.Def.Has(UnitTrait.ArmorPiercing) || atk.Def.Has(UnitTrait.Artillery) || target.CorrodedTimer > 0f;
                 float armorMult = ap ? 1f : 1f - target.Def.Armor / 100f;
-                float coverMult = target.IsInTrench && !atk.Def.Has(UnitTrait.Indirect) ? 0.5f : 1f;
-                float dps = atk.Def.RangedDps * scale * supPenalty * armorMult * coverMult * wardMult * concealMult;
+                bool ignoresCover = atk.Def.Has(UnitTrait.Indirect)
+                    || atk.Def.Has(UnitTrait.HighArcBombard)
+                    || (atk.Def.Has(UnitTrait.TrenchRaiders) && dist <= 12f);
+                float coverMult = (target.IsInTrench && !ignoresCover) ? 0.5f : 1f;
+                float bombardMult = (atk.Def.Has(UnitTrait.HighArcBombard) && target.IsInTrench) ? 1.20f : 1f;
+                float rapidMult = atk.Def.Has(UnitTrait.RapidFire) ? 1.25f : 1f;
+                float madMinuteMult = (atk.Def.Has(UnitTrait.MadMinute) && (atk.IsStationary || atk.IsInTrench)) ? 1.35f : 1f;
+                float dps = atk.Def.RangedDps * scale * supPenalty * armorMult * coverMult * wardMult * concealMult * bombardMult * rapidMult * madMinuteMult;
                 int lost = target.ApplyDamage(dps * dt);
                 Aether.OnModelsLost(target.Side, lost, target.Def.Has(UnitTrait.MassConscription));
+
+                // FortressBreaker: destroys trench cover, shocks morale, 45% AoE splash within 8m
+                if (atk.Def.Has(UnitTrait.FortressBreaker))
+                {
+                    if (target.IsInTrench) DestroyTrench(target.GarrisonTrenchId);
+                    if (!target.Def.IsUnbreakable && !target.IsRouted)
+                    {
+                        target.Morale = Math.Max(0f, target.Morale - 14f * dt);
+                        if (target.Morale <= 0f) { target.IsRouted = true; LeaveTrench(target); }
+                    }
+                    foreach (var splash in Squads.Where(e => e.Side == target.Side && e.Id != target.Id && e.IsAlive && e.Position.DistanceTo(target.Position) <= 8f))
+                    {
+                        int sLost = splash.ApplyDamage(dps * 0.45f * dt);
+                        Aether.OnModelsLost(splash.Side, sLost, splash.Def.Has(UnitTrait.MassConscription));
+                    }
+                }
 
                 // ArcConduit chain lightning splash to a second nearby enemy
                 if (atk.Def.Has(UnitTrait.ArcConduit))
@@ -359,9 +385,12 @@ public sealed class BattleSim
                 if (target.HexSurgeTimer <= 0f)
                 {
                     float supGain = atk.Def.Has(UnitTrait.HeavySuppression) || atk.Def.Has(UnitTrait.Artillery) ? 18f : 7f;
+                    if (atk.Def.Has(UnitTrait.RapidFire)) supGain *= 1.5f;
                     target.Suppression = Math.Min(100f, target.Suppression + supGain * (target.IsInTrench ? 0.5f : 1f) * dt);
                 }
                 atk.FireFlashTimer = 0.2f;
+                atk.LastFireTargetId = target.Id;
+                atk.LastFireWasMelee = false;
             }
         }
     }
@@ -379,8 +408,14 @@ public sealed class BattleSim
             {
                 if (enemy.Side == s.Side || !enemy.IsCombatEffective) continue;
                 float d = s.Position.DistanceTo(enemy.Position);
-                if (d < 10f && (enemy.Def.Has(UnitTrait.Dread) || enemy.Def.Has(UnitTrait.Terror)))
-                    drain += enemy.Def.Has(UnitTrait.Terror) ? 6f : 3.5f;
+                float auraRange = enemy.Def.Has(UnitTrait.ColossusTerror) ? 14f : 10f;
+                if (d < auraRange)
+                {
+                    if (enemy.Def.Has(UnitTrait.ColossusTerror)) drain += 10f;
+                    else if (enemy.Def.Has(UnitTrait.Terror)) drain += 6f;
+                    else if (enemy.Def.Has(UnitTrait.DreadUndying)) drain += 6f;
+                    else if (enemy.Def.Has(UnitTrait.Dread)) drain += 3.5f;
+                }
             }
 
             float recovery = s.IsInTrench ? 3.5f : 1.5f;

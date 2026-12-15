@@ -1,0 +1,164 @@
+using OverTheVeil.Battle;
+using OverTheVeil.Core;
+using Xunit;
+
+namespace OverTheVeil.Tests;
+
+public sealed class UnitTraitTests
+{
+    private static BattleSim MakePair(string ententeId, string cpId) => new(new BattleSetup(
+        "verdun", "Verdun", Alliance.Entente, Alliance.CentralPowers,
+        new BattleRegimentSpec[] { new(ententeId, UnitRoster.Get(ententeId).ModelCount) },
+        new BattleRegimentSpec[] { new(cpId, UnitRoster.Get(cpId).ModelCount) },
+        null));
+
+    [Fact]
+    public void Elan_BoostsMeleeAndTrenchDefense()
+    {
+        var sim = MakePair("fr_poilu", "de_infanterie");
+        sim.Aether.TrySpend(Alliance.CentralPowers, 25f); // isolate trait math from AI spell cast
+        var poilu = sim.Squads[0];
+        var inf = sim.Squads[1];
+        poilu.Position = new Vec2(0f, 0f);
+        inf.Position = new Vec2(0f, 2f); // melee range <= 2.8m
+        float infHpBefore = inf.TotalHp;
+        float poiluHpBefore = poilu.TotalHp;
+
+        sim.Step(0.05f);
+        float dmgByPoilu = infHpBefore - inf.TotalHp;
+        float dmgByInf = poiluHpBefore - poilu.TotalHp;
+        // Both have base MeleeDps = 11, but Poilu has Elan (+25% melee)
+        Assert.True(dmgByPoilu > dmgByInf);
+    }
+
+    [Fact]
+    public void RapidFire_IncreasesRangedDpsAndSuppression()
+    {
+        var sim = MakePair("fr_canon75", "de_infanterie");
+        sim.Aether.TrySpend(Alliance.CentralPowers, 25f); // isolate trait math from AI Iron Hex Surge
+        var gun = sim.Squads[0];
+        var inf = sim.Squads[1];
+        gun.Position = new Vec2(0f, -20f);
+        inf.Position = new Vec2(0f, 36f); // 56m <= 75m range, far from forward trenches
+
+        sim.Step(0.05f);
+        // Artillery base supGain 18 * 1.5 (RapidFire) = 27/s -> 1.35 in 0.05s - 0.40 decay = 0.95
+        Assert.True(inf.Suppression > 0.9f);
+    }
+
+    [Fact]
+    public void MadMinute_DealsMoreDamageStationaryThanMoving()
+    {
+        var simStatic = MakePair("gb_tommy", "de_infanterie");
+        var tommyS = simStatic.Squads[0];
+        var targetS = simStatic.Squads[1];
+        tommyS.Position = new Vec2(0f, -10f);
+        targetS.Position = new Vec2(0f, 10f);
+        float hpS = targetS.TotalHp;
+        simStatic.Step(0.05f);
+        float dmgStatic = hpS - targetS.TotalHp;
+
+        var simMoving = MakePair("gb_tommy", "de_infanterie");
+        var tommyM = simMoving.Squads[0];
+        var targetM = simMoving.Squads[1];
+        tommyM.Position = new Vec2(0f, -10f);
+        targetM.Position = new Vec2(0f, 10f);
+        simMoving.IssueMove(tommyM.Id, new Vec2(10f, -10f));
+        float hpM = targetM.TotalHp;
+        simMoving.Step(0.05f);
+        float dmgMoving = hpM - targetM.TotalHp;
+
+        Assert.True(dmgStatic > dmgMoving * 1.2f);
+    }
+
+    [Fact]
+    public void TrenchRaiders_IgnoreTrenchCoverWithin12m()
+    {
+        var sim = MakePair("gb_tommy", "de_sturm");
+        var tommy = sim.Squads[0];
+        var sturm = sim.Squads[1];
+        var trench = sim.Trenches.First(t => t.Side == Alliance.Entente);
+        sim.IssueGarrison(tommy.Id, trench.Id);
+        tommy.Position = trench.Center;
+        sturm.Position = new Vec2(trench.Center.X, trench.Center.Z + 8f); // within 12m
+        float hpBefore = tommy.TotalHp;
+
+        sim.Step(0.05f);
+        float dmg = hpBefore - tommy.TotalHp;
+        // Sturm 22 DPS * 0.90 (armor 10) * 1.0 (cover ignored) * 0.05 = 0.99 (> 0.50 if halved by cover)
+        Assert.True(dmg > 0.90f);
+    }
+
+    [Fact]
+    public void HighArcBombard_IgnoresCoverAndGetsBonusVsEntrenched()
+    {
+        var sim = MakePair("gb_tommy", "de_minenwerfer");
+        var tommy = sim.Squads[0];
+        var mortar = sim.Squads[1];
+        var trench = sim.Trenches.First(t => t.Side == Alliance.Entente);
+        sim.IssueGarrison(tommy.Id, trench.Id);
+        tommy.Position = trench.Center;
+        mortar.Position = new Vec2(trench.Center.X, trench.Center.Z + 40f);
+        float hpBefore = tommy.TotalHp;
+
+        sim.Step(0.05f);
+        float dmg = hpBefore - tommy.TotalHp;
+        // Mortar 50 DPS * 1.20 (HighArcBombard vs trench) * 0.05 = 3.0
+        Assert.True(dmg >= 2.9f);
+    }
+
+    [Fact]
+    public void FortressBreaker_DestroysTrenchAndSplashesNearby()
+    {
+        var sim = new BattleSim(new BattleSetup(
+            "verdun", "Verdun", Alliance.Entente, Alliance.CentralPowers,
+            new BattleRegimentSpec[] { new("fr_poilu", 28), new("gb_tommy", 28) },
+            new BattleRegimentSpec[] { new("ah_skoda", 4) },
+            null));
+
+        var poilu = sim.Squads[0];
+        var tommy = sim.Squads[1];
+        var skoda = sim.Squads[2];
+        var trench = sim.Trenches.First(t => t.Side == Alliance.Entente);
+        sim.IssueGarrison(poilu.Id, trench.Id);
+        poilu.Position = trench.Center;
+        tommy.Position = new Vec2(trench.Center.X + 4f, trench.Center.Z); // within 8m splash
+        skoda.Position = new Vec2(trench.Center.X, trench.Center.Z + 50f);
+        float tommyHpBefore = tommy.TotalHp;
+
+        sim.Step(0.05f);
+        Assert.True(trench.IsDestroyed);
+        Assert.False(poilu.IsInTrench);
+        Assert.True(tommy.TotalHp < tommyHpBefore);
+    }
+
+    [Fact]
+    public void DreadUndying_DoublesMudDeadReplenishment()
+    {
+        var sim = MakePair("fr_poilu", "ah_muddead");
+        var rev = sim.Squads[1];
+        rev.ApplyDamage(115f * 14); // kill 14 of 24
+        sim.Aether.Tick(5f); // ensure >= 30 Aether to cast Raise the Mud-Dead
+        int before = rev.AliveModels;
+
+        Assert.True(sim.TryCastSpell(Alliance.CentralPowers, "ah_raise_muddead", rev.Position));
+        Assert.Equal(before + 12, rev.AliveModels); // 24 / 2 = 12 replenished
+    }
+
+    [Fact]
+    public void ColossusTerror_BonusVsArmor_AndWideTerrorAura()
+    {
+        var sim = MakePair("gb_markiv", "ah_golem");
+        var tank = sim.Squads[0];
+        var golem = sim.Squads[1];
+        tank.Position = new Vec2(0f, 0f);
+        golem.Position = new Vec2(0f, 2f);
+        float tankHpBefore = tank.TotalHp;
+
+        sim.Step(0.05f);
+        float dmg = tankHpBefore - tank.TotalHp;
+        // Golem 75 * 1.60 (Colossus vs Armored) * 0.05 = 6.0 (> 3.75 without bonus)
+        Assert.True(dmg >= 5.9f);
+        Assert.True(tank.Morale < tank.Def.Morale);
+    }
+}

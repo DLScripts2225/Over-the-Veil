@@ -19,12 +19,20 @@
     <Compile Include="..\Scripts\Campaign\Army.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\AutoResolve.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\CampaignSim.cs" LinkBase="Campaign" />
+    <Compile Include="..\Scripts\Campaign\CampaignPersistence.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Battle\BattleModels.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\UnitAnimationMap.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\BattleAi.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattleSim.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\TrenchLines.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\TerrainField.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\FormationLayout.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\Playtest\PlaytestCommander.cs" LinkBase="Battle\Playtest" />
+    <Compile Include="..\Scripts\Battle\Playtest\ArmyPresets.cs" LinkBase="Battle\Playtest" />
+    <Compile Include="..\Scripts\Battle\Playtest\PlaytestRunner.cs" LinkBase="Battle\Playtest" />
+    <Compile Include="..\Scripts\Battle\Playtest\PlaytestWatch.cs" LinkBase="Battle\Playtest" />
     <Compile Include="..\Scripts\Magic\AetherPool.cs" LinkBase="Magic" />
     <Compile Include="..\Scripts\Magic\SpellBook.cs" LinkBase="Magic" />
+    <Compile Include="..\Scripts\Audio\AudioSettings.cs" LinkBase="Audio" />
   </ItemGroup>
 </Project>
