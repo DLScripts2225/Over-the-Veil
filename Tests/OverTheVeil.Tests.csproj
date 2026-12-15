@@ -23,6 +23,7 @@
     <Compile Include="..\Scripts\Battle\BattleSim.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\TrenchLines.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\TerrainField.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\FormationLayout.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Magic\AetherPool.cs" LinkBase="Magic" />
     <Compile Include="..\Scripts\Magic\SpellBook.cs" LinkBase="Magic" />
   </ItemGroup>

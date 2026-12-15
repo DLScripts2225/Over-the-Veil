@@ -8,15 +8,18 @@ public static class UnitAssetLoader
 {
     private static readonly Dictionary<string, Mesh?> Cache = new();
 
-    public static Mesh GetUnitMesh(UnitDefinition def)
+    /// <summary>True when a custom .glb replaces the procedural mesh (then there is only one stance variant).</summary>
+    public static bool HasCustomModel(UnitDefinition def)
     {
-        if (Cache.TryGetValue(def.VisualTag, out var cached))
-            return cached ?? UnitMeshBuilder.GetMesh(def);
-
-        Mesh? loaded = TryLoadGlbMesh($"Assets/Models/Units/{def.VisualTag}.glb");
-        Cache[def.VisualTag] = loaded;
-        return loaded ?? UnitMeshBuilder.GetMesh(def);
+        if (!Cache.TryGetValue(def.VisualTag, out var cached))
+            Cache[def.VisualTag] = cached = TryLoadGlbMesh($"Assets/Models/Units/{def.VisualTag}.glb");
+        return cached is not null;
     }
+
+    public static int VariantCount(UnitDefinition def) => HasCustomModel(def) ? 1 : UnitMeshBuilder.VariantCount(def);
+
+    public static Mesh GetUnitMesh(UnitDefinition def, int variant = 0) =>
+        HasCustomModel(def) ? Cache[def.VisualTag]! : UnitMeshBuilder.GetMesh(def, variant);
 
     private static Mesh? TryLoadGlbMesh(string relPath)
     {

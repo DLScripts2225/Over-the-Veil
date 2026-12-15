@@ -85,6 +85,26 @@ public partial class GameStateNode : Node
             cam.SetView(new Vector3(-22f, 1.5f, 0f), 14f, 22f, 200f);
             await WaitFrames(20);
             SaveShot(System.IO.Path.Combine(outDir, "06_objective_flag.png"));
+
+            // Unit close-ups, framed on each regiment's front.
+            foreach (var (tag, file, dist, height) in new[]
+            {
+                ("ah_golem", "07_prague_golem.png", 7.5f, 2.0f),
+                ("fr_templar", "08_templars_marne.png", 6f, 1.1f),
+                ("fr_poilu", "09_poilu_line.png", 6.5f, 1.0f),
+                ("de_infantry", "10_feldgrau_line.png", 6.5f, 1.0f),
+                ("de_ironhex", "11_iron_hex.png", 6f, 1.1f),
+            })
+            {
+                var view = battle.Views.FirstOrDefault(v => v.Squad.Def.VisualTag == tag && v.Squad.IsAlive);
+                if (view is null) continue;
+                var p = view.Squad.Position;
+                var f = view.Squad.Facing;
+                float groundY = Battle.TerrainTextures.SampleHeight(p.X, p.Z);
+                cam.SetView(new Vector3(p.X, groundY + height, p.Z), dist, 18f, Mathf.RadToDeg(Mathf.Atan2(f.X, f.Z)) + 28f);
+                await WaitFrames(12);
+                SaveShot(System.IO.Path.Combine(outDir, file));
+            }
         }
 
         GD.Print($"[Over the Veil] Saved screenshots to {outDir}");

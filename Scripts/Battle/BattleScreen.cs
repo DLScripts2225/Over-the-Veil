@@ -60,6 +60,7 @@ public partial class BattleScreen : Node3D
     }
 
     public RtsCamera GetRtsCamera() => _rtsCam;
+    public IReadOnlyList<RegimentView> Views => _views;
     public BattleSim GetSim() => _sim;
 
     private static BattleSetup CreateFallbackSetup() => new(

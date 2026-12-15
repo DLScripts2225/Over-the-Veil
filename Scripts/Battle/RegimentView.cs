@@ -4,14 +4,22 @@ using OverTheVeil.UI;
 
 namespace OverTheVeil.Battle;
 
-/// <summary>Renders one regiment via multi-material MultiMeshInstance3D, terrain-grounded with natural formation jitter.</summary>
+/// <summary>
+/// Renders one regiment as MultiMesh soldiers (one MultiMesh per stance variant), terrain-grounded in a
+/// deterministic loose-order formation with per-soldier yaw, lean, height and staggered idle/march motion.
+/// </summary>
 public partial class RegimentView : Node3D
 {
     public SquadState Squad { get; }
-    private readonly MultiMeshInstance3D _multiMeshNode = new();
-    private readonly MultiMesh _multiMesh = new();
     private readonly Decal _selectionRing = new();
     private readonly Label3D _banner = new();
+    private MultiMesh[] _variants = Array.Empty<MultiMesh>();
+    private SoldierSlot[] _slots = Array.Empty<SoldierSlot>();
+    private int[] _indexInVariant = Array.Empty<int>();
+    private readonly List<Node3D> _attachments = new();
+    private Vec2 _lastPos;
+    private float _marchHold;
+    private ulong _lastTicks;
 
     public RegimentView(SquadState squad) => Squad = squad;
 
@@ -20,13 +28,32 @@ public partial class RegimentView : Node3D
         var def = Squad.Def;
         var accent = UiKit.ToColor(NationInfo.AccentColor(def.Nation));
 
-        _multiMesh.TransformFormat = MultiMesh.TransformFormatEnum.Transform3D;
-        _multiMesh.Mesh = UnitAssetLoader.GetUnitMesh(def); // custom .glb if present, else procedural historical uniform
-        _multiMesh.InstanceCount = def.ModelCount;
+        int variantCount = UnitAssetLoader.VariantCount(def);
+        _slots = FormationLayout.Build(def.ModelCount, FormationLayout.Seed(Squad.Id), variantCount);
+        _indexInVariant = new int[_slots.Length];
+        var perVariant = new int[variantCount];
+        for (int i = 0; i < _slots.Length; i++)
+            _indexInVariant[i] = perVariant[_slots[i].Variant]++;
 
-        _multiMeshNode.Multimesh = _multiMesh;
-        _multiMeshNode.Layers = 2; // keep ground decals (cull mask 1) off the soldiers
-        AddChild(_multiMeshNode);
+        _variants = new MultiMesh[variantCount];
+        for (int v = 0; v < variantCount; v++)
+        {
+            _variants[v] = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                Mesh = UnitAssetLoader.GetUnitMesh(def, v), // custom .glb if present, else procedural uniform
+                InstanceCount = perVariant[v],
+            };
+            AddChild(new MultiMeshInstance3D { Multimesh = _variants[v], Layers = 2 }); // decals (cull mask 1) skip soldiers
+        }
+
+        if (UnitAttachments.Has(def))
+            for (int i = 0; i < def.ModelCount; i++)
+            {
+                var a = UnitAttachments.Create(def);
+                _attachments.Add(a);
+                AddChild(a);
+            }
 
         // Painted ground ring (decal) instead of a floating neon torus.
         _selectionRing.Size = new Vector3(5.8f, 5f, 5.8f);
@@ -46,6 +73,7 @@ public partial class RegimentView : Node3D
         _banner.OutlineSize = 7;
         AddChild(_banner);
 
+        _lastPos = Squad.Position;
         Sync(selected: false);
     }
 
@@ -54,52 +82,54 @@ public partial class RegimentView : Node3D
         Visible = Squad.IsAlive;
         if (!Squad.IsAlive) return;
 
+        ulong now = Time.GetTicksMsec();
+        float dt = _lastTicks == 0 ? 0f : Math.Min(0.25f, (now - _lastTicks) / 1000f);
+        _lastTicks = now;
+        float t = now / 1000f;
+
+        // March detection with a short hold so soldiers do not flicker between stride and idle.
+        if (Squad.Position.DistanceTo(_lastPos) > 0.0005f) _marchHold = 0.3f;
+        else _marchHold = Math.Max(0f, _marchHold - dt);
+        _lastPos = Squad.Position;
+        bool marching = _marchHold > 0f && !Squad.IsInTrench;
+        float supp = Math.Clamp(Squad.Suppression / 100f, 0f, 1f);
+        if (Squad.Def.Has(UnitTrait.Unbreakable)) supp = 0f; // golems and revenants do not cower
+
         float centerY = TerrainTextures.SampleHeight(Squad.Position.X, Squad.Position.Z);
         var center = new Vector3(Squad.Position.X, centerY, Squad.Position.Z);
         float yaw = Mathf.Atan2(Squad.Facing.X, Squad.Facing.Z);
         var baseRot = Basis.FromEuler(new Vector3(0f, yaw, 0f));
 
-        int alive = Squad.AliveModels;
-        _multiMesh.VisibleInstanceCount = alive;
-
-        int cols = Math.Max(1, (int)MathF.Ceiling(MathF.Sqrt(Squad.Def.ModelCount * 2.4f)));
-        float spacing = Squad.Def.ModelCount <= 6 ? 2.6f : 1.05f;
-        int rows = (int)MathF.Ceiling((float)Squad.Def.ModelCount / cols);
-
+        int alive = Math.Min(Squad.AliveModels, _slots.Length);
+        var visible = new int[_variants.Length];
         for (int i = 0; i < alive; i++)
         {
-            int r = i / cols;
-            int c = i % cols;
-            // Subtle organic Total War formation jitter (deterministic per soldier)
-            float jx = (Hash(i * 17 + Squad.SpecIndex) - 0.5f) * (Squad.Def.ModelCount > 6 ? 0.22f : 0.08f);
-            float jz = (Hash(i * 31 + Squad.SpecIndex) - 0.5f) * (Squad.Def.ModelCount > 6 ? 0.22f : 0.08f);
-            float jYaw = (Hash(i * 53 + Squad.SpecIndex) - 0.5f) * 0.22f;
-
-            float localX = (c - (cols - 1) * 0.5f) * spacing + jx;
-            float localZ = ((rows - 1) * 0.5f - r) * spacing + jz;
-            Vector3 offset = baseRot * new Vector3(localX, 0f, localZ);
+            ref readonly var s = ref _slots[i];
+            Vector3 offset = baseRot * new Vector3(s.X, 0f, s.Z);
             float wx = Squad.Position.X + offset.X;
             float wz = Squad.Position.Z + offset.Z;
             float wy = TerrainTextures.SampleHeight(wx, wz);
 
-            var rot = Basis.FromEuler(new Vector3(0f, yaw + jYaw, 0f));
-            _multiMesh.SetInstanceTransform(i, new Transform3D(rot, new Vector3(wx, wy, wz)));
+            var (bob, roll, pitch, breath) = FormationLayout.Animate(s, t, marching, supp);
+            var rot = Basis.FromEuler(new Vector3(pitch + s.LeanZ, yaw + s.Yaw, roll + s.LeanX))
+                .Scaled(new Vector3(s.HeightScale, s.HeightScale * breath, s.HeightScale));
+            var xf = new Transform3D(rot, new Vector3(wx, wy + bob, wz));
+            _variants[s.Variant].SetInstanceTransform(_indexInVariant[i], xf);
+            visible[s.Variant]++;
+
+            if (i < _attachments.Count)
+            {
+                _attachments[i].Visible = true;
+                _attachments[i].GlobalTransform = new Transform3D(rot.Orthonormalized(), xf * UnitAttachments.LocalOffset(Squad.Def));
+            }
         }
+        for (int v = 0; v < _variants.Length; v++) _variants[v].VisibleInstanceCount = visible[v];
+        for (int i = alive; i < _attachments.Count; i++) _attachments[i].Visible = false;
 
         _selectionRing.Visible = selected;
         _selectionRing.Position = center;
         _banner.Position = center + new Vector3(0f, Squad.Def.VisualTag == "ah_golem" ? 4.4f : 2.95f, 0f);
         string state = Squad.IsRouted ? " [ROUTED]" : (Squad.IsInTrench ? " [TRENCH]" : "");
         _banner.Text = $"{Squad.Def.Name} ({alive}/{Squad.Def.ModelCount}){state}";
-    }
-
-    private static float Hash(int n)
-    {
-        n = (n ^ 61) ^ (n >> 16);
-        n += n << 3;
-        n ^= n >> 4;
-        n *= 0x27d4eb2d;
-        n ^= n >> 15;
-        return (n & 0xFFFF) / 65535f;
     }
 }
