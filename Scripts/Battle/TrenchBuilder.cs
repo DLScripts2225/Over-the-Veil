@@ -114,37 +114,7 @@ public static class TrenchBuilder
         }
     }
 
-    private static void BuildPillboxes(Node3D parent)
-    {
-        var layout = TerrainField.ActiveLayout;
-        if (layout is null || layout.Pillboxes.Length == 0) return;
-
-        var concrete = new StandardMaterial3D
-        {
-            AlbedoTexture = TrenchKit.NoiseRamp(0.75f, new Color(0.24f, 0.24f, 0.22f), new Color(0.46f, 0.45f, 0.42f)),
-            Roughness = 0.94f,
-            Uv1Triplanar = true,
-            Uv1WorldTriplanar = true,
-        };
-        var slitMat = new StandardMaterial3D { AlbedoColor = new Color(0.05f, 0.05f, 0.05f), Roughness = 1f };
-        var bodyXforms = new List<Transform3D>();
-        var roofXforms = new List<Transform3D>();
-        var slitXforms = new List<Transform3D>();
-
-        foreach (var pb in layout.Pillboxes)
-        {
-            float gy = TerrainField.SampleHeight(pb.X, pb.Z);
-            var rot = Basis.FromEuler(new Vector3(0f, pb.YawRad, 0f));
-            bodyXforms.Add(new Transform3D(rot.Scaled(new Vector3(pb.Width, 1.85f, pb.Depth)), new Vector3(pb.X, gy + 0.85f, pb.Z)));
-            roofXforms.Add(new Transform3D(rot.Scaled(new Vector3(pb.Width + 0.5f, 0.42f, pb.Depth + 0.5f)), new Vector3(pb.X, gy + 1.92f, pb.Z)));
-            var slitOff = rot * new Vector3(0f, 1.25f, pb.Depth * 0.5f + 0.02f);
-            slitXforms.Add(new Transform3D(rot.Scaled(new Vector3(pb.Width * 0.62f, 0.26f, 0.14f)), new Vector3(pb.X, gy, pb.Z) + slitOff));
-        }
-
-        parent.AddChild(Instance(new BoxMesh { Size = Vector3.One }, concrete, bodyXforms, "PillboxBodies"));
-        parent.AddChild(Instance(new BoxMesh { Size = Vector3.One }, concrete, roofXforms, "PillboxRoofs"));
-        parent.AddChild(Instance(new BoxMesh { Size = Vector3.One }, slitMat, slitXforms, "PillboxSlits"));
-    }
+    private static void BuildPillboxes(Node3D parent) => PillboxMeshBuilder.Build(parent);
 
     private static void BuildBogCauseways(Node3D parent)
     {

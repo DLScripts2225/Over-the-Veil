@@ -4,8 +4,8 @@ using OverTheVeil.Core;
 namespace OverTheVeil.Battle;
 
 /// <summary>
-/// Pooled 3D ground overlay rendering queued move/attack/garrison order lines, waypoint markers,
-/// and queued frontline mortar targets without per-frame node/mesh churn.
+/// Pooled 3D ground overlay rendering queued move/attack/garrison order lines and crisp brass/tactical
+/// ground reticle quads (replacing bulky neon TorusMesh rings) without per-frame node churn.
 /// </summary>
 public partial class BattleOrderOverlay : Node3D
 {
@@ -20,20 +20,18 @@ public partial class BattleOrderOverlay : Node3D
 
     public override void _Ready()
     {
-        var moveMat = MakeMat(new Color(0.40f, 0.92f, 0.52f, 0.85f));
-        var atkMat = MakeMat(new Color(0.96f, 0.35f, 0.28f, 0.88f));
-        var heMat = MakeMat(new Color(1.0f, 0.55f, 0.18f, 0.90f));
-        var smokeMat = MakeMat(new Color(0.75f, 0.85f, 0.92f, 0.88f));
+        var moveMat = MakeLineMat(new Color(0.58f, 0.86f, 0.54f, 0.78f));
+        var atkMat = MakeLineMat(new Color(0.95f, 0.36f, 0.24f, 0.82f));
 
-        var box = new BoxMesh { Size = new Vector3(1f, 0.04f, 1f) };
-        var ring = new TorusMesh { InnerRadius = 0.78f, OuterRadius = 1.0f, Rings = 20 };
+        var box = new BoxMesh { Size = new Vector3(1f, 0.025f, 1f) };
+        var reticle = new PlaneMesh { Size = new Vector2(2f, 2f) };
 
         _moveLines = CreatePool("MoveLines", box, moveMat);
-        _moveRings = CreatePool("MoveRings", ring, moveMat);
+        _moveRings = CreatePool("MoveRings", reticle, MakeReticleMat(new Color(0.68f, 0.86f, 0.52f, 0.82f)));
         _atkLines = CreatePool("AtkLines", box, atkMat);
-        _atkRings = CreatePool("AtkRings", ring, atkMat);
-        _heRings = CreatePool("HeRings", ring, heMat);
-        _smokeRings = CreatePool("SmokeRings", ring, smokeMat);
+        _atkRings = CreatePool("AtkRings", reticle, MakeReticleMat(new Color(0.98f, 0.42f, 0.24f, 0.86f)));
+        _heRings = CreatePool("HeRings", reticle, MakeReticleMat(new Color(1.0f, 0.62f, 0.22f, 0.88f)));
+        _smokeRings = CreatePool("SmokeRings", reticle, MakeReticleMat(new Color(0.76f, 0.84f, 0.90f, 0.80f)));
     }
 
     private MultiMeshInstance3D CreatePool(string name, Mesh mesh, Material mat)
@@ -56,13 +54,25 @@ public partial class BattleOrderOverlay : Node3D
         return mmi;
     }
 
-    private static StandardMaterial3D MakeMat(Color c) => new()
+    private static StandardMaterial3D MakeLineMat(Color c) => new()
     {
         AlbedoColor = c,
         EmissionEnabled = true,
         Emission = c,
-        EmissionEnergyMultiplier = 0.85f,
+        EmissionEnergyMultiplier = 0.72f,
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+    };
+
+    private static StandardMaterial3D MakeReticleMat(Color c) => new()
+    {
+        AlbedoTexture = DecalTextures.Reticle(),
+        AlbedoColor = c,
+        EmissionEnabled = true,
+        EmissionTexture = DecalTextures.Reticle(),
+        Emission = c,
+        EmissionEnergyMultiplier = 0.75f,
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
     };
 
     public void Sync(BattleSim sim, Alliance playerSide, IReadOnlySet<string> selectedIds)
@@ -73,19 +83,19 @@ public partial class BattleOrderOverlay : Node3D
         {
             if (sq.Side != playerSide || !sq.IsCombatEffective) continue;
             bool sel = selectedIds.Contains(sq.Id);
-            float w = sel ? 0.14f : 0.08f;
+            float w = sel ? 0.11f : 0.065f;
 
             if (sq.Order is OrderKind.Move or OrderKind.Garrison or OrderKind.Assault && sq.Position.DistanceTo(sq.TargetPos) > 0.6f)
             {
                 if (sq.Order == OrderKind.Assault)
                 {
                     SetLine(_atkLines.Multimesh, ref al, sq.Position, sq.TargetPos, w);
-                    SetRing(_atkRings.Multimesh, ref ar, sq.TargetPos, 0.75f);
+                    SetRing(_atkRings.Multimesh, ref ar, sq.TargetPos, 0.85f);
                 }
                 else
                 {
                     SetLine(_moveLines.Multimesh, ref ml, sq.Position, sq.TargetPos, w);
-                    SetRing(_moveRings.Multimesh, ref mr, sq.TargetPos, 0.75f);
+                    SetRing(_moveRings.Multimesh, ref mr, sq.TargetPos, 0.85f);
                 }
             }
             else if (sq.Order == OrderKind.Attack && sq.TargetSquadId is not null)
@@ -94,16 +104,16 @@ public partial class BattleOrderOverlay : Node3D
                 if (tgt is not null && tgt.IsAlive)
                 {
                     SetLine(_atkLines.Multimesh, ref al, sq.Position, tgt.Position, w);
-                    SetRing(_atkRings.Multimesh, ref ar, tgt.Position, 0.75f);
+                    SetRing(_atkRings.Multimesh, ref ar, tgt.Position, 0.85f);
                 }
             }
 
             if (sq.PendingMortar is { } pm)
             {
                 if (pm.Kind == SquadMortarKind.HighExplosive)
-                    SetRing(_heRings.Multimesh, ref hr, pm.TargetPos, 1.8f);
+                    SetRing(_heRings.Multimesh, ref hr, pm.TargetPos, 2.0f);
                 else
-                    SetRing(_smokeRings.Multimesh, ref sr, pm.TargetPos, 2.2f);
+                    SetRing(_smokeRings.Multimesh, ref sr, pm.TargetPos, 2.4f);
             }
         }
 
@@ -122,7 +132,7 @@ public partial class BattleOrderOverlay : Node3D
         if (dist < 0.25f) return;
         float mx = (from.X + to.X) * 0.5f;
         float mz = (from.Z + to.Z) * 0.5f;
-        float my = TerrainTextures.SampleHeight(mx, mz) + 0.18f;
+        float my = TerrainTextures.SampleHeight(mx, mz) + 0.12f;
         float yaw = MathF.Atan2(to.X - from.X, to.Z - from.Z);
         var basis = new Basis(Vector3.Up, yaw).Scaled(new Vector3(width, 1f, dist));
         mm.SetInstanceTransform(idx++, new Transform3D(basis, new Vector3(mx, my, mz)));
@@ -131,7 +141,7 @@ public partial class BattleOrderOverlay : Node3D
     private static void SetRing(MultiMesh mm, ref int idx, Vec2 pos, float radius)
     {
         if (idx >= MaxEntries) return;
-        float y = TerrainTextures.SampleHeight(pos.X, pos.Z) + 0.20f;
+        float y = TerrainTextures.SampleHeight(pos.X, pos.Z) + 0.12f;
         var basis = Basis.Identity.Scaled(new Vector3(radius, 1f, radius));
         mm.SetInstanceTransform(idx++, new Transform3D(basis, new Vector3(pos.X, y, pos.Z)));
     }

@@ -120,6 +120,7 @@ public partial class FieldManualModal : Control
         panel.AnchorRight = 0.92f;
         panel.AnchorTop = 0.07f;
         panel.AnchorBottom = 0.93f;
+        UiKit.StylePanel(panel, WarRoomTheme.FrameKind.Brass, padH: 18, padV: 14);
         AddChild(panel);
 
         var root = new VBoxContainer();
@@ -192,7 +193,7 @@ public partial class FieldManualModal : Control
         {
             var btn = _tabButtons[i];
             btn.Disabled = false;
-            UiKit.StyleButton(btn, accent: i == index);
+            UiKit.StyleParchmentButton(btn, active: i == index);
         }
 
         foreach (Node c in _contentBox.GetChildren()) c.QueueFree();

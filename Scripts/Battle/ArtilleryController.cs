@@ -22,17 +22,16 @@ public partial class ArtilleryController : Node3D
     private Vec2 _corridorStart;
     private Vec2 _corridorEnd;
 
-    private MeshInstance3D _rangeArc = null!;
-    private MeshInstance3D _minRangeArc = null!;
-    private MeshInstance3D _reticleRing = null!;
+    private Decal _rangeArc = null!;
+    private Decal _minRangeArc = null!;
+    private Decal _reticleRing = null!;
     private Label3D _tooCloseLabel = null!;
     private Node3D _corridorRoot = null!;
     private Node3D _smokeRoot = null!;
     private Node3D _supplyRoot = null!;
     private readonly List<(Node3D Group, StandardMaterial3D Mat, float BaseAlpha, Vec2 Center, float Remaining, float Max)> _smokeVisuals = new();
-    private readonly List<(MeshInstance3D Ring, StandardMaterial3D Mat, float Remaining, float Max)> _telegraphRings = new();
+    private readonly List<(Decal Ring, float Remaining, float Max)> _telegraphRings = new();
     private readonly Dictionary<string, Node3D> _crewVisuals = new();
-    private TorusMesh _telegraphMesh = null!;
 
     public void Initialize(BattleSim sim, CombatVfx vfx, Alliance playerSide)
     {
@@ -44,51 +43,14 @@ public partial class ArtilleryController : Node3D
         _sim.Artillery.SmokeDeployed += OnSmokeDeployed;
         _sim.Artillery.ImpactTelegraphed += OnImpactTelegraphed;
         _sim.ImpactTelegraphed += OnImpactTelegraphed;
-        _telegraphMesh = new TorusMesh { InnerRadius = 0.86f, OuterRadius = 1.0f, Rings = 28 };
 
-        _rangeArc = new MeshInstance3D
-        {
-            Visible = false,
-            Layers = 2,
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(1.0f, 0.78f, 0.30f, 0.65f),
-                EmissionEnabled = true,
-                Emission = new Color(1.0f, 0.72f, 0.22f),
-                EmissionEnergyMultiplier = 0.6f,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            },
-        };
+        _rangeArc = MakeGroundDecal(new Color(0.88f, 0.72f, 0.36f, 0.68f), 0.45f);
         AddChild(_rangeArc);
 
-        _minRangeArc = new MeshInstance3D
-        {
-            Visible = false,
-            Layers = 2,
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(0.95f, 0.22f, 0.18f, 0.70f),
-                EmissionEnabled = true,
-                Emission = new Color(0.95f, 0.18f, 0.14f),
-                EmissionEnergyMultiplier = 0.75f,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            },
-        };
+        _minRangeArc = MakeGroundDecal(new Color(0.95f, 0.26f, 0.20f, 0.72f), 0.55f);
         AddChild(_minRangeArc);
 
-        _reticleRing = new MeshInstance3D
-        {
-            Visible = false,
-            Layers = 2,
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(1.0f, 0.32f, 0.20f, 0.75f),
-                EmissionEnabled = true,
-                Emission = new Color(1.0f, 0.28f, 0.16f),
-                EmissionEnergyMultiplier = 0.9f,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            },
-        };
+        _reticleRing = MakeGroundDecal(new Color(1.0f, 0.58f, 0.24f, 0.85f), 0.65f);
         AddChild(_reticleRing);
 
         _tooCloseLabel = new Label3D
@@ -238,22 +200,16 @@ public partial class ArtilleryController : Node3D
         bool tooClose = dist < spec.MinRange;
         bool inRange = !tooClose && dist <= spec.MaxRange;
         float gy = TerrainTextures.SampleHeight(hit.Value.X, hit.Value.Z);
-        _reticleRing.Mesh = new TorusMesh { InnerRadius = spec.DispersionRadius - 0.25f, OuterRadius = spec.DispersionRadius, Rings = 36 };
-        _reticleRing.Position = new Vector3(hit.Value.X, gy + 0.25f, hit.Value.Z);
+        _reticleRing.Size = new Vector3(spec.DispersionRadius * 2f, 6f, spec.DispersionRadius * 2f);
+        _reticleRing.Position = new Vector3(hit.Value.X, gy + 0.15f, hit.Value.Z);
         _reticleRing.Visible = true;
         _tooCloseLabel.Visible = tooClose;
         if (tooClose)
             _tooCloseLabel.Position = new Vector3(hit.Value.X, gy + 1.65f, hit.Value.Z);
 
-        if (_reticleRing.MaterialOverride is StandardMaterial3D mat)
-        {
-            mat.AlbedoColor = tooClose
-                ? new Color(1.0f, 0.16f, 0.14f, 0.90f)
-                : (inRange ? new Color(1.0f, 0.35f, 0.20f, 0.8f) : new Color(0.55f, 0.55f, 0.55f, 0.5f));
-            mat.Emission = tooClose
-                ? new Color(1.0f, 0.14f, 0.12f)
-                : (inRange ? new Color(1.0f, 0.28f, 0.16f) : new Color(0.3f, 0.3f, 0.3f));
-        }
+        _reticleRing.Modulate = tooClose
+            ? new Color(1.0f, 0.18f, 0.14f, 0.92f)
+            : (inRange ? new Color(1.0f, 0.62f, 0.26f, 0.86f) : new Color(0.55f, 0.55f, 0.55f, 0.45f));
 
         if (_draggingCorridor)
         {
@@ -280,12 +236,12 @@ public partial class ArtilleryController : Node3D
 
         var spec = ArtillerySystem.SpecFor(sq.Def);
         float gy = TerrainTextures.SampleHeight(sq.Position.X, sq.Position.Z);
-        _rangeArc.Mesh = new TorusMesh { InnerRadius = spec.MaxRange - 0.35f, OuterRadius = spec.MaxRange, Rings = 64 };
-        _rangeArc.Position = new Vector3(sq.Position.X, gy + 0.2f, sq.Position.Z);
+        _rangeArc.Size = new Vector3(spec.MaxRange * 2f, 8f, spec.MaxRange * 2f);
+        _rangeArc.Position = new Vector3(sq.Position.X, gy + 0.1f, sq.Position.Z);
         _rangeArc.Visible = true;
 
-        _minRangeArc.Mesh = new TorusMesh { InnerRadius = spec.MinRange - 0.25f, OuterRadius = spec.MinRange, Rings = 48 };
-        _minRangeArc.Position = new Vector3(sq.Position.X, gy + 0.22f, sq.Position.Z);
+        _minRangeArc.Size = new Vector3(spec.MinRange * 2f, 8f, spec.MinRange * 2f);
+        _minRangeArc.Position = new Vector3(sq.Position.X, gy + 0.12f, sq.Position.Z);
         _minRangeArc.Visible = true;
     }
 
@@ -296,14 +252,7 @@ public partial class ArtilleryController : Node3D
         if (dist < 0.5f) return;
 
         bool smoke = ArmedMode == ArtilleryFireMode.SmokeBarrage;
-        var mat = new StandardMaterial3D
-        {
-            AlbedoColor = smoke ? new Color(0.75f, 0.82f, 0.88f, 0.7f) : new Color(1.0f, 0.40f, 0.18f, 0.75f),
-            EmissionEnabled = true,
-            Emission = smoke ? new Color(0.65f, 0.75f, 0.85f) : new Color(1.0f, 0.32f, 0.12f),
-            EmissionEnergyMultiplier = 0.8f,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-        };
+        var tint = smoke ? new Color(0.76f, 0.84f, 0.90f, 0.78f) : new Color(1.0f, 0.58f, 0.22f, 0.85f);
 
         for (int i = 0; i < 5; i++)
         {
@@ -311,14 +260,26 @@ public partial class ArtilleryController : Node3D
             float x = Mathf.Lerp(_corridorStart.X, _corridorEnd.X, t);
             float z = Mathf.Lerp(_corridorStart.Z, _corridorEnd.Z, t);
             float y = TerrainTextures.SampleHeight(x, z);
-            _corridorRoot.AddChild(new MeshInstance3D
-            {
-                Mesh = new TorusMesh { InnerRadius = 2.6f, OuterRadius = 3.0f, Rings = 28 },
-                MaterialOverride = mat,
-                Position = new Vector3(x, y + 0.25f, z),
-            });
+            var d = MakeGroundDecal(tint, 0.6f);
+            d.Size = new Vector3(6.0f, 6f, 6.0f);
+            d.Position = new Vector3(x, y + 0.15f, z);
+            d.Visible = true;
+            _corridorRoot.AddChild(d);
         }
     }
+
+    private static Decal MakeGroundDecal(Color tint, float emissionEnergy) => new()
+    {
+        TextureAlbedo = DecalTextures.Reticle(),
+        TextureEmission = DecalTextures.Reticle(),
+        Modulate = tint,
+        AlbedoMix = 0.72f,
+        EmissionEnergy = emissionEnergy,
+        UpperFade = 0.35f,
+        LowerFade = 0.35f,
+        CullMask = 1,
+        Visible = false,
+    };
 
     private void ClearCorridorPreview()
     {
@@ -425,26 +386,13 @@ public partial class ArtilleryController : Node3D
     private void OnImpactTelegraphed(Vec2 pos, float radius, float flightTime, bool isSmoke)
     {
         if (isSmoke) return;
-        float gy = TerrainTextures.SampleHeight(pos.X, pos.Z) + 0.22f;
-        var mat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(1.0f, 0.24f, 0.16f, 0.65f),
-            EmissionEnabled = true,
-            Emission = new Color(1.0f, 0.22f, 0.14f),
-            EmissionEnergyMultiplier = 1.1f,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-        };
-        var ring = new MeshInstance3D
-        {
-            Mesh = _telegraphMesh,
-            MaterialOverride = mat,
-            Layers = 2,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            Position = new Vector3(pos.X, gy, pos.Z),
-            Scale = new Vector3(radius, 1f, radius),
-        };
+        float gy = TerrainTextures.SampleHeight(pos.X, pos.Z) + 0.12f;
+        var ring = MakeGroundDecal(new Color(1.0f, 0.32f, 0.16f, 0.72f), 0.85f);
+        ring.Size = new Vector3(radius * 2f, 5f, radius * 2f);
+        ring.Position = new Vector3(pos.X, gy, pos.Z);
+        ring.Visible = true;
         _corridorRoot.AddChild(ring);
-        _telegraphRings.Add((ring, mat, flightTime, Math.Max(0.1f, flightTime)));
+        _telegraphRings.Add((ring, flightTime, Math.Max(0.1f, flightTime)));
     }
 
     public override void _Process(double delta)
@@ -462,7 +410,7 @@ public partial class ArtilleryController : Node3D
             }
             float progress = 1f - tr.Remaining / tr.Max;
             float pulse = 0.65f + 0.35f * MathF.Sin(progress * MathF.Tau * 3f);
-            tr.Mat.AlbedoColor = new Color(1.0f, 0.24f, 0.16f, (0.30f + 0.55f * progress) * pulse);
+            tr.Ring.Modulate = new Color(1.0f, 0.32f, 0.16f, (0.30f + 0.55f * progress) * pulse);
             _telegraphRings[i] = tr;
         }
         if (_sim.Artillery.SupplyCrews.Count > 0 || _crewVisuals.Count > 0)

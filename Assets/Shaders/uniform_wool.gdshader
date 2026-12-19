@@ -12,8 +12,8 @@ uniform float mud_fade = 0.22;
 uniform float grime = 0.35;        // overall fading / dirt mottling
 uniform float fiber_scale = 140.0;
 uniform float fiber_bump = 0.6;
-uniform float wool_roughness = 0.94;
-uniform float sheen = 0.22;        // wool fuzz rim
+uniform float wool_roughness = 0.96;
+uniform float sheen = 0.16;        // wool fuzz rim
 
 varying vec3 obj_pos;
 varying float inst_seed;
@@ -59,12 +59,12 @@ void fragment() {
 
 	vec3 mud_c = mix(mud_color, wet_mud_color, wet) * (0.85 + 0.3 * n2);
 	ALBEDO = mix(wool, mud_c, mud);
-	ROUGHNESS = mix(wool_roughness, mix(0.78, 0.32, wet), mud);
-	SPECULAR = mix(0.3, 0.5, mud * wet);
+	ROUGHNESS = mix(wool_roughness, mix(0.78, 0.30, wet), mud);
+	SPECULAR = mix(0.14, 0.48, mud * wet);
 	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float fresnel = 1.0 - ndv;
-	RIM = mix(0.18, sheen, 1.0 - mud) + 0.12 * (fresnel * fresnel);
-	RIM_TINT = 0.72;
+	RIM = mix(0.14, sheen, 1.0 - mud) + 0.08 * (fresnel * fresnel);
+	RIM_TINT = 0.68;
 
 	// Derivative bump: fibres plus raised mud crust; faded with distance and guarded against NaN/degenerate triangles.
 	float fade = 1.0 - smoothstep(4.0, 14.0, length(VERTEX));

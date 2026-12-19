@@ -1,0 +1,23 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://materials/textures/tank_steel_albedo.png" id="1_albedo"]
+[ext_resource type="Texture2D" path="res://materials/textures/tank_steel_orm.png" id="2_orm"]
+[ext_resource type="Texture2D" path="res://materials/textures/tank_steel_normal.png" id="3_normal"]
+
+[resource]
+albedo_color = Color(1.45, 1.4, 1.24, 1)
+albedo_texture = ExtResource("1_albedo")
+metallic = 0.72
+metallic_texture = ExtResource("2_orm")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_orm")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_scale = 1.1
+normal_texture = ExtResource("3_normal")
+ao_enabled = true
+ao_light_affect = 0.35
+ao_texture = ExtResource("2_orm")
+uv1_scale = Vector3(0.75, 0.75, 0.75)
+uv1_triplanar = true
+uv1_world_triplanar = false

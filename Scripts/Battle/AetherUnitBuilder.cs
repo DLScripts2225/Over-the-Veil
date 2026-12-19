@@ -17,6 +17,7 @@ public static class AetherArmor
     private static void TemplarCuirass(MeshPartBuilder b, SoldierStyle s, TorsoShape t, Vector3 o)
     {
         var steel = UnitMaterials.PlateSteel();
+        var brass = UnitMaterials.AntiqueBrass();
         var rings = new List<Ring>();
         foreach (float y in new[] { 0.965f, 0.975f, 1.05f, 1.15f, 1.25f, 1.34f, 1.41f, 1.45f })
         {
@@ -28,14 +29,14 @@ public static class AetherArmor
         b.AddLathe(steel, rings, o, null, 22);
         var shell = TorsoShape.FromRings(rings);
 
-        // Rolled bead at the hem and neckline, then rivet rows front and back.
-        Bead(b, steel, shell.At(0.985f), o, 0.007f);
-        Bead(b, steel, shell.At(1.435f), o, 0.006f);
+        // Rolled antique-brass bead at the hem and neckline, then brass rivet rows front and back.
+        Bead(b, brass, shell.At(0.985f), o, 0.008f);
+        Bead(b, brass, shell.At(1.435f), o, 0.007f);
         for (int k = -5; k <= 5; k++)
             foreach (bool front in new[] { true, false })
             {
-                b.AddSphere(steel, 0.0075f, o + shell.Surface(k * 0.033f, 1.0f, front, 0.004f));
-                if (Math.Abs(k) <= 3) b.AddSphere(steel, 0.0065f, o + shell.Surface(k * 0.03f, 1.415f, front, 0.002f));
+                b.AddSphere(brass, 0.008f, o + shell.Surface(k * 0.033f, 1.0f, front, 0.004f));
+                if (Math.Abs(k) <= 3) b.AddSphere(brass, 0.007f, o + shell.Surface(k * 0.03f, 1.415f, front, 0.002f));
             }
         // Lower plastron ridge (the upper chest is reserved for the rune).
         b.AddBeam(steel, o + shell.Surface(0f, 0.99f, true, 0.002f), o + shell.Surface(0f, 1.12f, true, 0.002f), 0.014f, 0.01f, Vector3.Forward * -1f);
@@ -60,7 +61,7 @@ public static class AetherArmor
 
         // Cross pattée inlaid in the breastplate, ringed by a thin circle.
         var groove = UnitMaterials.Plain(new Color(0.07f, 0.07f, 0.075f), 0.55f, 0.7f);
-        var rune = UnitMaterials.Rune(s.Rune, 1.8f);
+        var rune = UnitMaterials.Rune(s.Rune, 2.1f);
         Stroke(b, shell, o, groove, rune, (0f, 1.15f), (0f, 1.36f));
         Stroke(b, shell, o, groove, rune, (-0.095f, 1.27f), (0.095f, 1.27f));
         foreach (var (x, y, dx, dy) in new[] { (0f, 1.15f, 1f, 0f), (0f, 1.36f, 1f, 0f), (-0.095f, 1.27f, 0f, 1f), (0.095f, 1.27f, 0f, 1f) })
@@ -72,15 +73,16 @@ public static class AetherArmor
             Stroke(b, shell, o, groove, rune, (MathF.Cos(a0) * 0.072f, 1.255f + MathF.Sin(a0) * 0.072f), (MathF.Cos(a1) * 0.072f, 1.255f + MathF.Sin(a1) * 0.072f), 1);
         }
 
-        // Dunand slatted visor hanging from the helmet brim.
+        // Brass brow bar above Dunand slatted visor hanging from the helmet brim.
         for (int k = -3; k <= 3; k++)
         {
             float a = k * 0.2f;
             var radial = new Vector3(MathF.Sin(a), 0f, MathF.Cos(a));
             var top = o + new Vector3(0f, 1.675f, 0.012f) + radial * 0.128f;
             var bot = o + new Vector3(0f, 1.575f, 0.012f) + radial * 0.122f;
-            b.AddBeam(steel, top, bot, 0.013f, 0.004f, radial);
+            b.AddBeam(k == 0 ? brass : steel, top, bot, 0.013f, 0.004f, radial);
         }
+        b.AddBeam(brass, o + new Vector3(-0.088f, 1.672f, 0.105f), o + new Vector3(0.088f, 1.672f, 0.105f), 0.014f, 0.008f, Vector3.Forward * -1f);
     }
 
     private static void Sappenpanzer(MeshPartBuilder b, SoldierStyle s, TorsoShape t, Vector3 o)

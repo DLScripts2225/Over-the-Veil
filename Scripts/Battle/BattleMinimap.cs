@@ -51,8 +51,8 @@ public partial class BattleMinimap : Control
 
     public override void _Draw()
     {
-        DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.08f, 0.08f, 0.09f, 0.88f), true);
-        DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.68f, 0.56f, 0.30f), false, 2f);
+        DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.08f, 0.08f, 0.09f, 0.90f), true);
+        DrawRect(new Rect2(Vector2.Zero, Size), WarRoomTheme.Brass.Darkened(0.20f), false, 1.2f);
 
         // Procedural trench polylines (curved fire lines + communication/sap trenches)
         foreach (var line in TrenchLines.All)

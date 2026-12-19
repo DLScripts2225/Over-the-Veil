@@ -35,9 +35,13 @@ public static class UnitMaterials
             return m;
         });
 
-    /// <summary>Painted steel helmet worn back to bare metal in patches.</summary>
+    /// <summary>Painted steel helmet worn back to bare metal in patches (strong contrast vs matte wool).</summary>
     public static StandardMaterial3D WornHelmet(Color paint) =>
-        Cached($"helm{paint.ToHtml()}", () => Textured(paint, NoiseTex(11, 6f, 0.30f, 1f), RoughTex(12, 0.35f, 0.8f), 0.62f, 1f, 3.2f));
+        Cached($"helm{paint.ToHtml()}", () => Textured(paint, NoiseTex(11, 6f, 0.34f, 1.08f), RoughTex(12, 0.22f, 0.62f), 0.78f, 1f, 3.2f));
+
+    /// <summary>Burnished antique brass trim (Templar accents, tank headlamp/mantlets).</summary>
+    public static StandardMaterial3D AntiqueBrass() =>
+        Cached("antique_brass", () => Textured(new Color(0.78f, 0.60f, 0.28f), NoiseTex(51, 6f, 0.80f, 1.08f), RoughTex(52, 0.18f, 0.44f), 0.90f, 1f, 3.0f));
 
     /// <summary>Weathered, scuffed leather (pouches, belts, packs, boots).</summary>
     public static StandardMaterial3D Leather(Color c) =>
@@ -59,7 +63,7 @@ public static class UnitMaterials
         });
 
     /// <summary>Thin recessed rune inlay. Energy stays above the glow HDR threshold (1.25) so it blooms faintly.</summary>
-    public static StandardMaterial3D Rune(Color glow, float energy = 1.8f) =>
+    public static StandardMaterial3D Rune(Color glow, float energy = 2.0f) =>
         Cached($"rune{glow.ToHtml()}{energy}", () => new StandardMaterial3D
         {
             AlbedoColor = glow.Darkened(0.6f),

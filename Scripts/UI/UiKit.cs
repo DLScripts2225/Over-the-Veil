@@ -3,89 +3,72 @@ using OverTheVeil.Core;
 
 namespace OverTheVeil.UI;
 
-/// <summary>Modern strategy-game UI helpers: dark slate panels, brass/steel borders, icon buttons, and resource pills.</summary>
+/// <summary>
+/// Unified 1914 war-room UI helpers backed by 9-slice StyleBoxTexture frames
+/// (riveted iron, antique brass trim, aged parchment, and glowing Aether glass).
+/// </summary>
 public static partial class UiKit
 {
     public static readonly Color Background = new(0.08f, 0.10f, 0.13f, 0.92f);
-    public static readonly Color PanelBg = new(0.078f, 0.098f, 0.125f, 0.92f); // #141920 @ ~92%
-    public static readonly Color BorderSteel = new(0.35f, 0.40f, 0.46f, 0.95f); // #5A6675
-    public static readonly Color BorderBrass = new(0.77f, 0.64f, 0.40f, 0.95f); // #C4A265
-    public static readonly Color Parchment = new(0.88f, 0.83f, 0.72f);
-    public static readonly Color Veil = new(0.55f, 0.42f, 1.0f);
+    public static readonly Color PanelBg = new(0.078f, 0.098f, 0.125f, 0.92f);
+    public static readonly Color BorderSteel = new(0.35f, 0.40f, 0.46f, 0.95f);
+    public static readonly Color BorderBrass = new(0.77f, 0.64f, 0.40f, 0.95f);
+    public static readonly Color Parchment = new(0.90f, 0.85f, 0.74f);
+    public static readonly Color Veil = new(0.62f, 0.48f, 1.0f);
 
     public static Color ToColor((float R, float G, float B) c) => new(c.R, c.G, c.B);
 
-    private static readonly Dictionary<(bool, int, int, int), StyleBoxFlat> PanelStyleCache = new();
-    private static (StyleBoxFlat N, StyleBoxFlat H, StyleBoxFlat P, StyleBoxFlat D)? _btnNormal;
-    private static (StyleBoxFlat N, StyleBoxFlat H, StyleBoxFlat P, StyleBoxFlat D)? _btnAccent;
-
-    public static StyleBoxFlat MakePanelStyle(bool brassAccent = false, int radius = 6, int padH = 10, int padV = 6)
-    {
-        var key = (brassAccent, radius, padH, padV);
-        if (PanelStyleCache.TryGetValue(key, out var cached)) return cached;
-        var sb = new StyleBoxFlat
-        {
-            BgColor = PanelBg,
-            BorderColor = brassAccent ? BorderBrass : BorderSteel,
-            CornerRadiusTopLeft = radius,
-            CornerRadiusTopRight = radius,
-            CornerRadiusBottomLeft = radius,
-            CornerRadiusBottomRight = radius,
-            ContentMarginLeft = padH,
-            ContentMarginRight = padH,
-            ContentMarginTop = padV,
-            ContentMarginBottom = padV,
-        };
-        sb.SetBorderWidthAll(1);
-        PanelStyleCache[key] = sb;
-        return sb;
-    }
+    public static StyleBox MakePanelStyle(bool brassAccent = false, int radius = 6, int padH = 10, int padV = 6) =>
+        WarRoomTheme.GetFrameStyle(brassAccent ? WarRoomTheme.FrameKind.Brass : WarRoomTheme.FrameKind.Iron, padH, padV);
 
     public static void StylePanel(PanelContainer panel, bool brassAccent = false, int padH = 10, int padV = 6) =>
-        panel.AddThemeStyleboxOverride("panel", MakePanelStyle(brassAccent, 6, padH, padV));
+        StylePanel(panel, brassAccent ? WarRoomTheme.FrameKind.Brass : WarRoomTheme.FrameKind.Iron, padH, padV);
+
+    public static void StylePanel(PanelContainer panel, WarRoomTheme.FrameKind kind, int padH = 10, int padV = 6) =>
+        panel.AddThemeStyleboxOverride("panel", WarRoomTheme.GetFrameStyle(kind, padH, padV));
 
     public static void StyleButton(Button btn, bool accent = false)
     {
-        ref var cache = ref (accent ? ref _btnAccent : ref _btnNormal);
-        if (cache is null)
-        {
-            var normal = new StyleBoxFlat
-            {
-                BgColor = accent ? new Color(0.20f, 0.17f, 0.11f, 0.95f) : new Color(0.12f, 0.15f, 0.19f, 0.94f),
-                BorderColor = accent ? BorderBrass : BorderSteel,
-                CornerRadiusTopLeft = 5,
-                CornerRadiusTopRight = 5,
-                CornerRadiusBottomLeft = 5,
-                CornerRadiusBottomRight = 5,
-                ContentMarginLeft = 8,
-                ContentMarginRight = 8,
-                ContentMarginTop = 4,
-                ContentMarginBottom = 4,
-            };
-            normal.SetBorderWidthAll(1);
-
-            var hover = (StyleBoxFlat)normal.Duplicate();
-            hover.BgColor = accent ? new Color(0.29f, 0.24f, 0.14f, 0.98f) : new Color(0.18f, 0.23f, 0.29f, 0.98f);
-            hover.BorderColor = BorderBrass;
-
-            var pressed = (StyleBoxFlat)normal.Duplicate();
-            pressed.BgColor = new Color(0.10f, 0.12f, 0.16f, 1.0f);
-
-            var disabled = (StyleBoxFlat)normal.Duplicate();
-            disabled.BgColor = new Color(0.08f, 0.10f, 0.12f, 0.65f);
-            disabled.BorderColor = new Color(0.25f, 0.28f, 0.32f, 0.55f);
-
-            cache = (normal, hover, pressed, disabled);
-        }
-
-        var (n, h, p, d) = cache.Value;
-        btn.AddThemeStyleboxOverride("normal", n);
-        btn.AddThemeStyleboxOverride("hover", h);
-        btn.AddThemeStyleboxOverride("pressed", p);
-        btn.AddThemeStyleboxOverride("disabled", d);
-        btn.AddThemeColorOverride("font_color", Parchment);
+        var baseKind = accent ? WarRoomTheme.FrameKind.Brass : WarRoomTheme.FrameKind.Iron;
+        btn.AddThemeStyleboxOverride("normal", WarRoomTheme.GetFrameStyle(baseKind, 12, 5));
+        btn.AddThemeStyleboxOverride("hover", WarRoomTheme.GetFrameStyle(WarRoomTheme.FrameKind.Brass, 12, 5, new Color(1.08f, 1.04f, 0.96f)));
+        btn.AddThemeStyleboxOverride("pressed", WarRoomTheme.GetFrameStyle(baseKind, 12, 5, new Color(0.74f, 0.74f, 0.78f)));
+        btn.AddThemeStyleboxOverride("disabled", WarRoomTheme.GetFrameStyle(WarRoomTheme.FrameKind.Iron, 12, 5, new Color(0.55f, 0.58f, 0.62f, 0.65f)));
+        btn.AddThemeColorOverride("font_color", accent ? WarRoomTheme.BrassBright : Parchment);
         btn.AddThemeColorOverride("font_hover_color", Colors.White);
-        btn.AddThemeColorOverride("font_disabled_color", new Color(0.55f, 0.57f, 0.60f));
+        btn.AddThemeColorOverride("font_pressed_color", Parchment);
+        btn.AddThemeColorOverride("font_disabled_color", new Color(0.52f, 0.54f, 0.58f));
+    }
+
+    public static void StyleAetherButton(Button btn)
+    {
+        btn.AddThemeStyleboxOverride("normal", WarRoomTheme.GetFrameStyle(WarRoomTheme.FrameKind.Aether, 12, 5));
+        btn.AddThemeStyleboxOverride("hover", WarRoomTheme.GetFrameStyle(WarRoomTheme.FrameKind.Aether, 12, 5, new Color(1.18f, 1.10f, 1.28f)));
+        btn.AddThemeStyleboxOverride("pressed", WarRoomTheme.GetFrameStyle(WarRoomTheme.FrameKind.Aether, 12, 5, new Color(0.78f, 0.72f, 0.92f)));
+        btn.AddThemeStyleboxOverride("disabled", WarRoomTheme.GetFrameStyle(WarRoomTheme.FrameKind.Iron, 12, 5, new Color(0.55f, 0.54f, 0.62f, 0.65f)));
+        btn.AddThemeColorOverride("font_color", new Color(0.90f, 0.85f, 1.0f));
+        btn.AddThemeColorOverride("font_hover_color", Colors.White);
+        btn.AddThemeColorOverride("font_pressed_color", new Color(0.84f, 0.76f, 1.0f));
+        btn.AddThemeColorOverride("font_disabled_color", new Color(0.52f, 0.50f, 0.60f));
+    }
+
+    public static void StyleParchmentButton(Button btn, bool active = true)
+    {
+        if (active)
+        {
+            btn.AddThemeStyleboxOverride("normal", WarRoomTheme.GetFrameStyle(WarRoomTheme.FrameKind.Parchment, 10, 5));
+            btn.AddThemeStyleboxOverride("hover", WarRoomTheme.GetFrameStyle(WarRoomTheme.FrameKind.Parchment, 10, 5, new Color(1.06f, 1.04f, 0.98f)));
+            btn.AddThemeStyleboxOverride("pressed", WarRoomTheme.GetFrameStyle(WarRoomTheme.FrameKind.Parchment, 10, 5, new Color(0.86f, 0.82f, 0.76f)));
+            btn.AddThemeStyleboxOverride("disabled", WarRoomTheme.GetFrameStyle(WarRoomTheme.FrameKind.Parchment, 10, 5, new Color(0.85f, 0.82f, 0.76f, 0.9f)));
+            btn.AddThemeColorOverride("font_color", WarRoomTheme.Ink);
+            btn.AddThemeColorOverride("font_hover_color", Colors.Black);
+            btn.AddThemeColorOverride("font_pressed_color", WarRoomTheme.Ink);
+            btn.AddThemeColorOverride("font_disabled_color", WarRoomTheme.Ink);
+        }
+        else
+        {
+            StyleButton(btn, accent: false);
+        }
     }
 
     public static Label MakeLabel(string text, int size, Color color, HorizontalAlignment align = HorizontalAlignment.Center)
@@ -99,7 +82,7 @@ public static partial class UiKit
     public static Button MakeButton(string text, Action onPressed, int minWidth = 320)
     {
         var button = new Button { Text = text, CustomMinimumSize = new Vector2(minWidth, 52) };
-        button.AddThemeFontSizeOverride("font_size", 22);
+        button.AddThemeFontSizeOverride("font_size", 20);
         StyleButton(button);
         button.Pressed += () =>
         {
@@ -138,31 +121,32 @@ public static partial class UiKit
         return btn;
     }
 
-    public static (PanelContainer Pill, Label ValueLabel) MakeResourcePill(UiIconId icon, string tooltip)
+    public static (PanelContainer Pill, Label ValueLabel) MakeResourcePill(UiIconId icon, string tooltip, bool aether = false)
     {
         var pill = new PanelContainer
         {
             CustomMinimumSize = new Vector2(0, 34),
             TooltipText = tooltip,
         };
-        StylePanel(pill, false, 8, 4);
+        StylePanel(pill, aether ? WarRoomTheme.FrameKind.Aether : WarRoomTheme.FrameKind.Iron, 8, 4);
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 5);
         pill.AddChild(row);
         row.AddChild(new TextureRect
         {
             Texture = IconFactory.Get(icon),
-            StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             CustomMinimumSize = new Vector2(20, 20),
         });
-        var lbl = MakeLabel("0", 13, Parchment, HorizontalAlignment.Left);
+        var lbl = MakeLabel("0", 13, aether ? new Color(0.88f, 0.80f, 1.0f) : Parchment, HorizontalAlignment.Left);
         row.AddChild(lbl);
         return (pill, lbl);
     }
 
     public static void AddBackground(Control parent)
     {
-        var bg = new ColorRect { Color = new Color(0.09f, 0.10f, 0.11f), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var bg = new ColorRect { Color = new Color(0.07f, 0.08f, 0.10f), MouseFilter = Control.MouseFilterEnum.Ignore };
         bg.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         parent.AddChild(bg);
     }
@@ -185,7 +169,7 @@ public static partial class UiKit
         ctrl.TreeExited += card.HideCard;
     }
 
-    /// <summary>Compact dark-slate hover card positioned cleanly above bottom menus without clipping.</summary>
+    /// <summary>Compact antique-brass hover card positioned cleanly above bottom menus without clipping.</summary>
     public sealed partial class HoverTooltipCard : PanelContainer
     {
         private readonly Label _label;
@@ -196,7 +180,7 @@ public static partial class UiKit
             MouseFilter = MouseFilterEnum.Ignore;
             ZIndex = 120;
             CustomMinimumSize = new Vector2(180, 0);
-            StylePanel(this, brassAccent: true, padH: 10, padV: 6);
+            StylePanel(this, WarRoomTheme.FrameKind.Brass, padH: 10, padV: 6);
 
             _label = MakeLabel("", 12, Parchment, HorizontalAlignment.Left);
             _label.AutowrapMode = TextServer.AutowrapMode.WordSmart;

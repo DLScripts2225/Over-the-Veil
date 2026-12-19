@@ -152,4 +152,37 @@ public static class FormationLayout
             idlePitch + (walkPitch - idlePitch) * moveBlend,
             idleBreath + (1f - idleBreath) * moveBlend);
     }
+
+    /// <summary>
+    /// Extended micro-animation blend adding trench crouch, weapon aim/recoil kick,
+    /// and directional hit-flinch stagger on top of the speed-scaled walk/idle cycle.
+    /// </summary>
+    public static (float Bob, float Roll, float Pitch, float Breath) Animate(
+        in SoldierSlot s, float t, float walkPhase, float speedRatio, float suppression01,
+        bool inTrench, float fireRecoil01, float hitFlinch01)
+    {
+        var (bob, roll, pitch, breath) = Animate(in s, t, walkPhase, speedRatio, suppression01);
+
+        if (inTrench)
+        {
+            bob -= 0.14f;
+            pitch += 0.14f;
+            breath *= 0.92f;
+        }
+        if (fireRecoil01 > 0.001f)
+        {
+            float kick = MathF.Sin(fireRecoil01 * MathF.PI);
+            pitch -= 0.18f * kick;
+            bob += 0.018f * kick;
+        }
+        if (hitFlinch01 > 0.001f)
+        {
+            float flinch = MathF.Sin(hitFlinch01 * MathF.PI);
+            float side = (s.IdlePhase > MathF.PI) ? 1f : -1f;
+            roll += 0.18f * flinch * side;
+            pitch -= 0.12f * flinch;
+        }
+
+        return (bob, roll, pitch, breath);
+    }
 }

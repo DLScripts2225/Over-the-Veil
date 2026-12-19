@@ -35,28 +35,12 @@ public static class UnitMeshBuilder
 
     private static void BuildForUnit(MeshPartBuilder b, UnitDefinition def, int variant)
     {
-        if (def.VisualTag == "gb_tank") { BuildMarkIvTank(b, UiKit.ToColor(NationInfo.PrimaryColor(def.Nation))); return; }
+        if (def.VisualTag == "gb_tank") { MarkIvTankVisuals.BuildMesh(b); return; }
         if (def.VisualTag == "ah_golem") { PragueGolemBuilder.Build(b); return; }
         var style = SoldierStyle.For(def);
         if (def.Has(UnitTrait.Artillery)) { BuildArtillery(b, def, style); return; }
         if (def.Has(UnitTrait.Cavalry)) { BuildCavalry(b, style); return; }
         SoldierMeshBuilder.Build(b, style, variant == 0 ? SoldierPose.PortArms : SoldierPose.Trail, Vector3.Zero);
-    }
-
-    private static void BuildMarkIvTank(MeshPartBuilder b, Color khaki)
-    {
-        var hull = UnitMaterials.Plain(khaki.Darkened(0.25f), 0.58f, 0.55f);
-        var track = UnitMaterials.Plain(new Color(0.14f, 0.12f, 0.10f), 0.85f, 0.35f);
-        b.AddBox(hull, new(2.1f, 1.25f, 3.6f), new(0f, 0.92f, 0f));
-        b.AddBox(hull, new(1.9f, 0.65f, 1.3f), new(0f, 1.55f, 0.45f)); // armored cab
-        foreach (float sx in new[] { -1.25f, 1.25f })
-        {
-            b.AddBox(track, new(0.55f, 1.15f, 4.3f), new(sx, 0.65f, 0f));
-            b.AddBox(track, new(0.56f, 0.85f, 1.3f), new(sx, 0.92f, 2.0f), new(-0.55f, 0f, 0f)); // front horn
-            b.AddBox(track, new(0.56f, 0.75f, 1.1f), new(sx, 0.82f, -2.0f), new(0.50f, 0f, 0f)); // rear horn
-            b.AddBox(hull, new(0.65f, 0.72f, 1.25f), new(sx * 1.32f, 0.88f, 0.25f));            // sponson
-            b.AddCylinder(GunMetal, 0.06f, 0.05f, 1.15f, new(sx * 1.48f, 0.92f, 1.0f), new(Mathf.Pi / 2f, 0f, 0f), 8);
-        }
     }
 
     private static void BuildArtillery(MeshPartBuilder b, UnitDefinition def, SoldierStyle style)

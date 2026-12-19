@@ -350,15 +350,49 @@ public static class EuropeMapData
         float poBasin = Gaussian(x, z, 4.8f, 15.6f, 4.5f, 1.6f);
         h = h * (1f - poBasin * 0.58f) + 0.18f * (poBasin * 0.58f);
 
-        // Carve river valleys on lowlands/gentle hills
+        // Carve recessed river valleys & inner channels on lowlands/gentle hills (above ocean plane)
         float rDist = SampleRiverDist(x, z);
-        if (rDist < 1.0f && h < 0.80f)
+        if (rDist < 1.15f && h < 0.85f)
         {
-            float riverMask = Math.Clamp((0.80f - h) / 0.30f, 0f, 1f);
-            h = MathF.Max(0.10f, h - (1f - rDist / 1.0f) * 0.18f * riverMask);
+            float riverMask = Math.Clamp((0.85f - h) / 0.30f, 0f, 1f);
+            float valley = (1f - rDist / 1.15f) * 0.20f * riverMask;
+            float channel = rDist < 0.40f ? (1f - rDist / 0.40f) * 0.12f * riverMask : 0f;
+            h = MathF.Max(0.098f, h - valley - channel);
         }
 
         return MathF.Max(0.08f, h);
+    }
+
+    public static IReadOnlyList<(float AX, float AZ, float BX, float BZ, bool Major)> RiverSegments => Rivers;
+
+    /// <summary>Returns smooth 0..1 mask inside carved river water channels on land.</summary>
+    public static float SampleRiverChannelMask(float x, float z)
+    {
+        float sd = SampleCoastSignedDist(x, z);
+        if (sd < 0.08f) return 0f;
+
+        float best = 99f;
+        bool bestMajor = false;
+        foreach (var r in Rivers)
+        {
+            float d = SegDist(x, z, r.AX, r.AZ, r.BX, r.BZ);
+            float normalized = d / (r.Major ? 0.30f : 0.21f);
+            if (normalized < best)
+            {
+                best = normalized;
+                bestMajor = r.Major;
+            }
+        }
+        if (best >= 1.0f) return 0f;
+
+        float h = SampleHeight(x, z);
+        float hFade = Math.Clamp((0.80f - h) / 0.26f, 0f, 1f);
+        if (hFade <= 0.001f) return 0f;
+
+        float coastFade = Math.Clamp((sd - 0.08f) / 0.18f, 0f, 1f);
+        float edge = 1f - Math.Clamp((best - (bestMajor ? 0.45f : 0.40f)) / (bestMajor ? 0.55f : 0.60f), 0f, 1f);
+        edge = edge * edge * (3f - 2f * edge);
+        return edge * hFade * coastFade;
     }
 
     public static float SampleBathymetry(float x, float z)

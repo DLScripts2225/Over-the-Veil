@@ -1,0 +1,163 @@
+[gd_resource type="Theme" format=3]
+
+[ext_resource type="Texture2D" path="res://ui/textures/frame_iron.png" id="1_iron"]
+[ext_resource type="Texture2D" path="res://ui/textures/frame_brass.png" id="2_brass"]
+[ext_resource type="Texture2D" path="res://ui/textures/frame_parchment.png" id="3_parchment"]
+[ext_resource type="Texture2D" path="res://ui/textures/frame_aether.png" id="4_aether"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_iron_panel"]
+texture = ExtResource("1_iron")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_brass_panel"]
+texture = ExtResource("2_brass")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_parchment_panel"]
+texture = ExtResource("3_parchment")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_aether_panel"]
+texture = ExtResource("4_aether")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_btn_normal"]
+texture = ExtResource("1_iron")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_btn_hover"]
+texture = ExtResource("2_brass")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+modulate_color = Color(1.08, 1.04, 0.96, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_btn_pressed"]
+texture = ExtResource("1_iron")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+modulate_color = Color(0.72, 0.72, 0.76, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_btn_disabled"]
+texture = ExtResource("1_iron")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+modulate_color = Color(0.58, 0.6, 0.64, 0.68)
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_btn_focus"]
+texture = ExtResource("2_brass")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+draw_center = false
+modulate_color = Color(1, 0.9, 0.68, 0.65)
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_brass_btn_normal"]
+texture = ExtResource("2_brass")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_aether_btn_normal"]
+texture = ExtResource("4_aether")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+
+[resource]
+default_font_size = 16
+AetherButton/base_type = &"Button"
+AetherButton/styles/normal = SubResource("StyleBox_aether_btn_normal")
+AetherPanel/base_type = &"PanelContainer"
+AetherPanel/styles/panel = SubResource("StyleBox_aether_panel")
+BrassButton/base_type = &"Button"
+BrassButton/styles/normal = SubResource("StyleBox_brass_btn_normal")
+BrassPanel/base_type = &"PanelContainer"
+BrassPanel/styles/panel = SubResource("StyleBox_brass_panel")
+Button/colors/font_color = Color(0.9, 0.85, 0.74, 1)
+Button/colors/font_disabled_color = Color(0.54, 0.56, 0.6, 1)
+Button/colors/font_focus_color = Color(1, 0.95, 0.84, 1)
+Button/colors/font_hover_color = Color(1, 0.96, 0.86, 1)
+Button/colors/font_pressed_color = Color(0.84, 0.78, 0.66, 1)
+Button/styles/disabled = SubResource("StyleBox_btn_disabled")
+Button/styles/focus = SubResource("StyleBox_btn_focus")
+Button/styles/hover = SubResource("StyleBox_btn_hover")
+Button/styles/normal = SubResource("StyleBox_btn_normal")
+Button/styles/pressed = SubResource("StyleBox_btn_pressed")
+Label/colors/font_color = Color(0.89, 0.84, 0.72, 1)
+Label/colors/font_shadow_color = Color(0, 0, 0, 0.65)
+Label/constants/shadow_offset_x = 1
+Label/constants/shadow_offset_y = 1
+Panel/styles/panel = SubResource("StyleBox_iron_panel")
+PanelContainer/styles/panel = SubResource("StyleBox_iron_panel")
+ParchmentPanel/base_type = &"PanelContainer"
+ParchmentPanel/styles/panel = SubResource("StyleBox_parchment_panel")
+TooltipLabel/colors/font_color = Color(0.91, 0.85, 0.72, 1)
+TooltipPanel/styles/panel = SubResource("StyleBox_brass_panel")

@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://Assets/Shaders/europe_campaign_map.gdshader" id="1_shader"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/strategic_blend = 0.0
+shader_parameter/paper_grain_strength = 0.085
+shader_parameter/contour_strength = 0.26
+shader_parameter/coast_foam_strength = 0.55
+shader_parameter/wave_normal_strength = 0.48
+shader_parameter/river_gloss = 0.12
+shader_parameter/hatch_strength = 0.52

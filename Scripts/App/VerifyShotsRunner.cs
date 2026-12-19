@@ -52,7 +52,7 @@ public static class VerifyShotsRunner
         }
         game.SaveShot(Path.Combine(outDir, "campaign_map.png"));
 
-        // 3. Vimy Ridge (Seed 100 - ContestedRidge) + live Forward+ shader compile probe
+        // 3. Vimy Ridge (Seed 100 - ContestedRidge) + live Forward+ shader probe + combat & Aether Rift VFX showcase
         game.State.PendingBattle = GameStateNode.MakeReviewBattleSetup(100, "Vimy Ridge", "plains");
         SceneRouter.GoToBattle(game);
         await game.WaitFrames(8);
@@ -60,9 +60,16 @@ public static class VerifyShotsRunner
         if (game.GetTree().CurrentScene is BattleScreen vimy)
         {
             await ProbeShadersAsync(game, vimy, mudShader!, riftShader!);
-            await game.WaitFrames(25);
-            vimy.GetRtsCamera().SetView(new Vector3(0f, 1.5f, 0f), 60f, 36f, -18f);
-            await game.WaitFrames(15);
+            await game.WaitFrames(20);
+            vimy.GetRtsCamera().SetView(new Vector3(0f, 1.5f, 0f), 58f, 36f, -18f);
+
+            // Spawn active 4-layer Aether Rift on flat No Man's Land puddles + live combat VFX
+            vimy.GetSpellVfx().SpawnEffect(new ActiveSpellZone("fr_aegis_sigil", Alliance.Entente, new Vec2(-9f, -5.0f), 5.8f, 10f));
+            float by = TerrainTextures.SampleHeight(8f, 1.5f);
+            float my = TerrainTextures.SampleHeight(-2f, -15f);
+            float ty = TerrainTextures.SampleHeight(4f, 9f);
+            vimy.GetCombatVfx().SpawnShowcaseBurst(new Vector3(-2f, my + 1.25f, -15f), new Vector3(4f, ty + 1.0f, 9f), new Vector3(8f, by, 1.5f));
+            await game.WaitFrames(6);
         }
         game.SaveShot(Path.Combine(outDir, "vimy_ridge.png"));
 

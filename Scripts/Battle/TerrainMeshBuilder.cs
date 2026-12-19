@@ -35,7 +35,9 @@ public static class TerrainMeshBuilder
                 float x = xs[ix], z = zs[iz];
                 float h = TerrainField.Sample(x, z, out var s);
                 verts[i] = new Vector3(x, h, z);
-                colors[i] = new Color(s.Wet, s.Earth, s.Grass, s.Puddle);
+                float creviceAo = ComputeCreviceAo(x, z, s.Puddle);
+                // R = trench/crater crevice AO, G = 1, B = 1 - puddle hint (defaults clean on probe quads)
+                colors[i] = new Color(creviceAo, 1f, 1f - Math.Clamp(s.Puddle, 0f, 1f), 1f);
                 uvs[i] = new Vector2(x, z);
             }
         });
@@ -84,19 +86,47 @@ public static class TerrainMeshBuilder
         return list.ToArray();
     }
 
+    private static float ComputeCreviceAo(float x, float z, float puddle)
+    {
+        float minD = 99f;
+        foreach (var l in TrenchLines.All)
+        {
+            if (z < l.MinZ - 3.0f || z > l.MaxZ + 3.0f) continue;
+            minD = MathF.Min(minD, l.Query(x, z).Dist);
+        }
+        foreach (var l in TrenchLines.AuxLines)
+        {
+            if (z < l.MinZ - 2.6f || z > l.MaxZ + 2.6f || x < l.MinX - 2.6f || x > l.MaxX + 2.6f) continue;
+            minD = MathF.Min(minD, l.Query(x, z).Dist);
+        }
+
+        float ao = 1.0f;
+        float outer = TrenchLines.TopHalfWidth + 0.65f;
+        if (minD < outer)
+        {
+            float t = Math.Clamp(minD / outer, 0f, 1f);
+            ao = 0.34f + 0.66f * (t * t * (3f - 2f * t));
+        }
+        if (puddle > 0.08f)
+            ao = MathF.Min(ao, 1.0f - Math.Clamp(puddle, 0f, 1f) * 0.38f);
+        return ao;
+    }
+
     private static ShaderMaterial BuildMaterial()
     {
-        var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://Assets/Shaders/battlefield_terrain.gdshader") };
-        var wet = TerrainTextures.Get(TerrainTextures.Layer.WetMud);
-        var earth = TerrainTextures.Get(TerrainTextures.Layer.DryEarth);
-        var grass = TerrainTextures.Get(TerrainTextures.Layer.DeadGrass);
-        mat.SetShaderParameter("wet_albedo", wet.Albedo);
-        mat.SetShaderParameter("wet_normal", wet.Normal);
-        mat.SetShaderParameter("earth_albedo", earth.Albedo);
-        mat.SetShaderParameter("earth_normal", earth.Normal);
-        mat.SetShaderParameter("grass_albedo", grass.Albedo);
-        mat.SetShaderParameter("grass_normal", grass.Normal);
-        mat.SetShaderParameter("breakup_noise", TerrainTextures.BreakupNoise());
-        return mat;
+        var archetype = TerrainField.ActiveLayout?.Archetype ?? BattlefieldArchetype.ContestedRidge;
+        string matPath = archetype switch
+        {
+            BattlefieldArchetype.ShellHoleBog => "res://materials/terrain_passchendaele.tres",
+            BattlefieldArchetype.FortifiedRedoubt => "res://materials/terrain_verdun.tres",
+            _ => "res://materials/terrain_vimy.tres",
+        };
+        if (ResourceLoader.Exists(matPath))
+        {
+            var res = GD.Load<ShaderMaterial>(matPath);
+            if (res is not null) return (ShaderMaterial)res.Duplicate();
+        }
+        var fallback = GD.Load<Shader>("res://shaders/passchendaele_mud_water.gdshader");
+        return new ShaderMaterial { Shader = fallback };
     }
 }

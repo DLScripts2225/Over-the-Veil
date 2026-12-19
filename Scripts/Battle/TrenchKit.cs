@@ -86,32 +86,52 @@ public static class TrenchKit
 
     public static StandardMaterial3D RustyIron() => new()
     {
-        AlbedoTexture = NoiseRamp(0.04f, new Color(0.26f, 0.24f, 0.21f), new Color(0.47f, 0.29f, 0.17f)),
-        Metallic = 0.25f,
-        Roughness = 0.75f,
+        AlbedoTexture = NoiseRamp(0.04f, new Color(0.22f, 0.19f, 0.17f), new Color(0.46f, 0.26f, 0.14f)),
+        NormalEnabled = true,
+        NormalScale = 0.85f,
+        NormalTexture = NormalNoise(0.06f, 3.0f),
+        Metallic = 0.42f,
+        Roughness = 0.68f,
         Uv1Triplanar = true,
         Uv1WorldTriplanar = true,
-        Uv1Scale = new Vector3(0.7f, 0.7f, 0.7f),
+        Uv1Scale = new Vector3(0.75f, 0.75f, 0.75f),
         CullMode = BaseMaterial3D.CullModeEnum.Disabled,
     };
 
     public static StandardMaterial3D Burlap() => new()
     {
-        AlbedoTexture = NoiseRamp(0.35f, new Color(0.36f, 0.31f, 0.24f), new Color(0.58f, 0.51f, 0.40f)),
+        AlbedoTexture = NoiseRamp(0.35f, new Color(0.32f, 0.27f, 0.20f), new Color(0.56f, 0.49f, 0.37f)),
+        NormalEnabled = true,
+        NormalScale = 0.75f,
+        NormalTexture = NormalNoise(0.42f, 2.4f),
         VertexColorUseAsAlbedo = true,   // per-instance tint from MultiMesh colours
-        Roughness = 1.0f,
+        Roughness = 0.96f,
         Uv1Triplanar = true,
         Uv1WorldTriplanar = true,
-        Uv1Scale = new Vector3(2f, 2f, 2f),
+        Uv1Scale = new Vector3(2.2f, 2.2f, 2.2f),
     };
 
     public static StandardMaterial3D WetTimber() => new()
     {
-        AlbedoTexture = NoiseRamp(0.08f, new Color(0.13f, 0.10f, 0.07f), new Color(0.27f, 0.21f, 0.15f)),
-        Roughness = 0.62f,
+        AlbedoTexture = NoiseRamp(0.08f, new Color(0.11f, 0.085f, 0.06f), new Color(0.25f, 0.19f, 0.13f)),
+        NormalEnabled = true,
+        NormalScale = 0.8f,
+        NormalTexture = NormalNoise(0.12f, 2.8f),
+        Roughness = 0.48f,
         Uv1Triplanar = true,
         Uv1WorldTriplanar = true,
         Uv1Scale = new Vector3(0.6f, 3f, 0.6f),
+    };
+
+    public static NoiseTexture2D NormalNoise(float freq, float bumpStrength = 2.5f) => new()
+    {
+        Width = 256,
+        Height = 256,
+        Seamless = true,
+        AsNormalMap = true,
+        BumpStrength = bumpStrength,
+        GenerateMipmaps = true,
+        Noise = new FastNoiseLite { Frequency = freq, FractalOctaves = 4, Seed = (int)(freq * 1337f) },
     };
 
     public static NoiseTexture2D NoiseRamp(float freq, Color a, Color b)

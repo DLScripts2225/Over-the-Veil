@@ -67,7 +67,7 @@ public sealed record SoldierStyle
         return def.VisualTag switch
         {
             "fr_beret" => s with { Coat = new Color(0.17f, 0.19f, 0.27f), Trousers = new Color(0.17f, 0.19f, 0.27f), Greatcoat = false, Helmet = HelmetKind.Beret, HelmetPaint = new Color(0.12f, 0.13f, 0.2f) },
-            "fr_templar" => s with { Armor = ArmorKind.TemplarCuirass, HelmetPaint = new Color(0.55f, 0.56f, 0.57f), Pack = PackKind.Webbing, Webbing = new Color(0.28f, 0.19f, 0.12f) },
+            "fr_templar" => s with { Armor = ArmorKind.TemplarCuirass, HelmetPaint = new Color(0.60f, 0.62f, 0.66f), Rune = new Color(0.72f, 0.56f, 1.0f), Pack = PackKind.Webbing, Webbing = new Color(0.28f, 0.19f, 0.12f) },
             "fr_cuirassier" => s with { Armor = ArmorKind.TemplarCuirass, Greatcoat = false, Jackboots = true },
             "fr_fieldgun" => s with { Rifle = RifleKind.None, Pack = PackKind.Webbing },
             "gb_mistwalker" => s with { Helmet = HelmetKind.GasHood, GlowEyes = true, MudHeight = 0.9f },
@@ -79,7 +79,7 @@ public sealed record SoldierStyle
             "de_alchemist" => s with { GasMask = true, GlowEyes = true },
             "ah_fez" => s with { Helmet = HelmetKind.Fez, HelmetPaint = new Color(0.55f, 0.10f, 0.11f) },
             "ah_siegemortar" => s with { Rifle = RifleKind.None },
-            "ah_revenant" => s with { MudHeight = 1.25f, Skin = new Color(0.52f, 0.54f, 0.48f), GlowEyes = true, Coat = s.Coat.Darkened(0.2f) },
+            "ah_revenant" => s with { MudHeight = 1.35f, Skin = new Color(0.28f, 0.30f, 0.28f), GlowEyes = true, Coat = new Color(0.14f, 0.14f, 0.13f), Trousers = new Color(0.12f, 0.11f, 0.10f), HelmetPaint = new Color(0.16f, 0.17f, 0.16f), Rune = new Color(0.64f, 0.46f, 1.0f) },
             _ => s,
         };
     }

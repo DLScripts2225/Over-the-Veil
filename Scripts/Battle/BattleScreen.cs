@@ -21,6 +21,8 @@ public partial class BattleScreen : Node3D
     private BattleOrderOverlay _orderOverlay = null!;
     private BattleMinimap _minimap = null!;
     private ArtilleryController _artilleryCtrl = null!;
+    private UnitGroundShadowPool _shadowPool = null!;
+    private CombatLightPool _lightPool = null!;
 
     private readonly BattleSelectionManager _selection = new();
     private readonly UnitController _unitCtrl = new();
@@ -36,8 +38,8 @@ public partial class BattleScreen : Node3D
     private string? _ordnanceTargetBatteryId;
     private string? _armedSpellId;
     private SquadMortarKind _armedMortar = SquadMortarKind.None;
-    private MeshInstance3D _mortarRangeRing = null!;
-    private MeshInstance3D _mortarReticle = null!;
+    private Decal _mortarRangeRing = null!;
+    private Decal _mortarReticle = null!;
 
     private Alliance _playerSide = Alliance.Entente;
     private bool _dragging;
@@ -85,11 +87,16 @@ public partial class BattleScreen : Node3D
         float initialYaw = _playerSide == Alliance.Entente ? 180f : 0f;
         _rtsCam.SetView(new Vector3(0f, 0f, playerSign * 18f), 46f, 44f, initialYaw);
 
+        _lightPool = new CombatLightPool { Name = "CombatLights" };
+        AddChild(_lightPool);
+
         _vfx = new SpellVfx();
+        _vfx.SetLightPool(_lightPool);
         AddChild(_vfx);
         _sim.SpellCast += _vfx.SpawnEffect;
 
         _combatVfx = new CombatVfx();
+        _combatVfx.SetLightPool(_lightPool);
         AddChild(_combatVfx);
         _sim.CraterSpawned += (cx, cz, r, _) => _field.SpawnCrater(new Vector3(cx, TerrainTextures.SampleHeight(cx, cz), cz), r);
         _sim.SquadMortarFired += (from, to, kind) =>
@@ -105,34 +112,32 @@ public partial class BattleScreen : Node3D
         _orderOverlay = new BattleOrderOverlay();
         AddChild(_orderOverlay);
 
-        _mortarRangeRing = new MeshInstance3D
+        _mortarRangeRing = new Decal
         {
+            TextureAlbedo = DecalTextures.Reticle(),
+            TextureEmission = DecalTextures.Reticle(),
+            Modulate = new Color(0.92f, 0.72f, 0.32f, 0.70f),
+            AlbedoMix = 0.68f,
+            EmissionEnergy = 0.45f,
+            UpperFade = 0.35f,
+            LowerFade = 0.35f,
+            CullMask = 1,
             Visible = false,
-            Layers = 2,
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(1.0f, 0.72f, 0.28f, 0.6f),
-                EmissionEnabled = true,
-                Emission = new Color(1.0f, 0.65f, 0.22f),
-                EmissionEnergyMultiplier = 0.6f,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            },
         };
         AddChild(_mortarRangeRing);
 
-        _mortarReticle = new MeshInstance3D
+        _mortarReticle = new Decal
         {
+            TextureAlbedo = DecalTextures.Reticle(),
+            TextureEmission = DecalTextures.Reticle(),
+            Modulate = new Color(1.0f, 0.56f, 0.22f, 0.86f),
+            AlbedoMix = 0.72f,
+            EmissionEnergy = 0.65f,
+            Size = new Vector3(10.0f, 6f, 10.0f),
+            UpperFade = 0.35f,
+            LowerFade = 0.35f,
+            CullMask = 1,
             Visible = false,
-            Layers = 2,
-            Mesh = new TorusMesh { InnerRadius = 4.6f, OuterRadius = 5.2f, Rings = 28 },
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(1.0f, 0.42f, 0.20f, 0.8f),
-                EmissionEnabled = true,
-                Emission = new Color(1.0f, 0.35f, 0.15f),
-                EmissionEnergyMultiplier = 0.9f,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            },
         };
         AddChild(_mortarReticle);
 
@@ -140,9 +145,12 @@ public partial class BattleScreen : Node3D
         AddChild(_artilleryCtrl);
         _artilleryCtrl.Initialize(_sim, _combatVfx, _playerSide);
 
+        _shadowPool = new UnitGroundShadowPool { Name = "UnitGroundShadows" };
+        AddChild(_shadowPool);
+
         foreach (var sq in _sim.Squads)
         {
-            var view = new RegimentView(sq, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f));
+            var view = new RegimentView(sq, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f), _shadowPool);
             AddChild(view);
             _views.Add(view);
         }
@@ -155,25 +163,51 @@ public partial class BattleScreen : Node3D
 
     private void OnReinforcementDeployed(SquadState sq)
     {
-        var view = new RegimentView(sq, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f));
+        var view = new RegimentView(sq, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f), _shadowPool);
         AddChild(view);
         _views.Add(view);
 
         if (sq.Side == _playerSide && !_unitCards.ContainsKey(sq.Id))
         {
-            var sqId = sq.Id;
-            var icon = sq.Def.IsSupernatural ? UiIconId.VeilUnit : UiIconId.Infantry;
-            var card = MakeBattleButton(sq.Def.Name, () => OnUnitCardClicked(sqId), 136, 36, 11, icon, false);
-            UiKit.BindHoverTip(card, _hoverCard, () => DescribeSquadTip(sqId));
+            var card = MakeUnitCardButton(sq);
             _cardsGrid.AddChild(card);
-            _unitCards[sqId] = card;
+            _unitCards[sq.Id] = card;
         }
         UpdateHud();
+    }
+
+    private Button MakeUnitCardButton(SquadState sq)
+    {
+        var sqId = sq.Id;
+        var card = new Button
+        {
+            Text = sq.Def.Name,
+            Icon = IconFactory.GetUnitPortrait(sq.Def),
+            CustomMinimumSize = new Vector2(188, 46),
+            FocusMode = Control.FocusModeEnum.None,
+            ExpandIcon = false,
+            Alignment = HorizontalAlignment.Left,
+        };
+        card.AddThemeFontSizeOverride("font_size", 11);
+        card.AddThemeConstantOverride("h_separation", 8);
+        if (sq.Def.IsSupernatural)
+            UiKit.StyleAetherButton(card);
+        else
+            UiKit.StyleButton(card, accent: false);
+        card.Pressed += () =>
+        {
+            Audio.AudioManager.PlayUi(Audio.SoundIds.UiClick);
+            OnUnitCardClicked(sqId);
+        };
+        UiKit.BindHoverTip(card, _hoverCard, () => DescribeSquadTip(sqId));
+        return card;
     }
 
     public RtsCamera GetRtsCamera() => _rtsCam;
     public IReadOnlyList<RegimentView> Views => _views;
     public BattleSim GetSim() => _sim;
+    public CombatVfx GetCombatVfx() => _combatVfx;
+    public SpellVfx GetSpellVfx() => _vfx;
 
     public void SelectSquads(IEnumerable<string> ids)
     {
@@ -224,15 +258,18 @@ public partial class BattleScreen : Node3D
         var hud = new CanvasLayer();
         AddChild(hud);
 
+        var badgeOverlay = new UnitBadgeOverlay(_sim, _rtsCam, _selection.SelectedIds) { Name = "UnitBadgeOverlay" };
+        hud.AddChild(badgeOverlay);
+
         _boxOverlay = new BoxSelectOverlay(this);
         _boxOverlay.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _boxOverlay.MouseFilter = Control.MouseFilterEnum.Ignore;
         hud.AddChild(_boxOverlay);
 
-        // Top bar (modernized: Munitions pill, Play/Pause, 1x/2x, Help, Menu, Retreat — Mute moved to Menu)
+        // Top bar (unified 9-slice brass war-room bar)
         var topPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 48) };
-        topPanel.SetAnchorsPreset(Control.LayoutPreset.TopWide);
-        UiKit.StylePanel(topPanel, false, 10, 6);
+        topPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
+        UiKit.StylePanel(topPanel, WarRoomTheme.FrameKind.Brass, padH: 10, padV: 6);
         hud.AddChild(topPanel);
 
         var row = new HBoxContainer();
@@ -276,26 +313,34 @@ public partial class BattleScreen : Node3D
         _dangerLabel.MouseFilter = Control.MouseFilterEnum.Ignore;
         hud.AddChild(_dangerLabel);
 
-        // Top-right tactical minimap
-        _minimap = new BattleMinimap(_sim, _rtsCam, _selection.SelectedIds);
-        _minimap.SetAnchorsPreset(Control.LayoutPreset.TopRight);
-        _minimap.OffsetLeft = -206;
-        _minimap.OffsetRight = -16;
-        _minimap.OffsetTop = 64;
-        _minimap.OffsetBottom = 214;
-        hud.AddChild(_minimap);
+        // Top-right tactical minimap inside 9-slice brass bezel
+        var minimapFrame = new PanelContainer();
+        minimapFrame.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+        minimapFrame.OffsetLeft = -214;
+        minimapFrame.OffsetRight = -14;
+        minimapFrame.OffsetTop = 62;
+        minimapFrame.OffsetBottom = 224;
+        UiKit.StylePanel(minimapFrame, WarRoomTheme.FrameKind.Brass, padH: 6, padV: 6);
+        hud.AddChild(minimapFrame);
 
-        // Bottom HUD: Stacked compact dock (zero sliders)
-        var botPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 198) };
-        botPanel.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
-        UiKit.StylePanel(botPanel, false, 10, 6);
+        _minimap = new BattleMinimap(_sim, _rtsCam, _selection.SelectedIds);
+        minimapFrame.AddChild(_minimap);
+
+        // Bottom HUD: Unified 9-slice brass command dock (explicit offsets + GrowVertical.Begin so nothing clips)
+        var botPanel = new PanelContainer { GrowVertical = Control.GrowDirection.Begin };
+        botPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
+        botPanel.OffsetLeft = 8;
+        botPanel.OffsetRight = -8;
+        botPanel.OffsetBottom = -4;
+        botPanel.OffsetTop = -168;
+        UiKit.StylePanel(botPanel, WarRoomTheme.FrameKind.Brass, padH: 10, padV: 6);
         hud.AddChild(botPanel);
 
         _hoverCard = new UiKit.HoverTooltipCard { Name = "BattleHoverTooltip" };
         hud.AddChild(_hoverCard);
 
         var botCol = new VBoxContainer();
-        botCol.AddThemeConstantOverride("separation", 5);
+        botCol.AddThemeConstantOverride("separation", 4);
         botPanel.AddChild(botCol);
 
         var infoAndStanceRow = new HBoxContainer();
@@ -346,24 +391,34 @@ public partial class BattleScreen : Node3D
 
         foreach (var sq in _sim.Squads.Where(s => s.Side == _playerSide && !s.Def.Has(UnitTrait.Artillery)))
         {
-            var sqId = sq.Id;
-            var icon = sq.Def.IsSupernatural ? UiIconId.VeilUnit : UiIconId.Infantry;
-            var card = MakeBattleButton(sq.Def.Name, () => OnUnitCardClicked(sqId), 136, 36, 11, icon);
-            UiKit.BindHoverTip(card, _hoverCard, () => DescribeSquadTip(sqId));
+            var card = MakeUnitCardButton(sq);
             _cardsGrid.AddChild(card);
-            _unitCards[sqId] = card;
+            _unitCards[sq.Id] = card;
         }
 
         var artBatteries = _sim.Squads.Where(s => s.Side == _playerSide && s.Def.Has(UnitTrait.Artillery)).ToList();
         foreach (var bat in artBatteries)
         {
             var batId = bat.Id;
-            var card = MakeBattleButton(bat.Def.Name, () =>
+            var card = new Button
             {
+                Text = bat.Def.Name,
+                Icon = IconFactory.GetUnitPortrait(bat.Def),
+                CustomMinimumSize = new Vector2(182, 46),
+                FocusMode = Control.FocusModeEnum.None,
+                ExpandIcon = false,
+                Alignment = HorizontalAlignment.Left,
+            };
+            card.AddThemeFontSizeOverride("font_size", 11);
+            card.AddThemeConstantOverride("h_separation", 8);
+            UiKit.StyleButton(card, accent: false);
+            card.Pressed += () =>
+            {
+                Audio.AudioManager.PlayUi(Audio.SoundIds.UiClick);
                 CancelFrontlineMortar();
                 _armedSpellId = null;
                 _artilleryCtrl.SelectBattery(batId, ArtilleryFireMode.PointBombardment);
-            }, 136, 36, 11, UiIconId.Artillery);
+            };
             card.GuiInput += ev =>
             {
                 if (ev is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Right)
@@ -416,7 +471,8 @@ public partial class BattleScreen : Node3D
                 CancelFrontlineMortar();
                 _artilleryCtrl.CancelMode();
                 _armedSpellId = _armedSpellId == id ? null : id;
-            }, 168, 30, 11, UiIconId.Aether);
+            }, 168, 28, 11, UiIconId.Aether);
+            UiKit.StyleAetherButton(btn);
             UiKit.BindHoverTip(btn, _hoverCard, $"{sp.Name} ({sp.AetherCost:0} Aether): {sp.ShortDesc}");
             spellGrid.AddChild(btn);
             _spellButtons[id] = btn;
@@ -554,13 +610,8 @@ public partial class BattleScreen : Node3D
             return;
         }
         float gy = TerrainTextures.SampleHeight(sq.Position.X, sq.Position.Z);
-        _mortarRangeRing.Mesh = new TorusMesh
-        {
-            InnerRadius = BattleSim.FrontlineMortarRange - 0.35f,
-            OuterRadius = BattleSim.FrontlineMortarRange,
-            Rings = 48,
-        };
-        _mortarRangeRing.Position = new Vector3(sq.Position.X, gy + 0.25f, sq.Position.Z);
+        _mortarRangeRing.Size = new Vector3(BattleSim.FrontlineMortarRange * 2f, 8f, BattleSim.FrontlineMortarRange * 2f);
+        _mortarRangeRing.Position = new Vector3(sq.Position.X, gy + 0.15f, sq.Position.Z);
         _mortarRangeRing.Visible = true;
     }
 
@@ -572,8 +623,10 @@ public partial class BattleScreen : Node3D
         float dt = (float)delta;
         _sim.Step(dt);
         _combatVfx.UpdateFromSim(_sim, dt);
+        _shadowPool.BeginFrame();
         foreach (var v in _views)
             v.Sync(_selection.SelectedIds.Contains(v.Squad.Id) || _artilleryCtrl.SelectedBatteryId == v.Squad.Id);
+        _shadowPool.EndFrame();
         _orderOverlay.Sync(_sim, _playerSide, _selection.SelectedIds);
         _field.UpdateObjectiveVisuals();
 
@@ -870,9 +923,16 @@ public partial class BattleScreen : Node3D
             var sq = _sim.GetSquad(id);
             if (sq is null || !sq.IsAlive) { card.Visible = false; continue; }
             card.Visible = true;
-            string mark = _selection.SelectedIds.Contains(id) ? "▶ " : "";
+            bool isSel = _selection.SelectedIds.Contains(id);
+            if (isSel)
+                UiKit.StyleButton(card, accent: true);
+            else if (sq.Def.IsSupernatural)
+                UiKit.StyleAetherButton(card);
+            else
+                UiKit.StyleButton(card, accent: false);
+            string mark = isSel ? "▶ " : "";
             string cov = sq.CurrentCover == CoverState.Trench ? " [TRENCH]" : (sq.CurrentCover == CoverState.Crater ? " [CRATER]" : "");
-            card.Text = $"{mark}{sq.Def.Name}{cov}\nHP {sq.AliveModels}/{sq.Def.ModelCount} | M {sq.Morale:0} | S {sq.Suppression:0}%";
+            card.Text = $"{mark}{sq.Def.Name}{cov}\n{sq.AliveModels}/{sq.Def.ModelCount} | M {sq.Morale:0} | S {sq.Suppression:0}%";
         }
 
         foreach (var (id, card) in _artilleryCards)

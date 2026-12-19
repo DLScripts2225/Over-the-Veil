@@ -37,7 +37,7 @@ public partial class RegimentBars : Node3D
         _mat.SetShaderParameter("supp_ratio", suppRatio);
         _mat.SetShaderParameter("is_routed", squad.IsRouted);
         _mat.SetShaderParameter("side_color", squad.Side == Alliance.Entente
-            ? new Color(0.35f, 0.65f, 0.95f)
-            : new Color(0.88f, 0.34f, 0.28f));
+            ? new Color(0.32f, 0.58f, 0.88f)
+            : new Color(0.84f, 0.30f, 0.25f));
     }
 }

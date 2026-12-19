@@ -19,6 +19,8 @@ uniform float mud_bump_strength : hint_range(0.0, 1.0) = 0.35;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
+varying float v_crevice_ao;
+varying float v_puddle_hint;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -83,6 +85,8 @@ vec2 rain_ripples(vec2 uv, float time) {
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	v_crevice_ao = COLOR.r;
+	v_puddle_hint = clamp(1.0 - COLOR.b, 0.0, 1.0);
 }
 
 void fragment() {
@@ -93,14 +97,16 @@ void fragment() {
 	float fine = value_noise(wp * world_scale * 7.5);
 
 	float slope_mask = smoothstep(0.76, 0.96, v_world_normal.y);
-	float basin_height = mix(height, macro, 0.45);
+	float basin_height = mix(height, macro, 0.45) - v_puddle_hint * 0.24 + (fine - 0.5) * 0.06;
+	float horizon_fade = 1.0 - smoothstep(48.0, 92.0, length(wp));
 
-	float puddle_mask = (1.0 - smoothstep(puddle_level - puddle_edge_softness, puddle_level + puddle_edge_softness, basin_height)) * slope_mask;
-	float wet_rim = (1.0 - smoothstep(puddle_level, puddle_level + wet_rim_width, basin_height)) * slope_mask;
+	float puddle_mask = (1.0 - smoothstep(puddle_level - puddle_edge_softness, puddle_level + puddle_edge_softness, basin_height)) * slope_mask * horizon_fade;
+	float wet_rim = (1.0 - smoothstep(puddle_level, puddle_level + wet_rim_width, basin_height)) * slope_mask * (0.35 + 0.65 * horizon_fade);
 
 	vec3 mud_col = mix(mud_dry_color, mud_ash_color, smoothstep(0.45, 0.75, macro));
-	mud_col *= mix(0.82, 1.12, fine);
+	mud_col *= mix(0.74, 1.18, fine);
 	mud_col = mix(mud_col, mud_wet_color, wet_rim * 0.85);
+	mud_col *= mix(0.42, 1.0, v_crevice_ao);
 
 	float eps = 0.08;
 	float h_x = fbm((wp + vec2(eps, 0.0)) * world_scale * 2.2);
@@ -119,6 +125,7 @@ void fragment() {
 	float ndotv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float fresnel = pow(1.0 - ndotv, 4.0);
 	vec3 water_col = mix(puddle_water_color, overcast_sky_tint * 0.55, fresnel * 0.65);
+	water_col *= mix(0.60, 1.0, v_crevice_ao);
 
 	ALBEDO = mix(mud_col, water_col, puddle_mask);
 	float mud_rough = mix(0.86, 0.24, wet_rim);

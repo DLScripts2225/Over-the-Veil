@@ -3,21 +3,34 @@ using Godot;
 namespace OverTheVeil.UI;
 
 /// <summary>
-/// Global war-room UI theme: dark slate panels with brass borders, aged-parchment buttons inked in
-/// sepia, and a serif system font (Georgia / Book Antiqua / Cambria / Times, whichever the OS has).
-/// Merged into the default theme at startup so every screen inherits it.
+/// Global 1914 war-room UI theme: riveted iron, antique brass trim, aged parchment, and
+/// glowing Aether glass 9-slice StyleBoxTexture chrome loaded from res://ui/war_room_theme.tres,
+/// paired with a serif system font. Merged into the default theme at startup so every Control inherits it.
 /// </summary>
 public static class WarRoomTheme
 {
-    public static readonly Color SlateDark = new(0.10f, 0.11f, 0.12f, 0.94f);
-    public static readonly Color SlateMid = new(0.17f, 0.18f, 0.19f, 0.96f);
-    public static readonly Color Brass = new(0.72f, 0.56f, 0.28f);
-    public static readonly Color BrassBright = new(0.90f, 0.74f, 0.40f);
-    public static readonly Color ParchmentFill = new(0.80f, 0.72f, 0.55f);
+    public enum FrameKind
+    {
+        Iron,
+        Brass,
+        Parchment,
+        Aether,
+    }
+
+    public const string ThemeResourcePath = "res://ui/war_room_theme.tres";
+
+    public static readonly Color SlateDark = new(0.08f, 0.10f, 0.13f, 0.94f);
+    public static readonly Color SlateMid = new(0.15f, 0.17f, 0.20f, 0.96f);
+    public static readonly Color Brass = new(0.77f, 0.64f, 0.40f);
+    public static readonly Color BrassBright = new(0.92f, 0.78f, 0.46f);
+    public static readonly Color ParchmentFill = new(0.84f, 0.77f, 0.61f);
     public static readonly Color Ink = new(0.16f, 0.11f, 0.07f);
+    public static readonly Color AetherRim = new(0.64f, 0.48f, 1.0f);
 
     private static SystemFont? _serif;
     private static SystemFont? _serifBold;
+    private static readonly Dictionary<string, Texture2D?> TexCache = new();
+    private static readonly Dictionary<(FrameKind, int, int, uint), StyleBox> FrameStyleCache = new();
 
     public static Font Serif(bool bold = false)
     {
@@ -34,54 +47,122 @@ public static class WarRoomTheme
         return f;
     }
 
-    private static StyleBoxFlat Box(Color bg, Color border, int borderW = 2, int radius = 3, int pad = 10)
+    public static Texture2D? LoadTexture(string resPath)
     {
-        var sb = new StyleBoxFlat
+        if (TexCache.TryGetValue(resPath, out var cached)) return cached;
+        Texture2D? tex = null;
+        if (ResourceLoader.Exists(resPath))
+            tex = GD.Load<Texture2D>(resPath);
+        if (tex is null)
         {
-            BgColor = bg,
-            BorderColor = border,
-            ShadowColor = new Color(0f, 0f, 0f, 0.45f),
-            ShadowSize = 4,
-            ContentMarginLeft = pad, ContentMarginRight = pad,
-            ContentMarginTop = pad * 0.6f, ContentMarginBottom = pad * 0.6f,
-        };
-        sb.SetBorderWidthAll(borderW);
-        sb.SetCornerRadiusAll(radius);
+            string absPath = ProjectSettings.GlobalizePath(resPath);
+            if (File.Exists(absPath))
+            {
+                var img = Image.LoadFromFile(absPath);
+                if (img is not null && !img.IsEmpty())
+                    tex = ImageTexture.CreateFromImage(img);
+            }
+        }
+        TexCache[resPath] = tex;
+        return tex;
+    }
+
+    public static string FrameTexturePath(FrameKind kind) => kind switch
+    {
+        FrameKind.Brass => "res://ui/textures/frame_brass.png",
+        FrameKind.Parchment => "res://ui/textures/frame_parchment.png",
+        FrameKind.Aether => "res://ui/textures/frame_aether.png",
+        _ => "res://ui/textures/frame_iron.png",
+    };
+
+    public static StyleBox GetFrameStyle(FrameKind kind, int padH = 10, int padV = 6, Color? modulate = null)
+    {
+        Color mod = modulate ?? Colors.White;
+        var key = (kind, padH, padV, mod.ToRgba32());
+        if (FrameStyleCache.TryGetValue(key, out var cached)) return cached;
+
+        var tex = LoadTexture(FrameTexturePath(kind));
+        StyleBox sb;
+        if (tex is not null)
+        {
+            sb = new StyleBoxTexture
+            {
+                Texture = tex,
+                TextureMarginLeft = 16f,
+                TextureMarginRight = 16f,
+                TextureMarginTop = 16f,
+                TextureMarginBottom = 16f,
+                ContentMarginLeft = padH,
+                ContentMarginRight = padH,
+                ContentMarginTop = padV,
+                ContentMarginBottom = padV,
+                ModulateColor = mod,
+            };
+        }
+        else
+        {
+            Color bg = kind switch
+            {
+                FrameKind.Parchment => ParchmentFill,
+                FrameKind.Aether => new Color(0.08f, 0.06f, 0.14f, 0.92f),
+                _ => SlateDark,
+            };
+            Color border = kind switch
+            {
+                FrameKind.Brass or FrameKind.Parchment => Brass,
+                FrameKind.Aether => AetherRim,
+                _ => new Color(0.35f, 0.40f, 0.46f, 0.95f),
+            };
+            var flat = new StyleBoxFlat
+            {
+                BgColor = bg * mod,
+                BorderColor = border * mod,
+                ShadowColor = new Color(0f, 0f, 0f, 0.45f),
+                ShadowSize = 3,
+                ContentMarginLeft = padH,
+                ContentMarginRight = padH,
+                ContentMarginTop = padV,
+                ContentMarginBottom = padV,
+            };
+            flat.SetBorderWidthAll(kind == FrameKind.Brass ? 2 : 1);
+            flat.SetCornerRadiusAll(4);
+            sb = flat;
+        }
+
+        FrameStyleCache[key] = sb;
         return sb;
     }
 
     public static Theme Build()
     {
-        var t = new Theme { DefaultFont = Serif(), DefaultFontSize = 18 };
+        Theme? t = null;
+        if (ResourceLoader.Exists(ThemeResourcePath))
+            t = GD.Load<Theme>(ThemeResourcePath);
 
-        // Panels: slate with a brass frame (double rule effect via border + inner expand margin).
-        var panel = Box(SlateDark, Brass, 2, 4, 12);
-        t.SetStylebox("panel", "PanelContainer", panel);
-        t.SetStylebox("panel", "Panel", panel);
+        if (t is null)
+        {
+            t = new Theme();
+            var panel = GetFrameStyle(FrameKind.Iron, 12, 8);
+            t.SetStylebox("panel", "PanelContainer", panel);
+            t.SetStylebox("panel", "Panel", panel);
+            t.SetStylebox("normal", "Button", GetFrameStyle(FrameKind.Iron, 10, 6));
+            t.SetStylebox("hover", "Button", GetFrameStyle(FrameKind.Brass, 10, 6, new Color(1.08f, 1.04f, 0.96f)));
+            t.SetStylebox("pressed", "Button", GetFrameStyle(FrameKind.Iron, 10, 6, new Color(0.72f, 0.72f, 0.76f)));
+            t.SetStylebox("disabled", "Button", GetFrameStyle(FrameKind.Iron, 10, 6, new Color(0.58f, 0.60f, 0.64f, 0.68f)));
+            t.SetStylebox("panel", "TooltipPanel", GetFrameStyle(FrameKind.Brass, 10, 6));
+            t.SetColor("font_color", "Label", new Color(0.89f, 0.84f, 0.72f));
+            t.SetColor("font_shadow_color", "Label", new Color(0f, 0f, 0f, 0.65f));
+            t.SetConstant("shadow_offset_x", "Label", 1);
+            t.SetConstant("shadow_offset_y", "Label", 1);
+            t.SetColor("font_color", "TooltipLabel", ParchmentFill);
+        }
 
-        // Buttons: parchment slips edged in brass, inked text.
-        t.SetStylebox("normal", "Button", Box(ParchmentFill, Brass, 2, 3, 12));
-        t.SetStylebox("hover", "Button", Box(ParchmentFill.Lightened(0.12f), BrassBright, 2, 3, 12));
-        t.SetStylebox("pressed", "Button", Box(ParchmentFill.Darkened(0.18f), BrassBright, 3, 3, 12));
-        t.SetStylebox("disabled", "Button", Box(ParchmentFill.Darkened(0.4f), Brass.Darkened(0.4f), 2, 3, 12));
-        var focus = Box(new Color(0, 0, 0, 0), BrassBright, 2, 3, 12);
-        focus.ShadowSize = 0;
-        t.SetStylebox("focus", "Button", focus);
-        t.SetColor("font_color", "Button", Ink);
-        t.SetColor("font_hover_color", "Button", Ink.Darkened(0.3f));
-        t.SetColor("font_pressed_color", "Button", Ink);
-        t.SetColor("font_focus_color", "Button", Ink);
-        t.SetColor("font_disabled_color", "Button", Ink.Lightened(0.35f));
-        t.SetFont("font", "Button", Serif(bold: true));
-
-        t.SetColor("font_color", "Label", new Color(0.88f, 0.82f, 0.68f));
-        t.SetColor("font_shadow_color", "Label", new Color(0f, 0f, 0f, 0.55f));
-        t.SetConstant("shadow_offset_x", "Label", 1);
-        t.SetConstant("shadow_offset_y", "Label", 1);
-
-        // Tooltips and popups follow the slate look.
-        t.SetStylebox("panel", "TooltipPanel", Box(SlateMid, Brass, 1, 2, 8));
-        t.SetColor("font_color", "TooltipLabel", ParchmentFill);
+        var serif = Serif();
+        var serifBold = Serif(bold: true);
+        t.DefaultFont = serif;
+        t.DefaultFontSize = 16;
+        t.SetFont("font", "Button", serifBold);
+        t.SetFont("font", "Label", serif);
         return t;
     }
 

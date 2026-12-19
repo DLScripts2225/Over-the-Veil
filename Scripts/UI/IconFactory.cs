@@ -1,4 +1,5 @@
 using Godot;
+using OverTheVeil.Core;
 
 namespace OverTheVeil.UI;
 
@@ -41,17 +42,79 @@ public enum UiIconId
 }
 
 /// <summary>
-/// Procedural 24x24 cached ImageTexture icon generator so every HUD button and resource pill
-/// has a crisp vector-like symbol with zero external asset dependencies.
+/// Cached 24x24 procedural icon generator paired with high-resolution War-Room PNG assets
+/// for sculpted faction crests, thematic building icons, and unit portraits.
 /// </summary>
 public static class IconFactory
 {
     private const int Size = 24;
     private static readonly Dictionary<UiIconId, ImageTexture> Cache = new();
+    private static readonly Dictionary<string, Texture2D?> AssetCache = new();
+
+    public static Texture2D? GetFactionCrest(Alliance alliance) =>
+        LoadScaled(alliance == Alliance.Entente
+            ? "res://ui/textures/crest_entente.png"
+            : "res://ui/textures/crest_central.png", 44);
+
+    public static Texture2D GetUnitPortrait(UnitDefinition def)
+    {
+        string? resPath = def.Id switch
+        {
+            "fr_poilu" => "res://ui/textures/portrait_poilu.png",
+            "fr_templars" => "res://ui/textures/portrait_templars.png",
+            "gb_markiv" => "res://ui/textures/portrait_markiv.png",
+            "de_ironhex" => "res://ui/textures/portrait_ironhex.png",
+            "ah_muddead" => "res://ui/textures/portrait_muddead.png",
+            _ => null,
+        };
+        if (resPath is not null)
+        {
+            var tex = LoadScaled(resPath, 32);
+            if (tex is not null) return tex;
+        }
+        return Get(def.Has(UnitTrait.Artillery) ? UiIconId.Artillery : (def.IsSupernatural ? UiIconId.VeilUnit : UiIconId.Infantry));
+    }
+
+    private static Texture2D? LoadScaled(string resPath, int targetSize)
+    {
+        string key = $"{resPath}@{targetSize}";
+        if (AssetCache.TryGetValue(key, out var cached)) return cached;
+
+        var raw = WarRoomTheme.LoadTexture(resPath);
+        if (raw is null)
+        {
+            AssetCache[key] = null;
+            return null;
+        }
+        var img = raw.GetImage();
+        if (img is not null && !img.IsEmpty() && (img.GetWidth() != targetSize || img.GetHeight() != targetSize))
+        {
+            img.Resize(targetSize, targetSize, Image.Interpolation.Lanczos);
+            var scaled = ImageTexture.CreateFromImage(img);
+            AssetCache[key] = scaled;
+            return scaled;
+        }
+        AssetCache[key] = raw;
+        return raw;
+    }
 
     public static ImageTexture Get(UiIconId id)
     {
         if (Cache.TryGetValue(id, out var tex)) return tex;
+
+        string? overridePath = id switch
+        {
+            UiIconId.Sanctum => "res://ui/textures/icon_aether_sanctum.png",
+            UiIconId.Factory => "res://ui/textures/icon_munitions_plant.png",
+            UiIconId.Rail => "res://ui/textures/icon_rail_hub.png",
+            _ => null,
+        };
+        if (overridePath is not null && LoadScaled(overridePath, Size) is ImageTexture imgTex)
+        {
+            Cache[id] = imgTex;
+            return imgTex;
+        }
+
         var img = Image.CreateEmpty(Size, Size, false, Image.Format.Rgba8);
         img.Fill(Colors.Transparent);
         DrawIcon(img, id);

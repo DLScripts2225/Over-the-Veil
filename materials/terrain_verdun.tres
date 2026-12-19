@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/passchendaele_mud_water.gdshader" id="1_shader"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/mud_dry_color = Color(0.2, 0.17, 0.14, 1)
+shader_parameter/mud_wet_color = Color(0.08, 0.068, 0.056, 1)
+shader_parameter/mud_ash_color = Color(0.17, 0.16, 0.155, 1)
+shader_parameter/puddle_water_color = Color(0.03, 0.036, 0.042, 1)
+shader_parameter/overcast_sky_tint = Color(0.32, 0.36, 0.4, 1)
+shader_parameter/world_scale = 0.26
+shader_parameter/puddle_level = 0.34
+shader_parameter/puddle_edge_softness = 0.06
+shader_parameter/wet_rim_width = 0.14
+shader_parameter/rain_intensity = 0.7
+shader_parameter/ripple_scale = 2.4
+shader_parameter/mud_bump_strength = 0.48

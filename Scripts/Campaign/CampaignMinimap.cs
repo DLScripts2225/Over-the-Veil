@@ -62,7 +62,18 @@ public partial class CampaignMinimap : Control
         if (_mapTex is not null)
             DrawTextureRect(_mapTex, new Rect2(Vector2.Zero, Size), false);
 
-        DrawRect(new Rect2(Vector2.Zero, Size), WarRoomTheme.Brass, false, 2f);
+        DrawRect(new Rect2(Vector2.Zero, Size), WarRoomTheme.Brass.Darkened(0.15f), false, 1.2f);
+        // Subtle inner brass corner ticks
+        float tick = 8f;
+        var tickCol = WarRoomTheme.BrassBright;
+        DrawLine(new Vector2(2f, 2f), new Vector2(2f + tick, 2f), tickCol, 1.4f);
+        DrawLine(new Vector2(2f, 2f), new Vector2(2f, 2f + tick), tickCol, 1.4f);
+        DrawLine(new Vector2(Size.X - 2f, 2f), new Vector2(Size.X - 2f - tick, 2f), tickCol, 1.4f);
+        DrawLine(new Vector2(Size.X - 2f, 2f), new Vector2(Size.X - 2f, 2f + tick), tickCol, 1.4f);
+        DrawLine(new Vector2(2f, Size.Y - 2f), new Vector2(2f + tick, Size.Y - 2f), tickCol, 1.4f);
+        DrawLine(new Vector2(2f, Size.Y - 2f), new Vector2(2f, Size.Y - 2f - tick), tickCol, 1.4f);
+        DrawLine(new Vector2(Size.X - 2f, Size.Y - 2f), new Vector2(Size.X - 2f - tick, Size.Y - 2f), tickCol, 1.4f);
+        DrawLine(new Vector2(Size.X - 2f, Size.Y - 2f), new Vector2(Size.X - 2f, Size.Y - 2f - tick), tickCol, 1.4f);
 
         foreach (var city in EuropeMapData.Cities)
         {

@@ -157,4 +157,16 @@ public static class TabletopPieces
         b.AddSphere(BrassMat, 0.075f, new Vector3(0f, 0.09f, 0f), new Vector3(1f, 0.55f, 1f));
         return b.Commit();
     });
+
+    /// <summary>Sculpted antique-brass tabletop base ring that grounds an army miniature firmly on terrain.</summary>
+    public static Mesh ArmyBrassBase() => Cached("army_base", () =>
+    {
+        var b = new MeshPartBuilder();
+        b.AddCylinder(BrassMat, 0.52f, 0.58f, 0.09f, new Vector3(0f, 0.045f, 0f), segs: 28);
+        b.AddCylinder(DarkPewter, 0.44f, 0.44f, 0.095f, new Vector3(0f, 0.048f, 0f), segs: 24);
+        return b.Commit();
+    });
+
+    public static Mesh ArmyEnamelDisc() => Cached("army_enamel", () =>
+        new CylinderMesh { TopRadius = 0.41f, BottomRadius = 0.42f, Height = 0.10f, RadialSegments = 24 });
 }

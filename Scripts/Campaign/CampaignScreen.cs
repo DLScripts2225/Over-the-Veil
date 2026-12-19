@@ -98,18 +98,30 @@ public partial class CampaignScreen : Node3D
         var hud = new CanvasLayer();
         AddChild(hud);
 
-        // Top bar: Nation/Turn + 6 Icon Resource Pills + Help / Menu / End Turn (Save/Load/Mute moved to Menu)
-        var topPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 52) };
-        topPanel.SetAnchorsPreset(Control.LayoutPreset.TopWide);
-        UiKit.StylePanel(topPanel, brassAccent: false, padH: 10, padV: 6);
+        // Top bar: Faction Crest + Nation/Turn + 6 Icon Resource Pills (Aether in glass chrome) + Help / Menu / End Turn
+        var topPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 54) };
+        topPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
+        UiKit.StylePanel(topPanel, WarRoomTheme.FrameKind.Brass, padH: 10, padV: 6);
         hud.AddChild(topPanel);
 
         var topRow = new HBoxContainer();
         topRow.AddThemeConstantOverride("separation", 8);
         topPanel.AddChild(topRow);
 
-        _turnBadge = UiKit.MakeLabel("", 14, UiKit.Parchment, HorizontalAlignment.Left);
-        _turnBadge.CustomMinimumSize = new Vector2(160, 0);
+        var crestTex = IconFactory.GetFactionCrest(GameStateNode.Instance.State.PlayerAlliance);
+        if (crestTex is not null)
+        {
+            topRow.AddChild(new TextureRect
+            {
+                Texture = crestTex,
+                CustomMinimumSize = new Vector2(30, 30),
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            });
+        }
+
+        _turnBadge = UiKit.MakeLabel("", 14, WarRoomTheme.BrassBright, HorizontalAlignment.Left);
+        _turnBadge.CustomMinimumSize = new Vector2(142, 0);
         topRow.AddChild(_turnBadge);
 
         var (tPill, tVal) = UiKit.MakeResourcePill(UiIconId.Treasury, "Treasury: Construction, recruitment, and army upkeep (-14/regiment)");
@@ -122,7 +134,7 @@ public partial class CampaignScreen : Node3D
         _munitionsVal = muVal; topRow.AddChild(muPill);
         var (mpPill, mpVal) = UiKit.MakeResourcePill(UiIconId.Manpower, "Manpower: Recruitment pool. Below 100 reduces industry to 75%.");
         _manpowerVal = mpVal; topRow.AddChild(mpPill);
-        var (aePill, aeVal) = UiKit.MakeResourcePill(UiIconId.Aether, "Aether: Arcane Veil energy harvested by Sanctums and Edicts");
+        var (aePill, aeVal) = UiKit.MakeResourcePill(UiIconId.Aether, "Aether: Arcane Veil energy harvested by Sanctums and Edicts", aether: true);
         _aetherVal = aeVal; topRow.AddChild(aePill);
 
         var spacer = new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -140,21 +152,27 @@ public partial class CampaignScreen : Node3D
         }, 90, 34, 13, false, "Open Game Menu (Save / Load / Audio / Manual)"));
         topRow.AddChild(UiKit.MakeIconButton(UiIconId.EndTurn, "End Turn", OnEndTurn, 118, 34, 13, true, "End Turn: Collect income, advance queues, rest armies"));
 
-        // Top-right docked Strategic Minimap
-        _minimap = new CampaignMinimap(_sim, _view.CameraController, () => _selection.SelectedArmyId);
-        _minimap.SetAnchorsPreset(Control.LayoutPreset.TopRight);
-        _minimap.OffsetLeft = -236;
-        _minimap.OffsetRight = -16;
-        _minimap.OffsetTop = 64;
-        _minimap.OffsetBottom = 210;
-        hud.AddChild(_minimap);
+        // Top-right docked Strategic Minimap inside 9-slice brass bezel
+        var minimapFrame = new PanelContainer();
+        minimapFrame.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+        minimapFrame.OffsetLeft = -246;
+        minimapFrame.OffsetRight = -14;
+        minimapFrame.OffsetTop = 62;
+        minimapFrame.OffsetBottom = 220;
+        UiKit.StylePanel(minimapFrame, WarRoomTheme.FrameKind.Brass, padH: 6, padV: 6);
+        hud.AddChild(minimapFrame);
 
-        // Bottom log bar
+        _minimap = new CampaignMinimap(_sim, _view.CameraController, () => _selection.SelectedArmyId);
+        minimapFrame.AddChild(_minimap);
+
+        // Bottom log bar (explicit offsets so it anchors cleanly at bottom edge)
         var botPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 36) };
         botPanel.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
-        UiKit.StylePanel(botPanel, false, 10, 4);
+        botPanel.OffsetTop = -38;
+        botPanel.OffsetBottom = 0;
+        UiKit.StylePanel(botPanel, WarRoomTheme.FrameKind.Iron, padH: 12, padV: 5);
         hud.AddChild(botPanel);
-        _logLabel = UiKit.MakeLabel("", 15, UiKit.Veil.Lightened(0.3f), HorizontalAlignment.Center);
+        _logLabel = UiKit.MakeLabel("", 14, UiKit.Parchment, HorizontalAlignment.Center);
         botPanel.AddChild(_logLabel);
 
         // Bottom Province & City Panel
@@ -195,6 +213,7 @@ public partial class CampaignScreen : Node3D
 
         // Pre-battle Engagement Modal (Fight / Auto-Resolve / Retreat)
         _battleModal = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(580, 270) };
+        UiKit.StylePanel(_battleModal, WarRoomTheme.FrameKind.Brass, padH: 20, padV: 16);
         _battleModal.SetAnchorsPreset(Control.LayoutPreset.Center);
         _battleModal.OffsetLeft = -290;
         _battleModal.OffsetRight = 290;
@@ -224,6 +243,7 @@ public partial class CampaignScreen : Node3D
 
         // End-of-Campaign Summary Modal
         _endCampaignModal = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(540, 310) };
+        UiKit.StylePanel(_endCampaignModal, WarRoomTheme.FrameKind.Brass, padH: 20, padV: 16);
         _endCampaignModal.SetAnchorsPreset(Control.LayoutPreset.Center);
         _endCampaignModal.OffsetLeft = -270;
         _endCampaignModal.OffsetRight = 270;

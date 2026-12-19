@@ -11,10 +11,16 @@ namespace OverTheVeil.Battle;
 public partial class RegimentView : Node3D
 {
     public SquadState Squad { get; }
+    public bool UseWorldLabels { get; set; } = false;
     private readonly Decal _selectionRing = new();
     private readonly Label3D _banner = new();
     private readonly RegimentBars _bars = new();
     private readonly Action<Vector3>? _onCasualty;
+    private readonly UnitGroundShadowPool? _shadowPool;
+    private MarkIvTankEffects? _tankEffects;
+    private float _prevTotalHp;
+    private float _recoilTimer;
+    private float _flinchTimer;
     private MultiMesh[] _variants = Array.Empty<MultiMesh>();
     private bool _isRigged;
     private readonly List<Node3D> _riggedNodes = new();
@@ -37,10 +43,12 @@ public partial class RegimentView : Node3D
     private bool _yawInit;
     private ulong _lastTicks;
 
-    public RegimentView(SquadState squad, Action<Vector3>? onCasualty = null)
+    public RegimentView(SquadState squad, Action<Vector3>? onCasualty = null, UnitGroundShadowPool? shadowPool = null)
     {
         Squad = squad;
         _onCasualty = onCasualty;
+        _shadowPool = shadowPool;
+        _prevTotalHp = squad.TotalHp;
     }
 
     public override void _Ready()
@@ -102,6 +110,12 @@ public partial class RegimentView : Node3D
                 _attachments.Add(a);
                 AddChild(a);
             }
+
+        if (def.VisualTag == "gb_tank")
+        {
+            _tankEffects = new MarkIvTankEffects { Name = "MarkIvEffects" };
+            AddChild(_tankEffects);
+        }
 
         // Painted ground ring (decal) instead of a floating neon torus.
         _selectionRing.Size = new Vector3(5.8f, 5f, 5.8f);
@@ -187,6 +201,18 @@ public partial class RegimentView : Node3D
             ? _trenchSlots
             : _openSlots;
 
+        if (Squad.FireFlashTimer > 0f && _recoilTimer <= 0.02f) _recoilTimer = 0.22f;
+        if (Squad.TotalHp < _prevTotalHp - 0.1f) _flinchTimer = 0.24f;
+        _prevTotalHp = Squad.TotalHp;
+        _recoilTimer = Math.Max(0f, _recoilTimer - dt);
+        _flinchTimer = Math.Max(0f, _flinchTimer - dt);
+        float recoil01 = Math.Clamp(_recoilTimer / 0.22f, 0f, 1f);
+        float flinch01 = Math.Clamp(_flinchTimer / 0.24f, 0f, 1f);
+
+        bool isTank = Squad.Def.VisualTag == "gb_tank";
+        bool isArtillery = Squad.Def.Has(UnitTrait.Artillery);
+        bool isGolem = Squad.Def.VisualTag == "ah_golem";
+
         if (_isRigged)
         {
             SyncRigged(dt, alive, yaw, baseRot, marching, speedRatio, supp);
@@ -204,16 +230,36 @@ public partial class RegimentView : Node3D
                     float wz = Squad.Position.Z + offset.Z;
                     float wy = TerrainTextures.SampleHeight(wx, wz);
 
-                    var (bob, roll, pitch, breath) = FormationLayout.Animate(s, t, _walkPhase, speedRatio, supp);
-                    var rot = Basis.FromEuler(new Vector3(pitch + s.LeanZ, yaw + s.Yaw, roll + s.LeanX))
-                        .Scaled(new Vector3(s.HeightScale, s.HeightScale * breath, s.HeightScale));
-                    var xf = new Transform3D(rot, new Vector3(wx, wy + bob, wz));
+                    Transform3D xf;
+                    if (isTank)
+                    {
+                        var (tPitch, tRoll) = MarkIvTankVisuals.ComputeTerrainPitchRoll(wx, wz, yaw);
+                        var tRot = Basis.FromEuler(new Vector3(tPitch, yaw, tRoll));
+                        xf = new Transform3D(tRot, new Vector3(wx, wy, wz));
+                        _tankEffects?.SyncTank(xf, yaw, Squad.IsAlive);
+                        _shadowPool?.PlaceShadow(new Vector3(wx, wy, wz), 2.0f, 2.75f, yaw, 0.84f);
+                    }
+                    else
+                    {
+                        var (bob, roll, pitch, breath) = FormationLayout.Animate(
+                            s, t, _walkPhase, speedRatio, supp,
+                            inTrench: Squad.CurrentCover == CoverState.Trench && !isArtillery && !isGolem,
+                            fireRecoil01: isArtillery ? recoil01 * 0.5f : recoil01,
+                            hitFlinch01: isGolem ? flinch01 * 0.25f : flinch01);
+                        var rot = Basis.FromEuler(new Vector3(pitch + s.LeanZ, yaw + s.Yaw, roll + s.LeanX))
+                            .Scaled(new Vector3(s.HeightScale, s.HeightScale * breath, s.HeightScale));
+                        xf = new Transform3D(rot, new Vector3(wx, wy + bob, wz));
+
+                        if (isGolem) _shadowPool?.PlaceShadow(new Vector3(wx, wy, wz), 1.35f, 1.35f, yaw, 0.80f);
+                        else if (isArtillery) _shadowPool?.PlaceShadow(new Vector3(wx, wy, wz), 1.25f, 1.45f, yaw, 0.72f);
+                        else _shadowPool?.PlaceShadow(new Vector3(wx, wy, wz), 0.48f, 0.48f, yaw, 0.66f);
+                    }
                     _variants[s.Variant].SetInstanceTransform(visible[s.Variant]++, xf);
 
                     if (i < _attachments.Count)
                     {
                         _attachments[i].Visible = true;
-                        _attachments[i].GlobalTransform = new Transform3D(rot.Orthonormalized(), xf * UnitAttachments.LocalOffset(Squad.Def));
+                        _attachments[i].GlobalTransform = new Transform3D(xf.Basis.Orthonormalized(), xf * UnitAttachments.LocalOffset(Squad.Def));
                     }
                 }
                 else if (_fallen[i])
@@ -226,6 +272,7 @@ public partial class RegimentView : Node3D
                         .Scaled(new Vector3(s.HeightScale, s.HeightScale, s.HeightScale));
                     var xf = new Transform3D(rot, _fallenPos[i] + new Vector3(0f, dropY, 0f));
                     _variants[s.Variant].SetInstanceTransform(visible[s.Variant]++, xf);
+                    if (isTank) _tankEffects?.SyncTank(xf, _fallenYaw[i], false);
                 }
             }
             for (int v = 0; v < _variants.Length; v++) _variants[v].VisibleInstanceCount = visible[v];
@@ -234,6 +281,12 @@ public partial class RegimentView : Node3D
 
         _selectionRing.Visible = Squad.IsAlive && selected;
         _selectionRing.Position = center;
+        if (!UseWorldLabels)
+        {
+            _banner.Visible = false;
+            _bars.Visible = false;
+            return;
+        }
         _banner.Visible = Squad.IsAlive;
         float bannerY = Squad.Def.VisualTag == "ah_golem" ? 4.65f : 3.25f;
         _banner.Position = center + new Vector3(0f, bannerY, 0f);

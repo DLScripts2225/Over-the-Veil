@@ -31,7 +31,7 @@ public partial class ProvincePanelHud : PanelContainer
         OffsetLeft = 16;
         OffsetRight = -16;
 
-        UiKit.StylePanel(this, brassAccent: true, padH: 12, padV: 8);
+        UiKit.StylePanel(this, WarRoomTheme.FrameKind.Brass, padH: 12, padV: 8);
         _root.AddThemeConstantOverride("separation", 6);
         AddChild(_root);
     }
@@ -110,6 +110,8 @@ public partial class ProvincePanelHud : PanelContainer
             edictBtn.AddThemeFontSizeOverride("font_size", 11);
             edictBtn.FocusMode = FocusModeEnum.None;
             edictBtn.Disabled = !fullProvince;
+            if (prov.Edict == ProvincialEdict.VeilSanction)
+                UiKit.StyleAetherButton(edictBtn);
             BindTip(edictBtn, edictTip);
             header.AddChild(edictBtn);
         }
@@ -193,6 +195,8 @@ public partial class ProvincePanelHud : PanelContainer
                     if (_sim.TryQueueBuilding(cs.Def.Id, bt))
                         _onChanged?.Invoke();
                 }, 130, 30, 11, false, tip);
+                if (bt == BuildingType.AetherSanctum)
+                    UiKit.StyleAetherButton(btn);
                 BindTip(btn, tip);
                 bGrid.AddChild(btn);
             }
@@ -216,14 +220,29 @@ public partial class ProvincePanelHud : PanelContainer
             {
                 var uid = u.Id;
                 var cost = ProvinceManager.UnitCostBundle(u);
-                var icon = u.Has(UnitTrait.Artillery) ? UiIconId.Artillery
-                    : (u.IsSupernatural ? UiIconId.VeilUnit : UiIconId.Infantry);
                 string tip = DescribeUnit(u, cost);
-                var btn = UiKit.MakeIconButton(icon, $"{u.Name} ({cost.Treasury}T)", () =>
+                var btn = new Button
                 {
+                    Text = $"{u.Name} ({cost.Treasury}T)",
+                    Icon = IconFactory.GetUnitPortrait(u),
+                    CustomMinimumSize = new Vector2(146, 36),
+                    FocusMode = FocusModeEnum.None,
+                    TooltipText = tip,
+                    ExpandIcon = true,
+                    Alignment = HorizontalAlignment.Left,
+                };
+                btn.AddThemeFontSizeOverride("font_size", 11);
+                btn.AddThemeConstantOverride("icon_max_width", 26);
+                if (u.IsSupernatural)
+                    UiKit.StyleAetherButton(btn);
+                else
+                    UiKit.StyleButton(btn, accent: false);
+                btn.Pressed += () =>
+                {
+                    Audio.AudioManager.PlayUi(Audio.SoundIds.UiClick);
                     if (_sim.TryQueueCityRecruit(cs.Def.Id, uid))
                         _onChanged?.Invoke();
-                }, 130, 30, 11, false, tip);
+                };
                 BindTip(btn, tip);
                 rGrid.AddChild(btn);
             }

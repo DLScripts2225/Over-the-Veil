@@ -31,7 +31,7 @@ public partial class EuropeTerrainBuilder : Node3D
 
         var tacTex = BuildTacticalTexture();
         _politicalImg = Image.CreateEmpty(TexW, TexH, true, Image.Format.Rgb8);
-        _borderImg = Image.CreateEmpty(TexW, TexH, true, Image.Format.Rgb8);
+        _borderImg = Image.CreateEmpty(TexW, TexH, true, Image.Format.Rgba8);
         _politicalImg.GenerateMipmaps();
         _borderImg.GenerateMipmaps();
         PoliticalTexture = ImageTexture.CreateFromImage(_politicalImg);
@@ -39,8 +39,17 @@ public partial class EuropeTerrainBuilder : Node3D
 
         RefreshPoliticalOverlay(cityOwners);
 
-        var shader = GD.Load<Shader>("res://Assets/Shaders/europe_campaign_map.gdshader");
-        TerrainMaterial = new ShaderMaterial { Shader = shader };
+        const string matPath = "res://materials/europe_campaign_map.tres";
+        ShaderMaterial? shared = ResourceLoader.Exists(matPath) ? GD.Load<ShaderMaterial>(matPath) : null;
+        if (shared is not null)
+        {
+            TerrainMaterial = (ShaderMaterial)shared.Duplicate();
+        }
+        else
+        {
+            var shader = GD.Load<Shader>("res://Assets/Shaders/europe_campaign_map.gdshader");
+            TerrainMaterial = new ShaderMaterial { Shader = shader };
+        }
         TerrainMaterial.SetShaderParameter("tactical_albedo", tacTex);
         TerrainMaterial.SetShaderParameter("political_albedo", PoliticalTexture);
         TerrainMaterial.SetShaderParameter("border_mask", _borderTex);
@@ -182,7 +191,7 @@ public partial class EuropeTerrainBuilder : Node3D
                     if (natBorder)
                     {
                         natLine = 1f - SmoothStep(0.08f, 0.24f, diff);
-                        innerShade = 1f - SmoothStep(0.0f, 1.35f, diff);
+                        innerShade = 1f - SmoothStep(0.0f, 1.65f, diff);
                     }
                     else if (provBorder && diff < 0.22f)
                     {
@@ -197,7 +206,8 @@ public partial class EuropeTerrainBuilder : Node3D
                     if (nearCore) natLine = 0.55f;
                 }
 
-                _borderImg.SetPixel(px, py, new Color(natLine, innerShade, provDash));
+                float riverMask = EuropeMapData.SampleRiverChannelMask(wx, wz);
+                _borderImg.SetPixel(px, py, new Color(natLine, innerShade, provDash, riverMask));
             }
         }
 
@@ -392,9 +402,10 @@ public partial class EuropeTerrainBuilder : Node3D
             AlbedoColor = new Color(0.76f, 0.88f, 0.94f),
             EmissionEnabled = true,
             Emission = new Color(0.45f, 0.78f, 0.95f),
-            EmissionEnergyMultiplier = 0.65f,
+            EmissionEnergyMultiplier = 0.55f,
         };
 
+        var transforms = new List<Transform3D>();
         foreach (var lane in EuropeMapData.SeaLanes)
         {
             var a = EuropeMapData.GetCity(lane.CityA);
@@ -403,19 +414,32 @@ public partial class EuropeTerrainBuilder : Node3D
             var pb = new Vector3(b.X, 0.14f, b.Z);
             float dist = pa.DistanceTo(pb);
             int dashes = Math.Max(6, (int)(dist / 0.72f));
+            float yaw = Mathf.Atan2(pb.X - pa.X, pb.Z - pa.Z);
+            var basis = Basis.FromEuler(new Vector3(0f, yaw, 0f));
             for (int i = 1; i < dashes; i += 2)
             {
                 float t = (float)i / dashes;
                 var pos = pa.Lerp(pb, t);
                 if (EuropeMapData.IsLand(pos.X, pos.Z)) continue;
-                _seaLanesRoot.AddChild(new MeshInstance3D
-                {
-                    Mesh = new BoxMesh { Size = new Vector3(0.18f, 0.035f, 0.34f) },
-                    MaterialOverride = mat,
-                    Position = pos,
-                    Rotation = new Vector3(0f, Mathf.Atan2(pb.X - pa.X, pb.Z - pa.Z), 0f),
-                });
+                transforms.Add(new Transform3D(basis, pos));
             }
         }
+
+        if (transforms.Count == 0) return;
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = new BoxMesh { Size = new Vector3(0.18f, 0.035f, 0.34f) },
+            InstanceCount = transforms.Count,
+        };
+        for (int i = 0; i < transforms.Count; i++)
+            mm.SetInstanceTransform(i, transforms[i]);
+        _seaLanesRoot.AddChild(new MultiMeshInstance3D
+        {
+            Name = "SeaLaneDashes",
+            Multimesh = mm,
+            MaterialOverride = mat,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
     }
 }
