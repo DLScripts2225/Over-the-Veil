@@ -716,8 +716,8 @@ public sealed class BattleSim
     {
         float supMult = s.IsPinned ? 0.12f : (1f - 0.55f * (s.Suppression / 100f));
         bool heavyCrusher = s.Def.Has(UnitTrait.WireCrusher) || s.Def.Has(UnitTrait.ColossusTerror);
-        bool inWireZone = Math.Abs(s.Position.Z) is > 8f and < 12f && !heavyCrusher;
-        float wireMult = !inWireZone ? 1f : (s.Def.Has(UnitTrait.TrenchRaiders) || s.Order == OrderKind.Assault ? 0.85f : 0.55f);
+        bool inWireZone = !heavyCrusher && Layout.IsInWire(s.Position.X, s.Position.Z);
+        float wireMult = !inWireZone ? 1f : (s.Def.Has(UnitTrait.TrenchRaiders) || s.Order == OrderKind.Assault ? 0.72f : 0.45f);
         float terrainMult = TerrainMovement.MovementSpeedMultiplier(
             s.Position.X, s.Position.Z, moveDir.X, moveDir.Z,
             s.Def.Has(UnitTrait.TrenchRaiders), heavyCrusher,
@@ -828,7 +828,8 @@ public sealed class BattleSim
                 float colossusMult = (atk.Def.Has(UnitTrait.ColossusTerror) && target.Def.Has(UnitTrait.Armored)) ? 1.60f : 1f;
                 if (atk.Def.Has(UnitTrait.ColossusTerror) && target.IsInTrench) DestroyTrench(target.GarrisonTrenchId);
 
-                float meleeDps = atk.Def.MeleeDps * scale * supPenalty * wardMult * elanMult * chargeMult * colossusMult * flankDmgMult;
+                float parapetMult = target.CurrentCover == CoverState.Trench ? 0.65f : 1f;
+                float meleeDps = atk.Def.MeleeDps * scale * supPenalty * wardMult * elanMult * chargeMult * colossusMult * flankDmgMult * parapetMult;
                 int lost = target.ApplyDamage(meleeDps * dt);
                 Aether.OnModelsLost(target.Side, lost, target.Def.Has(UnitTrait.MassConscription));
                 ApplyCasualtyMoraleShock(target, lost);
@@ -845,12 +846,12 @@ public sealed class BattleSim
                 bool ignoresCover = isFlank || isRear
                     || atk.Def.Has(UnitTrait.Indirect)
                     || atk.Def.Has(UnitTrait.HighArcBombard)
-                    || (atk.Def.Has(UnitTrait.TrenchRaiders) && dist <= 12f);
+                    || (atk.Def.Has(UnitTrait.TrenchRaiders) && dist <= 7f);
                 float coverMult = 1f;
                 if (!ignoresCover)
                 {
-                    if (target.CurrentCover == CoverState.Trench) coverMult = 0.5f;
-                    else if (target.CurrentCover == CoverState.Crater) coverMult = 0.8f;
+                    if (target.CurrentCover == CoverState.Trench) coverMult = 0.35f;
+                    else if (target.CurrentCover == CoverState.Crater) coverMult = 0.68f;
                 }
                 if (target.Stance == UnitStance.DugIn) coverMult *= 0.65f;
                 else if (target.Stance == UnitStance.Charge) coverMult *= 1.15f;
@@ -863,7 +864,10 @@ public sealed class BattleSim
                 float rapidMult = atk.Def.Has(UnitTrait.RapidFire) ? 1.25f : 1f;
                 float madMinuteMult = (atk.Def.Has(UnitTrait.MadMinute) && (atk.IsStationary || atk.IsInTrench)) ? 1.35f : 1f;
                 float volleyMult = (atk.Def.Has(UnitTrait.DisciplinedVolley) && atk.IsStationary && atk.Suppression < 30f) ? 1.20f : 1f;
-                float dps = atk.Def.RangedDps * scale * supPenalty * armorMult * coverMult * wardMult * concealMult * smokeMult * bombardMult * rapidMult * madMinuteMult * volleyMult * flankDmgMult * blindMult;
+                bool bracedInTrench = atk.CurrentCover == CoverState.Trench && atk.IsStationary;
+                float bracedFireMult = bracedInTrench ? 1.15f : 1f;
+                float moveFireMult = (!atk.IsStationary && !atk.Def.Has(UnitTrait.Armored)) ? 0.72f : 1f;
+                float dps = atk.Def.RangedDps * scale * supPenalty * armorMult * coverMult * wardMult * concealMult * smokeMult * bombardMult * rapidMult * madMinuteMult * volleyMult * bracedFireMult * moveFireMult * flankDmgMult * blindMult;
                 int lost = target.ApplyDamage(dps * dt);
                 Aether.OnModelsLost(target.Side, lost, target.Def.Has(UnitTrait.MassConscription));
                 ApplyCasualtyMoraleShock(target, lost);
@@ -906,10 +910,15 @@ public sealed class BattleSim
 
                 if (target.HexSurgeTimer <= 0f)
                 {
-                    float supGain = atk.Def.Has(UnitTrait.HeavySuppression) || atk.Def.Has(UnitTrait.Artillery) ? 18f : 7f;
+                    float supGain = atk.Def.Has(UnitTrait.HeavySuppression) || atk.Def.Has(UnitTrait.Artillery) ? 28f : 14f;
                     if (atk.Def.Has(UnitTrait.RapidFire)) supGain *= 1.5f;
+                    if (bracedInTrench) supGain *= 1.25f;
                     if (defenderInSmoke) supGain *= 0.25f;
-                    target.Suppression = Math.Min(100f, target.Suppression + supGain * (target.CurrentCover == CoverState.Trench ? 0.5f : 1f) * dt);
+                    float targetSupMult = target.CurrentCover == CoverState.Trench ? 0.40f : (target.CurrentCover == CoverState.Crater ? 0.72f : 1f);
+                    bool targetInWire = !(target.Def.Has(UnitTrait.WireCrusher) || target.Def.Has(UnitTrait.ColossusTerror))
+                        && Layout.IsInWire(target.Position.X, target.Position.Z);
+                    if (targetInWire) targetSupMult *= 1.20f;
+                    target.Suppression = Math.Min(100f, target.Suppression + supGain * targetSupMult * dt);
                 }
                 atk.FireFlashTimer = 0.2f;
                 atk.LastFireTargetId = target.Id;
@@ -923,7 +932,13 @@ public sealed class BattleSim
         foreach (var s in Squads)
         {
             if (!s.IsAlive) continue;
-            s.Suppression = Math.Max(0f, s.Suppression - 8f * dt);
+            float supDecay = s.CurrentCover switch
+            {
+                CoverState.Trench => 9f,
+                CoverState.Crater => 7f,
+                _ => 5f,
+            };
+            s.Suppression = Math.Max(0f, s.Suppression - supDecay * dt);
             if (s.Def.IsUnbreakable) continue;
 
             // Routed units can rally when they reach rear safety or Aegis with low suppression

@@ -3,6 +3,7 @@ using Xunit;
 
 namespace OverTheVeil.Tests;
 
+[Collection("TerrainStaticState")]
 public class PlaytestTests
 {
     [Fact]

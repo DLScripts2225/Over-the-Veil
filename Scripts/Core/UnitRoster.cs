@@ -27,7 +27,7 @@ public static class UnitRoster
         new("de_infanterie", Nation.Germany, "Infanterie Regiment", false, 28, 105, 12, 13, 29, 11, 80, 4.2f, 110, 0, DisciplinedVolley, "de_infantry"),
         new("de_sturm", Nation.Germany, "Sturmtruppen", false, 18, 135, 25, 22, 18, 22, 88, 5.0f, 175, 0, TrenchRaiders, "de_sturm"),
         new("de_minenwerfer", Nation.Germany, "Minenwerfer Crew", false, 5, 90, 5, 50, 55, 4, 65, 2.2f, 185, 0, HighArcBombard | Indirect | Artillery | ArmorPiercing, "de_mortar"),
-        new("de_ironhex", Nation.Germany, "Iron Hex Squads", true, 12, 260, 75, 16, 20, 28, 95, 3.6f, 210, 40, RunicPlate | WireCrusher | Armored, "de_ironhex"),
+        new("de_ironhex", Nation.Germany, "Iron Hex Squads", true, 12, 260, 62, 16, 20, 28, 95, 3.6f, 210, 40, RunicPlate | WireCrusher | Armored, "de_ironhex"),
         new("de_alchemists", Nation.Germany, "Blight Alchemists", true, 10, 125, 25, 24, 26, 9, 78, 4.0f, 180, 35, ViridianHazard | ArmorPiercing, "de_alchemist"),
 
         // ---- Austria-Hungary ----

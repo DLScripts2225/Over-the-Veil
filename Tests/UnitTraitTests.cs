@@ -72,21 +72,36 @@ public sealed class UnitTraitTests
     }
 
     [Fact]
-    public void TrenchRaiders_IgnoreTrenchCoverWithin12m()
+    public void TrenchRaiders_IgnoreTrenchCoverWithin7m()
     {
         var sim = MakePair("gb_tommy", "de_sturm");
+        sim.AiOverride = (_, _) => { };
         var tommy = sim.Squads[0];
         var sturm = sim.Squads[1];
         var trench = sim.Trenches.First(t => t.Side == Alliance.Entente);
         sim.IssueGarrison(tommy.Id, trench.Id);
         tommy.Position = trench.Center;
-        sturm.Position = new Vec2(trench.Center.X, trench.Center.Z + 8f); // within 12m
+        sturm.Position = new Vec2(trench.Center.X, trench.Center.Z + 6f); // within 7m
         float hpBefore = tommy.TotalHp;
 
         sim.Step(0.05f);
-        float dmg = hpBefore - tommy.TotalHp;
-        // Sturm 22 DPS * 0.90 (armor 10) * 1.0 (cover ignored) * 0.05 = 0.99 (> 0.50 if halved by cover)
-        Assert.True(dmg > 0.90f);
+        float dmgClose = hpBefore - tommy.TotalHp;
+        // Sturm 22 DPS * 0.90 (armor 10) * 1.0 (cover ignored) * 0.05 = 0.99 (> 0.50 if reduced by cover)
+        Assert.True(dmgClose > 0.90f, $"Expected close TrenchRaiders dmg > 0.90, got {dmgClose:F3}");
+
+        // Outside 7m, trench cover applies (0.35x)
+        var simFar = MakePair("gb_tommy", "de_sturm");
+        simFar.AiOverride = (_, _) => { };
+        var tommyFar = simFar.Squads[0];
+        var sturmFar = simFar.Squads[1];
+        var trenchFar = simFar.Trenches.First(t => t.Side == Alliance.Entente);
+        simFar.IssueGarrison(tommyFar.Id, trenchFar.Id);
+        tommyFar.Position = trenchFar.Center;
+        sturmFar.Position = new Vec2(trenchFar.Center.X, trenchFar.Center.Z + 10f);
+        float hpFarBefore = tommyFar.TotalHp;
+        simFar.Step(0.05f);
+        float dmgFar = hpFarBefore - tommyFar.TotalHp;
+        Assert.True(dmgFar < 0.50f, $"Expected TrenchRaiders at 10m to respect cover (<0.50), got {dmgFar:F3}");
     }
 
     [Fact]

@@ -49,15 +49,36 @@ public static class BattleAi
                 }
             }
 
-            // 2. If suppressed in the open while advancing, seek nearest shell crater and dig in
-            if (!s.Def.Has(UnitTrait.Artillery) && !s.IsInTrench && s.CurrentCover == CoverState.Open && s.Suppression >= 55f)
+            // 2. If suppressed or taking heavy casualties in open ground, seek crater, dig in, or fall back
+            if (!s.Def.Has(UnitTrait.Artillery) && !s.IsInTrench && s.CurrentCover == CoverState.Open)
             {
-                var crater = TerrainField.FindNearestCrater(s.Position.X, s.Position.Z, 12f);
-                if (crater is { } c)
+                float hpRatioOpen = s.TotalHp / Math.Max(1f, s.Def.TotalHp);
+                if (!s.Def.IsUnbreakable && (s.Suppression >= 78f || hpRatioOpen < 0.38f))
                 {
-                    sim.IssueMove(s.Id, new Vec2(c.X, c.Z));
-                    sim.IssueStance(s.Id, UnitStance.DugIn);
+                    var fallbackTrench = sim.Trenches
+                        .Where(t => t.Side == aiSide && !t.IsDestroyed && t.OccupantSquadId is null)
+                        .OrderBy(t => s.Position.DistanceTo(t.Center))
+                        .FirstOrDefault();
+                    if (fallbackTrench is not null)
+                        sim.IssueGarrison(s.Id, fallbackTrench.Id);
+                    else
+                        sim.IssueStance(s.Id, UnitStance.FallBack);
                     continue;
+                }
+                if (s.Suppression >= 38f)
+                {
+                    var crater = TerrainField.FindNearestCrater(s.Position.X, s.Position.Z, 12f);
+                    if (crater is { } c)
+                    {
+                        sim.IssueMove(s.Id, new Vec2(c.X, c.Z));
+                        sim.IssueStance(s.Id, UnitStance.DugIn);
+                        continue;
+                    }
+                    if (!s.Def.IsUnbreakable && (s.Suppression >= 65f || hpRatioOpen < 0.45f))
+                    {
+                        sim.IssueStance(s.Id, UnitStance.DugIn);
+                        continue;
+                    }
                 }
             }
             if (s.Stance == UnitStance.DugIn && s.Suppression < 28f && !s.IsInTrench && s.Order == OrderKind.Hold)
@@ -143,9 +164,9 @@ public static class BattleAi
                     continue;
                 }
 
-                // Armored spearheads and shock/undead units advance proactively instead of idling
+                // Armored spearheads and shock/undead units wait for smoke/prep or staged push instead of rushing at 4s
                 bool isSpearhead = s.Def.Has(UnitTrait.Armored) || s.Def.Has(UnitTrait.ColossusTerror) || !s.Def.HasRanged;
-                if (isSpearhead && (hasSmokeScreen || assaultPrepared || sim.ElapsedTime >= 4f))
+                if (isSpearhead && (hasSmokeScreen || assaultPrepared || sim.ElapsedTime >= 12f))
                 {
                     sim.IssueAttack(s.Id, best.Id);
                     continue;

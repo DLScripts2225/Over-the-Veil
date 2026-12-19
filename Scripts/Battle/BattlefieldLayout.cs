@@ -34,6 +34,44 @@ public sealed class BattlefieldLayout
     public float PuddleBoost { get; }
     public float RuinDensity { get; }
 
+    /// <summary>Returns true if (x, z) lies inside a barbed-wire apron in front of a fire trench and outside any breach gap.</summary>
+    public bool IsInWire(float x, float z, float bandHalfDepth = 1.9f)
+    {
+        foreach (var gap in WireGaps)
+        {
+            if (MathF.Abs(x - gap.X) <= gap.HalfWidth && MathF.Abs(z - gap.Z) <= bandHalfDepth + 1.2f)
+                return false;
+        }
+        foreach (var line in FireLines)
+        {
+            if (MathF.Abs(x) > TrenchLines.HalfLength) continue;
+            float wireZ = line.CenterZ(x) + line.FrontDir * 5.6f;
+            if (MathF.Abs(z - wireZ) <= bandHalfDepth)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>Finds the nearest wire breach gap within maxHorizontalDist when approaching a wire apron.</summary>
+    public WireGap? FindNearestWireGap(float x, float z, float maxHorizontalDist = 6.5f)
+    {
+        WireGap? best = null;
+        float bestDistSq = maxHorizontalDist * maxHorizontalDist;
+        foreach (var gap in WireGaps)
+        {
+            if (MathF.Abs(z - gap.Z) > 5.5f) continue;
+            float dx = gap.X - x;
+            float dz = gap.Z - z;
+            float dSq = dx * dx + dz * dz;
+            if (dSq < bestDistSq)
+            {
+                bestDistSq = dSq;
+                best = gap;
+            }
+        }
+        return best;
+    }
+
     private BattlefieldLayout(
         int seed,
         BattlefieldArchetype archetype,
