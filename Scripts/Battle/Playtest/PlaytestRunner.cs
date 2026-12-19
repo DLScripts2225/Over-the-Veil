@@ -61,11 +61,11 @@ public static class PlaytestRunner
 
         float Strength(Alliance side)
         {
-            float start = sim.Squads.Where(s => s.Side == side).Sum(s => startHp[s.Id]);
-            float now = sim.Squads.Where(s => s.Side == side && s.IsAlive).Sum(s => s.TotalHp);
+            float start = sim.Squads.Where(s => s.Side == side && s.SpecIndex >= 0).Sum(s => startHp[s.Id]);
+            float now = sim.Squads.Where(s => s.Side == side && s.SpecIndex >= 0 && s.IsAlive).Sum(s => s.TotalHp);
             return start <= 0f ? 0f : now / start;
         }
-        List<RegimentResult> Regs(Alliance side) => sim.Squads.Where(s => s.Side == side).OrderBy(s => s.SpecIndex)
+        List<RegimentResult> Regs(Alliance side) => sim.Squads.Where(s => s.Side == side && s.SpecIndex >= 0).OrderBy(s => s.SpecIndex)
             .Select(s => new RegimentResult(s.Def.Id, startModels[s.Id], s.AliveModels, s.IsRouted)).ToList();
 
         string winner = !sim.IsFinished ? "Draw" : sim.Winner == Alliance.Entente ? "A" : "B";

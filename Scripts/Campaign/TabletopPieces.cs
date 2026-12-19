@@ -14,7 +14,12 @@ public static class TabletopPieces
 
     public static readonly StandardMaterial3D Pewter = new() { AlbedoColor = new Color(0.68f, 0.68f, 0.70f), Metallic = 0.6f, Roughness = 0.5f };
     public static readonly StandardMaterial3D DarkPewter = new() { AlbedoColor = new Color(0.42f, 0.42f, 0.44f), Metallic = 0.6f, Roughness = 0.6f };
-    public static readonly StandardMaterial3D BrassMat = WarTableBuilder.Brass();
+    public static readonly StandardMaterial3D BrassMat = new()
+    {
+        AlbedoColor = new Color(0.78f, 0.60f, 0.30f),
+        Metallic = 0.92f,
+        Roughness = 0.32f,
+    };
     public static readonly StandardMaterial3D Stone = new() { AlbedoColor = new Color(0.66f, 0.62f, 0.54f), Roughness = 0.85f };
     public static readonly StandardMaterial3D Slate = new() { AlbedoColor = new Color(0.22f, 0.20f, 0.19f), Roughness = 0.7f };
 

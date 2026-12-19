@@ -15,7 +15,7 @@ public partial class RtsCamera : Node3D
 
     public override void _Ready()
     {
-        Camera = new Camera3D { Fov = 48f, Far = 260f };
+        Camera = new Camera3D { Fov = 48f, Far = 380f };
         AddChild(Camera);
         ApplyTransform();
     }

@@ -16,5 +16,6 @@ mono_crash.*
 Assets/Textures/Terrain/*.png
 Assets/Models/Units/*.glb
 
-# Generated playtest reports
+# Generated playtest reports & review media
 Playtests/
+artifacts/

@@ -20,7 +20,7 @@ public partial class MainMenu : Control
         center.AddChild(column);
 
         column.AddChild(UiKit.MakeLabel("OVER THE VEIL", 64, UiKit.Parchment));
-        column.AddChild(UiKit.MakeLabel("The Western Front, 1916 — where the trenches bleed Aether", 20, UiKit.Veil));
+        column.AddChild(UiKit.MakeLabel("Europe, 1914 — where the trenches bleed Aether", 20, UiKit.Veil));
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 30) });
         column.AddChild(UiKit.MakeLabel("Choose your alliance", 24, UiKit.Parchment));
 

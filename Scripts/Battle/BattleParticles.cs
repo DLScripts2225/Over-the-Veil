@@ -12,7 +12,7 @@ public static class BattleParticles
     {
         parent.AddChild(DriftingSmoke());
         var rng = new Random(1240);
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < SmokeVisualConfig.CraterColumnCount; i++)
         {
             var c = TerrainField.Craters[rng.Next(TerrainField.Craters.Length)];
             parent.AddChild(SmokeColumn(new Vector3(c.X, TerrainField.SampleHeight(c.X, c.Z) + 0.2f, c.Z)));
@@ -75,7 +75,7 @@ public static class BattleParticles
     private static GpuParticles3D DriftingSmoke() => new()
     {
         Name = "DriftingSmoke",
-        Amount = 46,
+        Amount = SmokeVisualConfig.DriftingSmokeAmount,
         Lifetime = 18f,
         Preprocess = 18f,
         DrawOrder = GpuParticles3D.DrawOrderEnum.ViewDepth,
@@ -92,22 +92,22 @@ public static class BattleParticles
             InitialVelocityMin = 0.4f,
             InitialVelocityMax = 0.9f,
             Gravity = new Vector3(0.04f, 0.015f, 0f),
-            ScaleMin = 5f,
-            ScaleMax = 9f,
+            ScaleMin = SmokeVisualConfig.DriftingSmokeScaleMin,
+            ScaleMax = SmokeVisualConfig.DriftingSmokeScaleMax,
             ScaleCurve = GrowCurve(0.6f, 1.3f),
             AngleMin = -180f,
             AngleMax = 180f,
-            ColorRamp = FadeRamp(0.16f),
+            ColorRamp = FadeRamp(SmokeVisualConfig.DriftingSmokePeakAlpha),
             TurbulenceEnabled = true,
             TurbulenceNoiseStrength = 0.4f,
             TurbulenceNoiseScale = 9f,
         },
     };
 
-    public static GpuParticles3D SmokeColumn(Vector3 pos, float peakAlpha = 0.35f) => new()
+    public static GpuParticles3D SmokeColumn(Vector3 pos, float peakAlpha = SmokeVisualConfig.CraterColumnPeakAlpha) => new()
     {
         Name = "SmokeColumn",
-        Amount = 26,
+        Amount = SmokeVisualConfig.CraterColumnAmount,
         Lifetime = 10f,
         Preprocess = 10f,
         DrawOrder = GpuParticles3D.DrawOrderEnum.ViewDepth,
@@ -128,7 +128,7 @@ public static class BattleParticles
             DampingMax = 0.2f,
             ScaleMin = 1.0f,
             ScaleMax = 1.6f,
-            ScaleCurve = GrowCurve(0.8f, 5f),
+            ScaleCurve = GrowCurve(0.8f, SmokeVisualConfig.CraterColumnGrowEnd),
             AngleMin = -180f,
             AngleMax = 180f,
             ColorRamp = FadeRamp(peakAlpha),

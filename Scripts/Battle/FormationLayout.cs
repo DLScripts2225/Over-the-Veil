@@ -80,21 +80,76 @@ public static class FormationLayout
         return slots;
     }
 
+    /// <summary>Tight 1-2 rank garrison layout conforming to a narrow fire trench (depth within ±0.58m).</summary>
+    public static SoldierSlot[] BuildTrenchLine(int modelCount, uint seed, int variantCount = 2, float trenchHalfWidth = 5.8f)
+    {
+        var slots = new SoldierSlot[Math.Max(0, modelCount)];
+        if (modelCount <= 0) return slots;
+
+        int rows = modelCount > 14 ? 2 : 1;
+        int cols = (modelCount + rows - 1) / rows;
+        float width = trenchHalfWidth * 2f;
+        float dx = cols <= 1 ? 0f : width / (cols - 1);
+
+        for (int i = 0; i < modelCount; i++)
+        {
+            int r = i / cols, c = i % cols;
+            float x = cols <= 1 ? 0f : (-trenchHalfWidth + c * dx);
+            float z = rows == 1 ? 0f : (r == 0 ? 0.36f : -0.36f);
+            z += Signed(seed, i, 1) * 0.08f;
+            x += Signed(seed, i, 0) * Math.Min(0.14f, dx * 0.12f);
+
+            int variant = variantCount <= 1 ? 0 : (Hash01(seed, i, 7) < 0.35f ? 1 : 0);
+            slots[i] = new SoldierSlot(
+                x, z,
+                Yaw: Signed(seed, i, 2) * (MaxYawJitter * 0.5f),
+                LeanX: Signed(seed, i, 3) * MaxLean,
+                LeanZ: Signed(seed, i, 4) * MaxLean,
+                HeightScale: 0.95f + Hash01(seed, i, 5) * 0.09f,
+                Variant: variant,
+                IdlePhase: Hash01(seed, i, 6) * MathF.Tau,
+                IdleRate: 0.8f + Hash01(seed, i, 8) * 0.45f);
+        }
+        return slots;
+    }
+
     /// <summary>
     /// Idle / march offsets for one soldier at time t: (bob metres, roll, pitch, breath scale).
     /// Each soldier runs on its own phase and rate so a squad never breathes or sways in unison.
     /// </summary>
     public static (float Bob, float Roll, float Pitch, float Breath) Animate(in SoldierSlot s, float t, bool marching, float suppression01)
+        => Animate(in s, t, t * 4.2f, marching ? 1f : 0f, suppression01);
+
+    /// <summary>
+    /// Speed-scaled walk cycle and idle blend: vertical stride bob, side-to-side sway, and forward
+    /// lean scaled by ground speed, with per-soldier randomized phase offset and stride rate.
+    /// </summary>
+    public static (float Bob, float Roll, float Pitch, float Breath) Animate(
+        in SoldierSlot s, float t, float walkPhase, float speedRatio, float suppression01)
     {
         float ph = s.IdlePhase + t * s.IdleRate;
-        if (marching)
-        {
-            float step = ph * 4.2f;
-            return (MathF.Abs(MathF.Sin(step)) * 0.035f, MathF.Sin(step) * 0.035f, 0.07f + suppression01 * 0.12f, 1f);
-        }
         float breath = MathF.Sin(ph * 1.7f);
         float shift = MathF.Sin(ph * 0.45f) + 0.35f * MathF.Sin(ph * 1.13f + 1.3f); // slow weight shifts
         float crouch = suppression01 * 0.18f;
-        return (-crouch * 0.12f, shift * 0.018f, crouch + 0.012f * breath, 1f + 0.006f * breath - crouch * 0.25f);
+        float idleBob = -crouch * 0.12f;
+        float idleRoll = shift * 0.018f;
+        float idlePitch = crouch + 0.012f * breath;
+        float idleBreath = 1f + 0.006f * breath - crouch * 0.25f;
+
+        float moveBlend = TerrainField.SmoothStep(0.05f, 0.35f, speedRatio);
+        if (moveBlend <= 0.001f)
+            return (idleBob, idleRoll, idlePitch, idleBreath);
+
+        float step = s.IdlePhase + walkPhase * s.IdleRate;
+        float amp = Math.Clamp(speedRatio, 0.25f, 1.35f);
+        float walkBob = MathF.Abs(MathF.Sin(step)) * 0.085f * amp;
+        float walkRoll = MathF.Sin(step) * 0.065f * amp;
+        float walkPitch = 0.11f * Math.Clamp(speedRatio, 0f, 1.35f) + suppression01 * 0.16f;
+
+        return (
+            idleBob + (walkBob - idleBob) * moveBlend,
+            idleRoll + (walkRoll - idleRoll) * moveBlend,
+            idlePitch + (walkPitch - idlePitch) * moveBlend,
+            idleBreath + (1f - idleBreath) * moveBlend);
     }
 }

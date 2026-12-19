@@ -21,6 +21,9 @@ public partial class RegimentView : Node3D
     private readonly List<AnimationPlayer?> _riggedAnimPlayers = new();
     private string?[] _activeClip = Array.Empty<string?>();
     private SoldierSlot[] _slots = Array.Empty<SoldierSlot>();
+    private SoldierSlot[] _openSlots = Array.Empty<SoldierSlot>();
+    private SoldierSlot[] _trenchSlots = Array.Empty<SoldierSlot>();
+    private string _lastBannerText = "";
     private bool[] _fallen = Array.Empty<bool>();
     private float[] _fallAnim = Array.Empty<float>();
     private Vector3[] _fallenPos = Array.Empty<Vector3>();
@@ -29,6 +32,9 @@ public partial class RegimentView : Node3D
     private readonly List<Node3D> _attachments = new();
     private Vec2 _lastPos;
     private float _marchHold;
+    private float _walkPhase;
+    private float _visualYaw;
+    private bool _yawInit;
     private ulong _lastTicks;
 
     public RegimentView(SquadState squad, Action<Vector3>? onCasualty = null)
@@ -43,7 +49,10 @@ public partial class RegimentView : Node3D
         var accent = UiKit.ToColor(NationInfo.AccentColor(def.Nation));
 
         int variantCount = UnitAssetLoader.VariantCount(def);
-        _slots = FormationLayout.Build(def.ModelCount, FormationLayout.Seed(Squad.Id), variantCount);
+        uint seed = FormationLayout.Seed(Squad.Id);
+        _openSlots = FormationLayout.Build(def.ModelCount, seed, variantCount);
+        _trenchSlots = FormationLayout.BuildTrenchLine(def.ModelCount, seed, variantCount);
+        _slots = _openSlots;
         _fallen = new bool[_slots.Length];
         _fallAnim = new float[_slots.Length];
         _fallenPos = new Vector3[_slots.Length];
@@ -51,6 +60,10 @@ public partial class RegimentView : Node3D
         _prevAlive = Math.Min(Squad.AliveModels, _slots.Length);
 
         _isRigged = UnitAssetLoader.IsRiggedScene(def);
+        _slots = (Squad.CurrentCover == CoverState.Trench && !Squad.Def.Has(UnitTrait.Armored) && !Squad.Def.Has(UnitTrait.Artillery))
+            ? _trenchSlots
+            : _openSlots;
+
         if (_isRigged)
         {
             _activeClip = new string?[_slots.Length];
@@ -95,7 +108,7 @@ public partial class RegimentView : Node3D
         _selectionRing.TextureAlbedo = DecalTextures.Reticle();
         _selectionRing.TextureEmission = DecalTextures.Reticle();
         _selectionRing.Modulate = new Color(accent.Lightened(0.2f), 0.85f);
-        _selectionRing.EmissionEnergy = 0.25f;
+        _selectionRing.EmissionEnergy = 0.35f;
         _selectionRing.AlbedoMix = 0.5f;
         _selectionRing.CullMask = 1;
         _selectionRing.Visible = false;
@@ -121,16 +134,30 @@ public partial class RegimentView : Node3D
         float t = now / 1000f;
 
         // March detection with a short hold so soldiers do not flicker between stride and idle.
-        if (Squad.Position.DistanceTo(_lastPos) > 0.0005f) _marchHold = 0.3f;
+        float moved = Squad.Position.DistanceTo(_lastPos);
+        if (moved > 0.0005f || Squad.CurrentSpeed > 0.12f) _marchHold = 0.22f;
         else _marchHold = Math.Max(0f, _marchHold - dt);
         _lastPos = Squad.Position;
-        bool marching = _marchHold > 0f && !Squad.IsInTrench;
+
+        float groundSpeed = Squad.CurrentSpeed > 0.001f
+            ? Squad.CurrentSpeed
+            : (dt > 1e-4f ? moved / dt : 0f);
+        bool isVehicle = Squad.Def.Has(UnitTrait.Artillery) || Squad.Def.VisualTag == "gb_markiv";
+        float speedRatio = (Squad.IsInTrench || isVehicle)
+            ? 0f
+            : Math.Clamp(groundSpeed / Math.Max(1f, Squad.Def.Speed), 0f, 1.5f);
+        bool marching = (_marchHold > 0f || speedRatio > 0.08f) && !Squad.IsInTrench;
+        _walkPhase += groundSpeed * dt * 2.2f;
+
         float supp = Math.Clamp(Squad.Suppression / 100f, 0f, 1f);
         if (Squad.Def.Has(UnitTrait.Unbreakable)) supp = 0f; // golems and revenants do not cower
 
         float centerY = TerrainTextures.SampleHeight(Squad.Position.X, Squad.Position.Z);
         var center = new Vector3(Squad.Position.X, centerY, Squad.Position.Z);
-        float yaw = Mathf.Atan2(Squad.Facing.X, Squad.Facing.Z);
+        float targetYaw = Mathf.Atan2(Squad.Facing.X, Squad.Facing.Z);
+        if (!_yawInit) { _visualYaw = targetYaw; _yawInit = true; }
+        else _visualYaw = Mathf.LerpAngle(_visualYaw, targetYaw, Math.Clamp(dt * 10f, 0f, 1f));
+        float yaw = _visualYaw;
         var baseRot = Basis.FromEuler(new Vector3(0f, yaw, 0f));
 
         int alive = Math.Min(Squad.AliveModels, _slots.Length);
@@ -156,9 +183,13 @@ public partial class RegimentView : Node3D
         }
         _prevAlive = alive;
 
+        _slots = (Squad.CurrentCover == CoverState.Trench && !Squad.Def.Has(UnitTrait.Armored) && !Squad.Def.Has(UnitTrait.Artillery))
+            ? _trenchSlots
+            : _openSlots;
+
         if (_isRigged)
         {
-            SyncRigged(dt, alive, yaw, baseRot, marching, supp);
+            SyncRigged(dt, alive, yaw, baseRot, marching, speedRatio, supp);
         }
         else
         {
@@ -173,7 +204,7 @@ public partial class RegimentView : Node3D
                     float wz = Squad.Position.Z + offset.Z;
                     float wy = TerrainTextures.SampleHeight(wx, wz);
 
-                    var (bob, roll, pitch, breath) = FormationLayout.Animate(s, t, marching, supp);
+                    var (bob, roll, pitch, breath) = FormationLayout.Animate(s, t, _walkPhase, speedRatio, supp);
                     var rot = Basis.FromEuler(new Vector3(pitch + s.LeanZ, yaw + s.Yaw, roll + s.LeanX))
                         .Scaled(new Vector3(s.HeightScale, s.HeightScale * breath, s.HeightScale));
                     var xf = new Transform3D(rot, new Vector3(wx, wy + bob, wz));
@@ -206,12 +237,27 @@ public partial class RegimentView : Node3D
         _banner.Visible = Squad.IsAlive;
         float bannerY = Squad.Def.VisualTag == "ah_golem" ? 4.65f : 3.25f;
         _banner.Position = center + new Vector3(0f, bannerY, 0f);
-        string state = Squad.IsRouted ? " [ROUTED]" : (Squad.IsInTrench ? " [TRENCH]" : "");
-        _banner.Text = $"{Squad.Def.Name} ({alive}/{Squad.Def.ModelCount}){state}";
+        string state = Squad.IsRouted ? " [ROUTED]"
+            : Squad.Def.Has(UnitTrait.Artillery) && !string.IsNullOrEmpty(Squad.ArtilleryStatusTag) ? $" {Squad.ArtilleryStatusTag}"
+            : Squad.CurrentCover == CoverState.Trench ? " [IN TRENCH]"
+            : Squad.CurrentCover == CoverState.Crater ? " [CRATER]"
+            : "";
+        string status = "";
+        if (Squad.IsPinned) status += " [PINNED]";
+        if (Squad.AegisTimer > 0f) status += " [AEGIS]";
+        if (Squad.CorrodedTimer > 0f) status += " [CORRODED]";
+        if (Squad.HexSurgeTimer > 0f) status += " [HEX]";
+        if (Squad.BlindedTimer > 0f) status += " [BLIND]";
+        string nextBanner = $"{Squad.Def.Name} ({alive}/{Squad.Def.ModelCount}){state}{status}";
+        if (nextBanner != _lastBannerText)
+        {
+            _lastBannerText = nextBanner;
+            _banner.Text = nextBanner;
+        }
         _bars.UpdateState(center + new Vector3(0f, bannerY - 0.36f, 0f), Squad);
     }
 
-    private void SyncRigged(float dt, int alive, float yaw, Basis baseRot, bool marching, float supp)
+    private void SyncRigged(float dt, int alive, float yaw, Basis baseRot, bool marching, float speedRatio, float supp)
     {
         bool isFiring = Squad.FireFlashTimer > 0f;
         bool isMelee = isFiring && Squad.LastFireWasMelee;
@@ -225,7 +271,7 @@ public partial class RegimentView : Node3D
 
             ref readonly var s = ref _slots[i];
             var animState = UnitAnimationMap.DetermineState(i >= alive, marching, isFiring, isMelee, isCrouched);
-            string? clip = DriveRiggedAnimation(i, _riggedAnimPlayers[i], animState);
+            string? clip = DriveRiggedAnimation(i, _riggedAnimPlayers[i], animState, speedRatio);
 
             if (i < alive)
             {
@@ -260,11 +306,12 @@ public partial class RegimentView : Node3D
         }
     }
 
-    private string? DriveRiggedAnimation(int slotIndex, AnimationPlayer? ap, UnitAnimState state)
+    private string? DriveRiggedAnimation(int slotIndex, AnimationPlayer? ap, UnitAnimState state, float speedRatio)
     {
         if (ap is null) return null;
         string? clip = UnitAnimationMap.ResolveClip(ap.GetAnimationList(), state);
         if (clip is null) return null;
+        ap.SpeedScale = state == UnitAnimState.Walk ? Math.Clamp(speedRatio, 0.35f, 1.6f) : 1f;
         if (_activeClip[slotIndex] == clip) return clip;
 
         _activeClip[slotIndex] = clip;

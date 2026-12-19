@@ -1,0 +1,91 @@
+using Godot;
+using OverTheVeil.Core;
+using OverTheVeil.UI;
+
+namespace OverTheVeil.Campaign;
+
+/// <summary>Top-right docked strategic minimap showing 1914 Europe, cities, armies, and camera focus.</summary>
+public partial class CampaignMinimap : Control
+{
+    private readonly CampaignSim _sim;
+    private readonly CampaignCameraController _cam;
+    private readonly Func<string?> _getSelectedArmyId;
+    private Texture2D? _mapTex;
+    private bool _panning;
+
+    public CampaignMinimap(CampaignSim sim, CampaignCameraController cam, Func<string?> getSelectedArmyId)
+    {
+        _sim = sim;
+        _cam = cam;
+        _getSelectedArmyId = getSelectedArmyId;
+        CustomMinimumSize = new Vector2(220, 146);
+    }
+
+    public void SetPoliticalTexture(Texture2D tex)
+    {
+        _mapTex = tex;
+        QueueRedraw();
+    }
+
+    private Vector2 ToMap(float wx, float wz) => new(
+        (wx / EuropeMapData.MapWidth + 0.5f) * Size.X,
+        (wz / EuropeMapData.MapDepth + 0.5f) * Size.Y);
+
+    private (float X, float Z) ToWorld(Vector2 m) => (
+        (m.X / Math.Max(1f, Size.X) - 0.5f) * EuropeMapData.MapWidth,
+        (m.Y / Math.Max(1f, Size.Y) - 0.5f) * EuropeMapData.MapDepth);
+
+    public override void _GuiInput(InputEvent @event)
+    {
+        if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
+        {
+            _panning = mb.Pressed;
+            if (mb.Pressed) Pan(mb.Position);
+            AcceptEvent();
+        }
+        else if (@event is InputEventMouseMotion mm && _panning)
+        {
+            Pan(mm.Position);
+            AcceptEvent();
+        }
+    }
+
+    private void Pan(Vector2 localPos)
+    {
+        var (x, z) = ToWorld(localPos);
+        _cam.PanTo(x, z);
+    }
+
+    public override void _Draw()
+    {
+        DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.08f, 0.11f, 0.14f, 0.95f), true);
+        if (_mapTex is not null)
+            DrawTextureRect(_mapTex, new Rect2(Vector2.Zero, Size), false);
+
+        DrawRect(new Rect2(Vector2.Zero, Size), WarRoomTheme.Brass, false, 2f);
+
+        foreach (var city in EuropeMapData.Cities)
+        {
+            var p = ToMap(city.X, city.Z);
+            float r = city.IsCapital ? 3.2f : 2.1f;
+            DrawCircle(p, r, new Color(0.96f, 0.90f, 0.72f));
+        }
+
+        string? selId = _getSelectedArmyId();
+        foreach (var army in _sim.Armies)
+        {
+            var p = ToMap(army.WorldPos.X, army.WorldPos.Z);
+            Color c = army.Owner == Alliance.Entente
+                ? new Color(0.32f, 0.66f, 1.0f)
+                : new Color(0.95f, 0.34f, 0.30f);
+            if (army.Id == selId)
+                DrawCircle(p, 5.2f, WarRoomTheme.BrassBright);
+            DrawCircle(p, 3.4f, c);
+        }
+
+        var camP = ToMap(_cam.Focus.X, _cam.Focus.Z);
+        float boxW = Math.Clamp(_cam.Zoom * 1.15f, 16f, 90f);
+        float boxH = boxW * 0.62f;
+        DrawRect(new Rect2(camP - new Vector2(boxW * 0.5f, boxH * 0.5f), new Vector2(boxW, boxH)), Colors.White, false, 1.3f);
+    }
+}

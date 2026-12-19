@@ -54,14 +54,26 @@ public partial class BattleMinimap : Control
         DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.08f, 0.08f, 0.09f, 0.88f), true);
         DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.68f, 0.56f, 0.30f), false, 2f);
 
-        // Trenches
+        // Procedural trench polylines (curved fire lines + communication/sap trenches)
+        foreach (var line in TrenchLines.All)
+        {
+            Color tc = line.BaseZ < 0f ? new Color(0.24f, 0.46f, 0.72f) : new Color(0.64f, 0.26f, 0.22f);
+            foreach (var s in line.Segments)
+                DrawLine(ToMap(new Vec2(s.AX, s.AZ)), ToMap(new Vec2(s.BX, s.BZ)), tc, 2f);
+        }
+        foreach (var aux in TrenchLines.AuxLines)
+        {
+            var ac = new Color(0.45f, 0.42f, 0.34f, 0.85f);
+            foreach (var s in aux.Segments)
+                DrawLine(ToMap(new Vec2(s.AX, s.AZ)), ToMap(new Vec2(s.BX, s.BZ)), ac, 1.3f);
+        }
+        // Highlight destroyed garrison segments
         foreach (var tr in _sim.Trenches)
         {
+            if (!tr.IsDestroyed) continue;
             var a = ToMap(new Vec2(tr.Center.X - tr.HalfWidth, tr.Center.Z));
             var b = ToMap(new Vec2(tr.Center.X + tr.HalfWidth, tr.Center.Z));
-            Color tc = tr.IsDestroyed ? new Color(0.28f, 0.28f, 0.28f)
-                : (tr.Side == Alliance.Entente ? new Color(0.24f, 0.42f, 0.64f) : new Color(0.56f, 0.24f, 0.22f));
-            DrawLine(a, b, tc, 2f);
+            DrawLine(a, b, new Color(0.25f, 0.25f, 0.25f), 2.5f);
         }
 
         // Objectives

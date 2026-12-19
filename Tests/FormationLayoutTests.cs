@@ -66,4 +66,16 @@ public class FormationLayoutTests
         Assert.True(pinned.Pitch > calm.Pitch);
         Assert.True(pinned.Breath < calm.Breath);
     }
+
+    [Fact]
+    public void WalkCycleScalesWithSpeedAndVariesAcrossSoldiers()
+    {
+        var slots = FormationLayout.Build(12, FormationLayout.Seed("walk_test"));
+        var slow = FormationLayout.Animate(slots[0], 1f, 3.2f, 0.2f, 0f);
+        var fast = FormationLayout.Animate(slots[0], 1f, 3.2f, 1.0f, 0f);
+        Assert.True(fast.Pitch > slow.Pitch);
+
+        var bobs = slots.Select(s => FormationLayout.Animate(s, 1f, 3.2f, 1.0f, 0f).Bob).ToArray();
+        Assert.True(bobs.Max() - bobs.Min() > 0.01f);
+    }
 }

@@ -8,8 +8,43 @@ namespace OverTheVeil.Battle;
 /// </summary>
 public static class TerrainTextures
 {
-    /// <summary>Ground height; kept here for existing callers (units, VFX).</summary>
-    public static float SampleHeight(float x, float z) => TerrainField.SampleHeight(x, z);
+    private const int HeightGridSize = 256;
+    private const float HeightHalfW = 70f;
+    private const float HeightHalfD = 60f;
+    private static float[]? _heightCache;
+
+    /// <summary>Fast O(1) bilinear cached ground height; falls back to TerrainField outside playfield.</summary>
+    public static float SampleHeight(float x, float z)
+    {
+        if (MathF.Abs(x) > HeightHalfW || MathF.Abs(z) > HeightHalfD)
+            return TerrainField.SampleHeight(x, z);
+
+        if (_heightCache is null)
+        {
+            _heightCache = new float[HeightGridSize * HeightGridSize];
+            for (int gz = 0; gz < HeightGridSize; gz++)
+            {
+                float wz = ((float)gz / (HeightGridSize - 1) * 2f - 1f) * HeightHalfD;
+                for (int gx = 0; gx < HeightGridSize; gx++)
+                {
+                    float wx = ((float)gx / (HeightGridSize - 1) * 2f - 1f) * HeightHalfW;
+                    _heightCache[gz * HeightGridSize + gx] = TerrainField.SampleHeight(wx, wz);
+                }
+            }
+        }
+
+        float fx = (x / HeightHalfW * 0.5f + 0.5f) * (HeightGridSize - 1);
+        float fz = (z / HeightHalfD * 0.5f + 0.5f) * (HeightGridSize - 1);
+        int ix = Math.Clamp((int)fx, 0, HeightGridSize - 2);
+        int iz = Math.Clamp((int)fz, 0, HeightGridSize - 2);
+        float tx = fx - ix;
+        float tz = fz - iz;
+        float h00 = _heightCache[iz * HeightGridSize + ix];
+        float h10 = _heightCache[iz * HeightGridSize + ix + 1];
+        float h01 = _heightCache[(iz + 1) * HeightGridSize + ix];
+        float h11 = _heightCache[(iz + 1) * HeightGridSize + ix + 1];
+        return (h00 + (h10 - h00) * tx) + ((h01 + (h11 - h01) * tx) - (h00 + (h10 - h00) * tx)) * tz;
+    }
 
     public enum Layer { WetMud, DryEarth, DeadGrass }
 
@@ -43,10 +78,13 @@ public static class TerrainTextures
 
     private static (Texture2D, Texture2D)? TryLoadPair(string name)
     {
-        var a = TryLoadPng($"Assets/Textures/Terrain/{name}_albedo.png");
-        var n = TryLoadPng($"Assets/Textures/Terrain/{name}_normal.png");
+        var a = TryLoadImported($"res://Assets/Textures/Terrain/{name}_albedo.png") ?? TryLoadPng($"Assets/Textures/Terrain/{name}_albedo.png");
+        var n = TryLoadImported($"res://Assets/Textures/Terrain/{name}_normal.png") ?? TryLoadPng($"Assets/Textures/Terrain/{name}_normal.png");
         return a is not null && n is not null ? (a, n) : null;
     }
+
+    private static Texture2D? TryLoadImported(string resPath) =>
+        ResourceLoader.Exists(resPath) ? GD.Load<Texture2D>(resPath) : null;
 
     private static ImageTexture? TryLoadPng(string relPath)
     {

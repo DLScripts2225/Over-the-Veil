@@ -15,10 +15,18 @@ public static class ScatterBuilder
         BuildRuins(parent, objectives);
     }
 
-    private static bool NearTrench(float z, float margin)
+    private static bool NearTrench(float x, float z, float margin)
     {
         foreach (var l in TrenchLines.All)
-            if (MathF.Abs(z - l.BaseZ) < margin) return true;
+        {
+            if (z < l.MinZ - margin || z > l.MaxZ + margin) continue;
+            if (l.Query(x, z).Dist < margin) return true;
+        }
+        foreach (var l in TrenchLines.AuxLines)
+        {
+            if (z < l.MinZ - margin || z > l.MaxZ + margin || x < l.MinX - margin || x > l.MaxX + margin) continue;
+            if (l.Query(x, z).Dist < margin) return true;
+        }
         return false;
     }
 
@@ -33,7 +41,8 @@ public static class ScatterBuilder
 
     private static void BuildTrees(Node3D parent)
     {
-        var rng = new Random(1916);
+        var layout = TerrainField.ActiveLayout;
+        var rng = new Random(layout?.Seed ?? 1916);
         var bark = new StandardMaterial3D
         {
             AlbedoTexture = TrenchKit.NoiseRamp(0.12f, new Color(0.10f, 0.09f, 0.08f), new Color(0.30f, 0.27f, 0.24f)),
@@ -44,36 +53,75 @@ public static class ScatterBuilder
             Uv1Scale = new Vector3(1.5f, 0.3f, 1.5f),
         };
         var buckets = new List<Transform3D>[3] { new(), new(), new() };
+        var logs = new List<Transform3D>();
 
-        int placed = 0, guard = 0;
-        while (placed < 130 && guard++ < 4000)
+        if (layout is not null && layout.WoodClusters.Length > 0)
         {
-            // Remnants of woods on both flanks, a few lone stumps in No Man's Land and the rear.
-            float x, z;
-            double roll = rng.NextDouble();
-            if (roll < 0.7)
+            foreach (var wc in layout.WoodClusters)
             {
-                float side = rng.NextDouble() < 0.5 ? -1f : 1f;
-                x = side * (40f + (float)rng.NextDouble() * 34f);
-                z = (float)(rng.NextDouble() * 120.0 - 60.0);
-            }
-            else
-            {
-                x = (float)(rng.NextDouble() * 100.0 - 50.0);
-                z = (float)(rng.NextDouble() * 120.0 - 60.0);
-            }
-            if (NearTrench(z, 4f) || InCrater(x, z)) continue;
+                int placed = 0, guard = 0;
+                while (placed < wc.TreeCount && guard++ < wc.TreeCount * 12)
+                {
+                    float ang = (float)(rng.NextDouble() * MathF.Tau);
+                    float rad = MathF.Sqrt((float)rng.NextDouble()) * wc.Radius;
+                    float x = wc.X + MathF.Cos(ang) * rad;
+                    float z = wc.Z + MathF.Sin(ang) * rad;
+                    if (NearTrench(x, z, 3.6f) || InCrater(x, z)) continue;
 
-            float y = TerrainField.SampleHeight(x, z);
-            float scale = 0.7f + (float)rng.NextDouble() * 0.8f;
-            var basis = Basis.FromEuler(new Vector3((float)(rng.NextDouble() - 0.5) * 0.3f, (float)rng.NextDouble() * MathF.Tau, (float)(rng.NextDouble() - 0.5) * 0.3f))
-                .Scaled(new Vector3(scale, scale * (0.8f + (float)rng.NextDouble() * 0.6f), scale));
-            buckets[rng.Next(3)].Add(new Transform3D(basis, new Vector3(x, y - 0.2f, z)));
-            placed++;
+                    float y = TerrainField.SampleHeight(x, z);
+                    float scale = 0.65f + (float)rng.NextDouble() * 0.85f;
+                    var basis = Basis.FromEuler(new Vector3((float)(rng.NextDouble() - 0.5) * 0.32f, (float)rng.NextDouble() * MathF.Tau, (float)(rng.NextDouble() - 0.5) * 0.32f))
+                        .Scaled(new Vector3(scale, scale * (0.65f + (float)rng.NextDouble() * 0.7f), scale));
+                    buckets[rng.Next(3)].Add(new Transform3D(basis, new Vector3(x, y - 0.2f, z)));
+                    placed++;
+                }
+                for (int l = 0; l < wc.LogCount; l++)
+                {
+                    float ang = (float)(rng.NextDouble() * MathF.Tau);
+                    float rad = MathF.Sqrt((float)rng.NextDouble()) * wc.Radius * 0.9f;
+                    float x = wc.X + MathF.Cos(ang) * rad;
+                    float z = wc.Z + MathF.Sin(ang) * rad;
+                    if (NearTrench(x, z, 3.2f) || InCrater(x, z)) continue;
+                    float y = TerrainField.SampleHeight(x, z);
+                    float len = 2.2f + (float)rng.NextDouble() * 2.4f;
+                    var basis = Basis.FromEuler(new Vector3(0.05f, (float)rng.NextDouble() * MathF.Tau, MathF.PI * 0.5f))
+                        .Scaled(new Vector3(0.22f, len, 0.22f));
+                    logs.Add(new Transform3D(basis, new Vector3(x, y + 0.14f, z)));
+                }
+            }
+        }
+        else
+        {
+            int placed = 0, guard = 0;
+            while (placed < 130 && guard++ < 4000)
+            {
+                float x, z;
+                if (rng.NextDouble() < 0.7)
+                {
+                    float side = rng.NextDouble() < 0.5 ? -1f : 1f;
+                    x = side * (40f + (float)rng.NextDouble() * 34f);
+                    z = (float)(rng.NextDouble() * 120.0 - 60.0);
+                }
+                else
+                {
+                    x = (float)(rng.NextDouble() * 100.0 - 50.0);
+                    z = (float)(rng.NextDouble() * 120.0 - 60.0);
+                }
+                if (NearTrench(x, z, 4f) || InCrater(x, z)) continue;
+
+                float y = TerrainField.SampleHeight(x, z);
+                float scale = 0.7f + (float)rng.NextDouble() * 0.8f;
+                var basis = Basis.FromEuler(new Vector3((float)(rng.NextDouble() - 0.5) * 0.3f, (float)rng.NextDouble() * MathF.Tau, (float)(rng.NextDouble() - 0.5) * 0.3f))
+                    .Scaled(new Vector3(scale, scale * (0.8f + (float)rng.NextDouble() * 0.6f), scale));
+                buckets[rng.Next(3)].Add(new Transform3D(basis, new Vector3(x, y - 0.2f, z)));
+                placed++;
+            }
         }
 
         for (int v = 0; v < 3; v++)
             parent.AddChild(TrenchBuilder.Instance(ShatteredTree(v), bark, buckets[v], $"Trees{v}"));
+        if (logs.Count > 0)
+            parent.AddChild(TrenchBuilder.Instance(new CylinderMesh { TopRadius = 0.85f, BottomRadius = 1.0f, Height = 1.0f, RadialSegments = 7 }, bark, logs, "FallenLogs"));
     }
 
     /// <summary>Tapered trunk with a splintered top and a few snapped branch stubs.</summary>
@@ -125,24 +173,35 @@ public static class ScatterBuilder
 
     private static void BuildWire(Node3D parent)
     {
-        var rng = new Random(1918);
+        var layout = TerrainField.ActiveLayout;
+        var rng = new Random((layout?.Seed ?? 1918) + 17);
         var coils = new List<Transform3D>();
         var pickets = new List<Transform3D>();
         const float coilLen = 3.2f;
 
+        bool InWireGap(float x, float z)
+        {
+            if (layout is null) return false;
+            foreach (var g in layout.WireGaps)
+            {
+                if (MathF.Abs(x - g.X) <= g.HalfWidth && MathF.Abs(z - g.Z) <= 4.5f) return true;
+            }
+            return false;
+        }
+
         foreach (var line in TrenchLines.All)
         {
-            // Belt ~5 m in front of each line, two staggered rows; front lines get the thicker belt.
             bool fireTrench = MathF.Abs(line.BaseZ) < 20f;
             int rows = fireTrench ? 2 : 1;
             for (int r = 0; r < rows; r++)
             {
-                float z = line.BaseZ + line.FrontDir * (5.2f + r * 1.5f);
-                for (float x = -46f + r * coilLen * 0.5f; x < 46f; x += coilLen * 0.95f)
+                for (float x = -45f + r * coilLen * 0.5f; x < 45f; x += coilLen * 0.95f)
                 {
-                    if (rng.NextDouble() < 0.12) continue; // cut lanes and shell gaps
-                    float jx = x + (float)(rng.NextDouble() - 0.5) * 0.6f;
-                    float jz = z + (float)(rng.NextDouble() - 0.5) * 0.8f;
+                    if (rng.NextDouble() < 0.08) continue;
+                    float jx = x + (float)(rng.NextDouble() - 0.5) * 0.5f;
+                    float baseZ = line.CenterZ(jx) + line.FrontDir * (5.0f + r * 1.5f);
+                    float jz = baseZ + (float)(rng.NextDouble() - 0.5) * 0.6f;
+                    if (InWireGap(jx, jz)) continue;
                     float y = TerrainField.SampleHeight(jx, jz);
                     var basis = Basis.FromEuler(new Vector3((float)(rng.NextDouble() - 0.5) * 0.15f, (float)(rng.NextDouble() - 0.5) * 0.35f, (float)(rng.NextDouble() - 0.5) * 0.1f))
                         .Scaled(new Vector3(1f, 0.85f + (float)rng.NextDouble() * 0.25f, 1f));
@@ -210,18 +269,20 @@ public static class ScatterBuilder
 
     private static void BuildRuins(Node3D parent, IReadOnlyList<BattleObjective> objectives)
     {
-        var rng = new Random(1871);
+        var layout = TerrainField.ActiveLayout;
+        var rng = new Random((layout?.Seed ?? 1871) + 31);
+        float density = layout?.RuinDensity ?? 1.0f;
+        int perObj = Math.Max(10, (int)MathF.Round(24 * density));
         var blocks = new List<Transform3D>();
         foreach (var obj in objectives)
         {
-            // A few broken wall stubs plus tumbled masonry around each objective.
-            for (int i = 0; i < 26; i++)
+            for (int i = 0; i < perObj; i++)
             {
                 float ang = (float)rng.NextDouble() * MathF.Tau;
-                float dist = 4.6f + (float)rng.NextDouble() * 3.5f;
+                float dist = 4.6f + (float)rng.NextDouble() * 4.2f;
                 float x = obj.Position.X + MathF.Cos(ang) * dist, z = obj.Position.Z + MathF.Sin(ang) * dist;
                 if (InCrater(x, z)) continue;
-                bool wall = i < 4;
+                bool wall = i < (int)(4 * density);
                 var size = wall
                     ? new Vector3(1.4f + (float)rng.NextDouble() * 2.2f, 0.6f + (float)rng.NextDouble() * 1.3f, 0.42f)
                     : new Vector3(0.25f + (float)rng.NextDouble() * 0.5f, 0.18f + (float)rng.NextDouble() * 0.3f, 0.25f + (float)rng.NextDouble() * 0.45f);

@@ -15,17 +15,27 @@
 
   <ItemGroup>
     <Compile Include="..\Scripts\Core\**\*.cs" LinkBase="Core" />
-    <Compile Include="..\Scripts\Campaign\SectorGraph.cs" LinkBase="Campaign" />
+    <Compile Include="..\Scripts\Campaign\FreeRoamStepper.cs" LinkBase="Campaign" />
+    <Compile Include="..\Scripts\Campaign\EuropeMapData.cs" LinkBase="Campaign" />
+    <Compile Include="..\Scripts\Campaign\FreeRoamNav.cs" LinkBase="Campaign" />
+    <Compile Include="..\Scripts\Campaign\CampaignAIManager.cs" LinkBase="Campaign" />
+    <Compile Include="..\Scripts\Campaign\ProvinceModels.cs" LinkBase="Campaign" />
+    <Compile Include="..\Scripts\Campaign\ProvinceManager.cs" LinkBase="Campaign" />
+    <Compile Include="..\Scripts\Campaign\EconomyManager.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\Army.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\AutoResolve.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\CampaignSim.cs" LinkBase="Campaign" />
+    <Compile Include="..\Scripts\Campaign\CampaignSelectionState.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\CampaignPersistence.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Battle\BattleModels.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\ArtillerySystem.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\UnitAnimationMap.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattleAi.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattleSim.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\TrenchLines.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\BattlefieldLayout.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\TerrainField.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\TerrainMovement.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\FormationLayout.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\Playtest\PlaytestCommander.cs" LinkBase="Battle\Playtest" />
     <Compile Include="..\Scripts\Battle\Playtest\ArmyPresets.cs" LinkBase="Battle\Playtest" />

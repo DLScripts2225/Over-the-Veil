@@ -2,20 +2,104 @@ namespace OverTheVeil.Campaign;
 
 public sealed record AutoResolveResult(bool AttackerWon, int AttackerLosses, int DefenderLosses);
 
-/// <summary>Strength-based campaign battle auto-resolver.</summary>
+public sealed record CombatOddsEstimate(
+    int WinChancePercent,
+    string Rating,
+    float AttackerPower,
+    float DefenderPower,
+    int AttackerModels,
+    int DefenderModels,
+    int AttackerSquads,
+    int DefenderSquads,
+    int FortLevel,
+    string TerrainName);
+
+/// <summary>Strength-based campaign battle auto-resolver and combat odds estimator sharing one power model.</summary>
 public static class AutoResolve
 {
-    public static AutoResolveResult Resolve(Army attacker, Army defender, Random? rng = null)
+    public static (float AttackerPower, float DefenderPower) ComputePowers(
+        Army attacker,
+        Army defender,
+        int defenderFortLevel = 0,
+        EuropeTerrainKind terrain = EuropeTerrainKind.Plains,
+        bool defenderEntrenched = false)
+    {
+        float atkMunMult = 0.85f + 0.15f * Math.Clamp(attacker.CarriedMunitions / 100f, 0f, 1.5f);
+        float defMunMult = 0.85f + 0.15f * Math.Clamp(defender.CarriedMunitions / 100f, 0f, 1.5f);
+        float atkFatigueMult = attacker.Fatigue switch
+        {
+            ArmyFatigue.Winded => 0.92f,
+            ArmyFatigue.Exhausted => 0.82f,
+            _ => 1.0f,
+        };
+        float defFatigueMult = defender.Fatigue switch
+        {
+            ArmyFatigue.Winded => 0.92f,
+            ArmyFatigue.Exhausted => 0.84f,
+            _ => 1.0f,
+        };
+        float terrainMult = terrain switch
+        {
+            EuropeTerrainKind.Mountain => 0.18f,
+            EuropeTerrainKind.Hills => 0.10f,
+            EuropeTerrainKind.River => 0.08f,
+            EuropeTerrainKind.Forest => 0.06f,
+            _ => 0f,
+        };
+        int effectiveFort = defenderFortLevel + (defenderEntrenched ? 1 : 0);
+        float defBonus = 1.08f + effectiveFort * 0.12f + terrainMult;
+        float atkPower = Math.Max(1f, attacker.TotalStrength) * atkMunMult * atkFatigueMult;
+        float defPower = Math.Max(1f, defender.TotalStrength) * defMunMult * defFatigueMult * defBonus;
+        return (atkPower, defPower);
+    }
+
+    public static CombatOddsEstimate EstimateOdds(
+        Army attacker,
+        Army defender,
+        int defenderFortLevel = 0,
+        EuropeTerrainKind terrain = EuropeTerrainKind.Plains,
+        bool defenderEntrenched = false)
+    {
+        var (atkPower, defPower) = ComputePowers(attacker, defender, defenderFortLevel, terrain, defenderEntrenched);
+        float ratio = atkPower / Math.Max(1f, defPower);
+        float pow = MathF.Pow(ratio, 1.35f);
+        float prob = pow / (1f + pow);
+        int pct = Math.Clamp((int)MathF.Round(prob * 100f), 5, 95);
+        string rating = pct >= 70 ? "Decisive"
+            : pct >= 58 ? "Favorable"
+            : pct >= 43 ? "Even"
+            : pct >= 30 ? "Risky"
+            : "Desperate";
+
+        return new CombatOddsEstimate(
+            pct, rating, atkPower, defPower,
+            attacker.TotalModels, defender.TotalModels,
+            attacker.Regiments.Count, defender.Regiments.Count,
+            defenderFortLevel + (defenderEntrenched ? 1 : 0), terrain.ToString());
+    }
+
+    public static AutoResolveResult Resolve(
+        Army attacker,
+        Army defender,
+        Random? rng = null,
+        int defenderFortLevel = 0,
+        EuropeTerrainKind terrain = EuropeTerrainKind.Plains,
+        bool defenderEntrenched = false)
     {
         rng ??= new Random();
-        float atkStr = Math.Max(1f, attacker.TotalStrength) * (0.9f + (float)rng.NextDouble() * 0.2f);
-        float defStr = Math.Max(1f, defender.TotalStrength) * 1.08f * (0.9f + (float)rng.NextDouble() * 0.2f); // slight defender trench bonus
+        var (baseAtk, baseDef) = ComputePowers(attacker, defender, defenderFortLevel, terrain, defenderEntrenched);
+        float atkStr = baseAtk * (0.9f + (float)rng.NextDouble() * 0.2f);
+        float defStr = baseDef * (0.9f + (float)rng.NextDouble() * 0.2f);
 
         bool attackerWon = atkStr >= defStr;
         float ratio = attackerWon ? defStr / atkStr : atkStr / defStr;
 
         float winnerLossFrac = Math.Clamp(0.15f + 0.45f * ratio, 0.12f, 0.65f);
         float loserLossFrac = Math.Clamp(0.55f + 0.35f * (1f - ratio * 0.5f), 0.55f, 0.95f);
+
+        // Consume carried munitions on battle resolution
+        attacker.CarriedMunitions = Math.Max(0, attacker.CarriedMunitions - 30);
+        defender.CarriedMunitions = Math.Max(0, defender.CarriedMunitions - 25);
 
         int atkLosses = ApplyLosses(attacker, attackerWon ? winnerLossFrac : loserLossFrac);
         int defLosses = ApplyLosses(defender, attackerWon ? loserLossFrac : winnerLossFrac);

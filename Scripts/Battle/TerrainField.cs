@@ -11,7 +11,109 @@ public static class TerrainField
 {
     public readonly record struct Crater(float X, float Z, float Radius, float Depth);
 
-    public static readonly Crater[] Craters = BuildCraters();
+    public const int MaxDynamicCraters = 160;
+
+    public static BattlefieldLayout? ActiveLayout { get; private set; }
+    public static readonly Crater[] DefaultCraters = BuildCraters();
+    public static Crater[] Craters { get; private set; } = DefaultCraters;
+
+    public static void ApplyLayout(BattlefieldLayout layout)
+    {
+        ActiveLayout = layout;
+        Craters = layout.Craters;
+        TrenchLines.SetLines(layout.FireLines, layout.AuxLines);
+        ClearDynamicCraters();
+    }
+
+    public static void ResetDefault()
+    {
+        ActiveLayout = null;
+        Craters = DefaultCraters;
+        TrenchLines.ResetDefault();
+        ClearDynamicCraters();
+    }
+    private static readonly object DynamicLock = new();
+    private static readonly Crater[] DynamicRing = new Crater[MaxDynamicCraters];
+    private static int _dynamicCount;
+    private static int _dynamicCursor;
+
+    public static int DynamicCraterCount
+    {
+        get { lock (DynamicLock) return _dynamicCount; }
+    }
+
+    public static void ClearDynamicCraters()
+    {
+        lock (DynamicLock)
+        {
+            _dynamicCount = 0;
+            _dynamicCursor = 0;
+        }
+    }
+
+    public static void AddDynamicCrater(float x, float z, float radius, float depth)
+    {
+        lock (DynamicLock)
+        {
+            DynamicRing[_dynamicCursor % MaxDynamicCraters] = new Crater(x, z, radius, depth);
+            _dynamicCursor++;
+            _dynamicCount = Math.Min(MaxDynamicCraters, _dynamicCount + 1);
+        }
+    }
+
+    public static bool IsInCrater(float x, float z)
+    {
+        foreach (var c in Craters)
+        {
+            float dx = x - c.X, dz = z - c.Z;
+            if (dx * dx + dz * dz <= c.Radius * c.Radius) return true;
+        }
+
+        lock (DynamicLock)
+        {
+            for (int i = 0; i < _dynamicCount; i++)
+            {
+                var c = DynamicRing[i];
+                float dx = x - c.X, dz = z - c.Z;
+                if (dx * dx + dz * dz <= c.Radius * c.Radius) return true;
+            }
+        }
+        return false;
+    }
+
+    public static (float X, float Z)? FindNearestCrater(float x, float z, float maxRadius)
+    {
+        float bestDistSq = maxRadius * maxRadius;
+        (float X, float Z)? best = null;
+
+        foreach (var c in Craters)
+        {
+            float dx = c.X - x, dz = c.Z - z;
+            float d2 = dx * dx + dz * dz;
+            if (d2 < bestDistSq)
+            {
+                bestDistSq = d2;
+                best = (c.X, c.Z);
+            }
+        }
+
+        lock (DynamicLock)
+        {
+            for (int i = 0; i < _dynamicCount; i++)
+            {
+                var c = DynamicRing[i];
+                float dx = c.X - x, dz = c.Z - z;
+                float d2 = dx * dx + dz * dz;
+                if (d2 < bestDistSq)
+                {
+                    bestDistSq = d2;
+                    best = (c.X, c.Z);
+                }
+            }
+        }
+
+        return best;
+    }
 
     private static Crater[] BuildCraters()
     {
@@ -58,12 +160,38 @@ public static class TerrainField
         float front = Math.Clamp(1f - az / 34f, 0f, 1f);    // whole fought-over zone
         float rear = SmoothStep(30f, 46f, az);
 
-        // Rolling hills, damped near trench lines so the lines sit level.
+        // Rolling hills + procedural archetype hills/ridges/sunken roads, damped near trench lines so lines stay level.
         float hills = 0.6f * MathF.Sin(x * 0.05f + 0.6f) * MathF.Cos(z * 0.055f)
                     + 0.35f * MathF.Sin(x * 0.11f - z * 0.08f)
                     + MathF.Max(0f, (az - 34f) * 0.05f);
+
+        var layout = ActiveLayout;
+        if (layout is not null)
+        {
+            foreach (var hf in layout.Hills)
+            {
+                float dx = x - hf.X, dz = z - hf.Z;
+                if (hf.RotationRad != 0f)
+                {
+                    float ca = MathF.Cos(-hf.RotationRad), sa = MathF.Sin(-hf.RotationRad);
+                    float rx = dx * ca - dz * sa;
+                    float rz = dx * sa + dz * ca;
+                    dx = rx; dz = rz;
+                }
+                float nx = dx / hf.RadiusX, nz = dz / hf.RadiusZ;
+                float q = nx * nx + nz * nz;
+                if (q > 9f) continue;
+                hills += hf.Height * MathF.Exp(-0.5f * q);
+            }
+        }
+
         float flat = 1f;
-        foreach (var l in TrenchLines.All) flat = MathF.Min(flat, SmoothStep(2f, 7f, MathF.Abs(z - l.BaseZ)));
+        foreach (var l in TrenchLines.All)
+        {
+            if (z < l.MinZ - 7f || z > l.MaxZ + 7f) continue;
+            float dLine = l.Query(x, z).Dist;
+            flat = MathF.Min(flat, SmoothStep(2f, 7f, dLine));
+        }
         float h = hills * (0.3f + 0.7f * flat);
 
         // Churned, shell-ploughed earth: high-frequency lumps strongest in No Man's Land.
@@ -74,6 +202,11 @@ public static class TerrainField
         float earth = 0.35f + 0.65f * front;
         float grass = (0.05f + 0.95f * rear) * SmoothStep(0.35f, 0.65f, Fbm(x * 0.07f - 7f, z * 0.07f + 3f) + rear * 0.3f);
         float puddle = 0f;
+        if (layout is not null)
+        {
+            wet += layout.WetnessBoost * nml;
+            puddle += layout.PuddleBoost * nml * SmoothStep(0.45f, 0.78f, Fbm(x * 0.14f + 5f, z * 0.14f - 3f));
+        }
 
         foreach (var c in Craters)
         {
@@ -99,9 +232,9 @@ public static class TerrainField
 
         foreach (var l in TrenchLines.All)
         {
-            if (MathF.Abs(z - l.BaseZ) > 4.5f || MathF.Abs(x) > TrenchLines.HalfLength + 4f) continue;
+            if (z < l.MinZ - 4.5f || z > l.MaxZ + 4.5f || x < l.MinX - 4f || x > l.MaxX + 4f) continue;
             var (dist, side) = l.Query(x, z);
-            // Linear (planar) walls so the revetment sheets sit flush on them.
+            if (dist > 4.5f) continue;
             float carve = 1f - Math.Clamp((dist - TrenchLines.FloorHalfWidth) / (TrenchLines.TopHalfWidth - TrenchLines.FloorHalfWidth), 0f, 1f);
             bool frontSide = side == l.FrontDir;
             float mound = frontSide ? 0.55f * Bump(dist, TrenchLines.TopHalfWidth + 0.75f, 0.85f)
@@ -110,6 +243,21 @@ public static class TerrainField
             wet += carve * 2.2f;
             earth += mound * 2.5f + (dist < 3.5f ? 0.6f : 0f);
             grass *= Math.Clamp(dist / 3.5f, 0f, 1f);
+        }
+
+        foreach (var l in TrenchLines.AuxLines)
+        {
+            if (z < l.MinZ - 3.5f || z > l.MaxZ + 3.5f || x < l.MinX - 3.5f || x > l.MaxX + 3.5f) continue;
+            var (dist, _) = l.Query(x, z);
+            if (dist > 3.2f) continue;
+            float floorW = TrenchLines.FloorHalfWidth * 0.78f;
+            float topW = TrenchLines.TopHalfWidth * 0.78f;
+            float carve = 1f - Math.Clamp((dist - floorW) / (topW - floorW), 0f, 1f);
+            float mound = 0.28f * Bump(dist, topW + 0.5f, 0.6f);
+            h += mound - TrenchLines.Depth * 0.78f * carve;
+            wet += carve * 1.8f;
+            earth += mound * 2.0f + (dist < 2.6f ? 0.5f : 0f);
+            grass *= Math.Clamp(dist / 2.8f, 0f, 1f);
         }
 
         float sum = wet + earth + grass;

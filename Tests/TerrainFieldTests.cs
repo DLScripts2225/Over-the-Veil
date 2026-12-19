@@ -3,6 +3,7 @@ using Xunit;
 
 namespace OverTheVeil.Tests;
 
+[Collection("TerrainStaticState")]
 public class TerrainFieldTests
 {
     [Fact]
@@ -49,5 +50,54 @@ public class TerrainFieldTests
         Assert.True(inCrater.Wet > inCrater.Grass);
         Assert.True(inCrater.Puddle > 0.5f);
         Assert.True(TerrainField.SampleHeight(c.X, c.Z) < TerrainField.SampleHeight(c.X + c.Radius * 1.15f, c.Z));
+    }
+
+    [Fact]
+    public void UphillSlopeReducesMovementSpeed()
+    {
+        Assert.Equal(1f, TerrainMovement.SlopeSpeedMultiplier(0f), 4);
+        Assert.True(TerrainMovement.SlopeSpeedMultiplier(0.35f) < 0.75f);
+
+        // Find a real uphill slope on the battlefield (hills rise past |z| > 34)
+        float uphill = TerrainMovement.MovementSpeedMultiplier(0f, 40f, 0f, 1f);
+        float downhill = TerrainMovement.MovementSpeedMultiplier(0f, 40f, 0f, -1f);
+        Assert.True(uphill < downhill, $"Expected uphill ({uphill}) < downhill ({downhill})");
+    }
+
+    [Fact]
+    public void TrenchCrossingReducesMovementSpeed()
+    {
+        var line = TrenchLines.All[0];
+        float cz = line.CenterZ(0f);
+        Assert.True(TerrainMovement.IsCrossingTrench(0f, cz));
+        float regular = TerrainMovement.TrenchSpeedMultiplier(0f, cz, trenchRaider: false, heavyCrusher: false);
+        float raider = TerrainMovement.TrenchSpeedMultiplier(0f, cz, trenchRaider: true, heavyCrusher: false);
+        Assert.True(regular < 0.7f);
+        Assert.True(raider > regular);
+    }
+
+    [Fact]
+    public void DynamicCratersSlowMovementAndRespectPoolCap()
+    {
+        TerrainField.ClearDynamicCraters();
+        try
+        {
+            const float x = 50f, z = 40f;
+            Assert.False(TerrainField.IsInCrater(x, z));
+            Assert.Equal(1f, TerrainMovement.CraterSpeedMultiplier(x, z, heavyCrusher: false), 4);
+
+            TerrainField.AddDynamicCrater(x, z, 2.0f, 0.5f);
+            Assert.True(TerrainField.IsInCrater(x, z));
+            Assert.True(TerrainMovement.CraterSpeedMultiplier(x, z, heavyCrusher: false) < 0.8f);
+
+            for (int i = 0; i < TerrainField.MaxDynamicCraters + 25; i++)
+                TerrainField.AddDynamicCrater(i * 0.5f, -40f, 1.5f, 0.4f);
+
+            Assert.Equal(TerrainField.MaxDynamicCraters, TerrainField.DynamicCraterCount);
+        }
+        finally
+        {
+            TerrainField.ClearDynamicCraters();
+        }
     }
 }

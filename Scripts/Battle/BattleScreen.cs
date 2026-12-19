@@ -6,7 +6,10 @@ using OverTheVeil.UI;
 
 namespace OverTheVeil.Battle;
 
-/// <summary>Phase 3/4 tactical trench battle controller, input handler, spell bar, and HUD.</summary>
+/// <summary>
+/// Tactical trench battle controller: unit selection, stances, Over-the-Top assaults,
+/// direct artillery batteries (Point, Creeping, Smoke), Aether spells, and Tactical Pause (Space).
+/// </summary>
 public partial class BattleScreen : Node3D
 {
     private BattleSim _sim = null!;
@@ -15,13 +18,26 @@ public partial class BattleScreen : Node3D
     private SpellVfx _vfx = null!;
     private CombatVfx _combatVfx = null!;
     private OrderPreviewArrow _orderPreview = null!;
+    private BattleOrderOverlay _orderOverlay = null!;
     private BattleMinimap _minimap = null!;
+    private ArtilleryController _artilleryCtrl = null!;
+
+    private readonly BattleSelectionManager _selection = new();
+    private readonly UnitController _unitCtrl = new();
     private readonly List<RegimentView> _views = new();
-    private readonly HashSet<string> _selectedIds = new();
     private readonly Dictionary<string, Button> _spellButtons = new();
     private readonly Dictionary<string, Button> _unitCards = new();
-    private HBoxContainer _unitCardsRow = null!;
+    private readonly Dictionary<string, Button> _artilleryCards = new();
+    private readonly Dictionary<string, Button> _reserveButtons = new();
+    private GridContainer _cardsGrid = null!;
+    private UiKit.HoverTooltipCard _hoverCard = null!;
+    private PanelContainer _ordnancePicker = null!;
+    private Label _ordnanceTitle = null!;
+    private string? _ordnanceTargetBatteryId;
     private string? _armedSpellId;
+    private SquadMortarKind _armedMortar = SquadMortarKind.None;
+    private MeshInstance3D _mortarRangeRing = null!;
+    private MeshInstance3D _mortarReticle = null!;
 
     private Alliance _playerSide = Alliance.Entente;
     private bool _dragging;
@@ -33,25 +49,41 @@ public partial class BattleScreen : Node3D
     private Control _boxOverlay = null!;
 
     private Label _topLabel = null!;
+    private Label _munitionsLabel = null!;
+    private PanelContainer _pauseBanner = null!;
+    private Button _playPauseBtn = null!;
+    private Button _heMortarBtn = null!;
+    private Button _smokeMortarBtn = null!;
+    private Label _dangerLabel = null!;
     private Label _aetherLabel = null!;
     private Label _cardLabel = null!;
     private PanelContainer _endModal = null!;
     private Label _endTitle = null!;
+    private PauseMenuModal _pauseMenuModal = null!;
+    private FieldManualModal _fieldManualModal = null!;
+    private float _preModalSpeed = 1f;
+    private bool _pausedByModal;
+
+    private bool AnyBattleModalOpen =>
+        _pauseMenuModal.Visible || _fieldManualModal.Visible || _endModal.Visible;
 
     public override void _Ready()
     {
         var state = GameStateNode.Instance.State;
-        _playerSide = state.PlayerAlliance;
         var setup = state.PendingBattle ?? CreateFallbackSetup();
+        _playerSide = setup.PlayerSide;
 
-        _sim = new BattleSim(setup);
-        Playtest.PlaytestWatch.Attach(_sim); // no-op unless launched from the playtest scene with --watch
+        _sim = new BattleSim(setup, startPaused: true);
+        Playtest.PlaytestWatch.Attach(_sim);
         _field = new BattlefieldGenerator();
         AddChild(_field);
         _field.Build(_sim);
 
         _rtsCam = new RtsCamera();
         AddChild(_rtsCam);
+        float playerSign = _playerSide == Alliance.Entente ? -1f : 1f;
+        float initialYaw = _playerSide == Alliance.Entente ? 180f : 0f;
+        _rtsCam.SetView(new Vector3(0f, 0f, playerSign * 18f), 46f, 44f, initialYaw);
 
         _vfx = new SpellVfx();
         AddChild(_vfx);
@@ -59,9 +91,54 @@ public partial class BattleScreen : Node3D
 
         _combatVfx = new CombatVfx();
         AddChild(_combatVfx);
+        _sim.CraterSpawned += (cx, cz, r, _) => _field.SpawnCrater(new Vector3(cx, TerrainTextures.SampleHeight(cx, cz), cz), r);
+        _sim.SquadMortarFired += (from, to, kind) =>
+        {
+            var muzzle = new Vector3(from.X, TerrainTextures.SampleHeight(from.X, from.Z) + 0.9f, from.Z);
+            var impact = new Vector3(to.X, TerrainTextures.SampleHeight(to.X, to.Z) + 0.15f, to.Z);
+            _combatVfx.SpawnManualArtilleryShell(muzzle, impact, 1.35f, kind == SquadMortarKind.Smoke);
+        };
 
         _orderPreview = new OrderPreviewArrow();
         AddChild(_orderPreview);
+
+        _orderOverlay = new BattleOrderOverlay();
+        AddChild(_orderOverlay);
+
+        _mortarRangeRing = new MeshInstance3D
+        {
+            Visible = false,
+            Layers = 2,
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(1.0f, 0.72f, 0.28f, 0.6f),
+                EmissionEnabled = true,
+                Emission = new Color(1.0f, 0.65f, 0.22f),
+                EmissionEnergyMultiplier = 0.6f,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            },
+        };
+        AddChild(_mortarRangeRing);
+
+        _mortarReticle = new MeshInstance3D
+        {
+            Visible = false,
+            Layers = 2,
+            Mesh = new TorusMesh { InnerRadius = 4.6f, OuterRadius = 5.2f, Rings = 28 },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(1.0f, 0.42f, 0.20f, 0.8f),
+                EmissionEnabled = true,
+                Emission = new Color(1.0f, 0.35f, 0.15f),
+                EmissionEnergyMultiplier = 0.9f,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            },
+        };
+        AddChild(_mortarReticle);
+
+        _artilleryCtrl = new ArtilleryController { Name = "ArtilleryController" };
+        AddChild(_artilleryCtrl);
+        _artilleryCtrl.Initialize(_sim, _combatVfx, _playerSide);
 
         foreach (var sq in _sim.Squads)
         {
@@ -69,15 +146,45 @@ public partial class BattleScreen : Node3D
             AddChild(view);
             _views.Add(view);
         }
+        _sim.ReinforcementDeployed += OnReinforcementDeployed;
 
         BuildHud();
         UpdateHud();
         Audio.AudioManager.PlayAmbient(Audio.SoundIds.AmbientTrench);
     }
 
+    private void OnReinforcementDeployed(SquadState sq)
+    {
+        var view = new RegimentView(sq, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f));
+        AddChild(view);
+        _views.Add(view);
+
+        if (sq.Side == _playerSide && !_unitCards.ContainsKey(sq.Id))
+        {
+            var sqId = sq.Id;
+            var icon = sq.Def.IsSupernatural ? UiIconId.VeilUnit : UiIconId.Infantry;
+            var card = MakeBattleButton(sq.Def.Name, () => OnUnitCardClicked(sqId), 136, 36, 11, icon, false);
+            UiKit.BindHoverTip(card, _hoverCard, () => DescribeSquadTip(sqId));
+            _cardsGrid.AddChild(card);
+            _unitCards[sqId] = card;
+        }
+        UpdateHud();
+    }
+
     public RtsCamera GetRtsCamera() => _rtsCam;
     public IReadOnlyList<RegimentView> Views => _views;
     public BattleSim GetSim() => _sim;
+
+    public void SelectSquads(IEnumerable<string> ids)
+    {
+        _selection.SelectedIds.Clear();
+        foreach (var id in ids)
+        {
+            var sq = _sim.GetSquad(id);
+            if (sq is not null && sq.IsCombatEffective)
+                _selection.SelectedIds.Add(id);
+        }
+    }
 
     private static BattleSetup CreateFallbackSetup() => new(
         "verdun",
@@ -100,6 +207,18 @@ public partial class BattleScreen : Node3D
         },
         null);
 
+    private static Button MakeBattleButton(string text, Action onPressed, int width, int height = 32, int fontSize = 12, UiIconId? icon = null, bool accent = false, string? tooltip = null)
+    {
+        var btn = icon.HasValue
+            ? UiKit.MakeIconButton(icon.Value, text, onPressed, width, height, fontSize, accent, tooltip)
+            : UiKit.MakeButton(text, onPressed, width);
+        btn.CustomMinimumSize = new Vector2(width, height);
+        btn.AddThemeFontSizeOverride("font_size", fontSize);
+        btn.FocusMode = Control.FocusModeEnum.None; // Space always toggles Tactical Pause
+        if (tooltip is not null) btn.TooltipText = tooltip;
+        return btn;
+    }
+
     private void BuildHud()
     {
         var hud = new CanvasLayer();
@@ -110,58 +229,55 @@ public partial class BattleScreen : Node3D
         _boxOverlay.MouseFilter = Control.MouseFilterEnum.Ignore;
         hud.AddChild(_boxOverlay);
 
-        // Top bar
-        var topPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 52) };
+        // Top bar (modernized: Munitions pill, Play/Pause, 1x/2x, Help, Menu, Retreat — Mute moved to Menu)
+        var topPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 48) };
         topPanel.SetAnchorsPreset(Control.LayoutPreset.TopWide);
+        UiKit.StylePanel(topPanel, false, 10, 6);
         hud.AddChild(topPanel);
 
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 12);
+        row.AddThemeConstantOverride("separation", 8);
         topPanel.AddChild(row);
 
-        _topLabel = UiKit.MakeLabel("", 18, UiKit.Parchment, HorizontalAlignment.Left);
+        _topLabel = UiKit.MakeLabel("", 14, UiKit.Parchment, HorizontalAlignment.Left);
         _topLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         row.AddChild(_topLabel);
 
-        row.AddChild(UiKit.MakeButton("Pause", () => _sim.SpeedMultiplier = 0f, 95));
-        row.AddChild(UiKit.MakeButton("1x", () => _sim.SpeedMultiplier = 1f, 70));
-        row.AddChild(UiKit.MakeButton("2x", () => _sim.SpeedMultiplier = 2f, 70));
-        Button? muteBtn = null;
-        muteBtn = UiKit.MakeButton(Audio.AudioManager.Instance?.Mixer.Muted == true ? "Unmute" : "Mute", () =>
-        {
-            bool muted = Audio.AudioManager.ToggleMute();
-            if (muteBtn is not null) muteBtn.Text = muted ? "Unmute" : "Mute";
-        }, 95);
-        row.AddChild(muteBtn);
-        row.AddChild(UiKit.MakeButton("Retreat", () => FinishBattle(false), 120));
+        var (mPill, mVal) = UiKit.MakeResourcePill(UiIconId.Munitions, "Army Munitions stockpile for Artillery & Smoke");
+        _munitionsLabel = mVal;
+        row.AddChild(mPill);
 
-        // Bottom HUD: unit card + multi-unit cards + Aether spell bar
-        var botPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 128) };
-        botPanel.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
-        hud.AddChild(botPanel);
+        _playPauseBtn = MakeBattleButton("Play", TogglePause, 96, 32, 12, UiIconId.Play, true, "Toggle Tactical Pause (Space)");
+        row.AddChild(_playPauseBtn);
+        row.AddChild(MakeBattleButton("1x", () => _sim.SetSpeed(1f), 56, 32, 12, UiIconId.Speed1x, false, "Normal battle speed"));
+        row.AddChild(MakeBattleButton("2x", () => _sim.SetSpeed(2f), 56, 32, 12, UiIconId.Speed2x, false, "Fast battle speed"));
+        row.AddChild(MakeBattleButton("", () => OpenBattleModal(() => _fieldManualModal.Open(3)), 38, 32, 12, UiIconId.Help, false, "Field Manual"));
+        row.AddChild(MakeBattleButton("Menu", () => OpenBattleModal(() => _pauseMenuModal.Open()), 82, 32, 12, UiIconId.Menu, false, "Game Menu (Esc)"));
+        row.AddChild(MakeBattleButton("Retreat", () => FinishBattle(false), 90, 32, 12, UiIconId.Retreat, false, "Withdraw to Campaign"));
 
-        var botCol = new VBoxContainer();
-        botCol.AddThemeConstantOverride("separation", 4);
-        botPanel.AddChild(botCol);
+        // Non-blocking Tactical Pause banner
+        _pauseBanner = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _pauseBanner.SetAnchorsPreset(Control.LayoutPreset.TopWide);
+        _pauseBanner.AnchorLeft = 0.24f;
+        _pauseBanner.AnchorRight = 0.76f;
+        _pauseBanner.OffsetTop = 54;
+        _pauseBanner.OffsetBottom = 86;
+        UiKit.StylePanel(_pauseBanner, brassAccent: true, padH: 12, padV: 4);
+        var pLbl = UiKit.MakeLabel("TACTICAL PAUSE — Issue orders, then press SPACE or click PLAY", 14, UiKit.Parchment);
+        pLbl.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _pauseBanner.AddChild(pLbl);
+        hud.AddChild(_pauseBanner);
 
-        _cardLabel = UiKit.MakeLabel("Left-click/drag to select • Right-click/drag to move & set facing • Click a spell then left-click map to cast", 14, UiKit.Parchment);
-        botCol.AddChild(_cardLabel);
+        // Danger zone warning banner
+        _dangerLabel = UiKit.MakeLabel("⚠ DANGER: FRIENDLY TROOPS IN ACTIVE BARRAGE ZONE!", 16, new Color(1f, 0.28f, 0.22f));
+        _dangerLabel.SetAnchorsPreset(Control.LayoutPreset.TopWide);
+        _dangerLabel.OffsetTop = 90;
+        _dangerLabel.Visible = false;
+        _dangerLabel.MouseFilter = Control.MouseFilterEnum.Ignore;
+        hud.AddChild(_dangerLabel);
 
-        _unitCardsRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        _unitCardsRow.AddThemeConstantOverride("separation", 6);
-        botCol.AddChild(_unitCardsRow);
-        foreach (var sq in _sim.Squads.Where(s => s.Side == _playerSide))
-        {
-            var sqId = sq.Id;
-            var card = UiKit.MakeButton(sq.Def.Name, () => OnUnitCardClicked(sqId), 150);
-            card.CustomMinimumSize = new Vector2(150, 38);
-            card.AddThemeFontSizeOverride("font_size", 11);
-            _unitCardsRow.AddChild(card);
-            _unitCards[sqId] = card;
-        }
-
-        // Tactical minimap (top-right under top bar)
-        _minimap = new BattleMinimap(_sim, _rtsCam, _selectedIds);
+        // Top-right tactical minimap
+        _minimap = new BattleMinimap(_sim, _rtsCam, _selection.SelectedIds);
         _minimap.SetAnchorsPreset(Control.LayoutPreset.TopRight);
         _minimap.OffsetLeft = -206;
         _minimap.OffsetRight = -16;
@@ -169,23 +285,181 @@ public partial class BattleScreen : Node3D
         _minimap.OffsetBottom = 214;
         hud.AddChild(_minimap);
 
-        var spellRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        spellRow.AddThemeConstantOverride("separation", 10);
-        botCol.AddChild(spellRow);
+        // Bottom HUD: Stacked compact dock (zero sliders)
+        var botPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 198) };
+        botPanel.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
+        UiKit.StylePanel(botPanel, false, 10, 6);
+        hud.AddChild(botPanel);
 
-        _aetherLabel = UiKit.MakeLabel("Aether: 25/100", 17, UiKit.Veil.Lightened(0.3f), HorizontalAlignment.Left);
-        spellRow.AddChild(_aetherLabel);
+        _hoverCard = new UiKit.HoverTooltipCard { Name = "BattleHoverTooltip" };
+        hud.AddChild(_hoverCard);
+
+        var botCol = new VBoxContainer();
+        botCol.AddThemeConstantOverride("separation", 5);
+        botPanel.AddChild(botCol);
+
+        var infoAndStanceRow = new HBoxContainer();
+        infoAndStanceRow.AddThemeConstantOverride("separation", 6);
+        botCol.AddChild(infoAndStanceRow);
+
+        _cardLabel = UiKit.MakeLabel("L-Click/Drag select • R-Click/Drag move & facing • Q/E Mortars • Space pause", 12, UiKit.Parchment, HorizontalAlignment.Left);
+        _cardLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        infoAndStanceRow.AddChild(_cardLabel);
+
+        var holdBtn = MakeBattleButton("Hold", () => _unitCtrl.ApplyStance(_sim, _selection.SelectedIds, UnitStance.HoldFire), 70, 28, 11, UiIconId.HoldFire);
+        UiKit.BindHoverTip(holdBtn, _hoverCard, "Hold Fire: Cease ranged fire to stay concealed or conserve discipline.");
+        infoAndStanceRow.AddChild(holdBtn);
+
+        var dugBtn = MakeBattleButton("Dug-In", () => _unitCtrl.ApplyStance(_sim, _selection.SelectedIds, UnitStance.DugIn), 78, 28, 11, UiIconId.DugIn);
+        UiKit.BindHoverTip(dugBtn, _hoverCard, "Dug-In: Take -35% ranged damage in cover, at half movement speed.");
+        infoAndStanceRow.AddChild(dugBtn);
+
+        var chargeBtn = MakeBattleButton("Charge", () => _unitCtrl.ApplyStance(_sim, _selection.SelectedIds, UnitStance.Charge), 78, 28, 11, UiIconId.Charge);
+        UiKit.BindHoverTip(chargeBtn, _hoverCard, "Charge: +25% speed & +30% melee damage, but +15% incoming fire.");
+        infoAndStanceRow.AddChild(chargeBtn);
+
+        var fallBtn = MakeBattleButton("Fall Back", () => _unitCtrl.ApplyStance(_sim, _selection.SelectedIds, UnitStance.FallBack), 84, 28, 11, UiIconId.FallBack);
+        UiKit.BindHoverTip(fallBtn, _hoverCard, "Fall Back: Withdraw selected squads toward your rear trench line.");
+        infoAndStanceRow.AddChild(fallBtn);
+
+        var overTopBtn = MakeBattleButton("Over Top!", () => _unitCtrl.IssueOverTheTop(_sim, _playerSide, _selection.SelectedIds), 96, 28, 11, UiIconId.OverTheTop, true);
+        UiKit.BindHoverTip(overTopBtn, _hoverCard, "Over the Top!: Order selected squads to charge forward into No Man's Land.");
+        infoAndStanceRow.AddChild(overTopBtn);
+
+        _heMortarBtn = MakeBattleButton("HE Mortar [Q]", () => ArmFrontlineMortar(SquadMortarKind.HighExplosive), 118, 28, 11, UiIconId.MortarHe);
+        UiKit.BindHoverTip(_heMortarBtn, _hoverCard, "Frontline HE Mortar [Q]: Fires explosive shells (AoE damage + suppression).");
+        infoAndStanceRow.AddChild(_heMortarBtn);
+
+        _smokeMortarBtn = MakeBattleButton("Smoke [E]", () => ArmFrontlineMortar(SquadMortarKind.Smoke), 106, 28, 11, UiIconId.MortarSmoke);
+        UiKit.BindHoverTip(_smokeMortarBtn, _hoverCard, "Frontline Smoke [E]: Drops smoke screen that blinds defending trenches.");
+        infoAndStanceRow.AddChild(_smokeMortarBtn);
+
+        // Row 2: Stacked GridContainers for Unit Cards (left) + Artillery & Veil Spells (right) — ZERO sliders
+        var bottomGridRow = new HBoxContainer();
+        bottomGridRow.AddThemeConstantOverride("separation", 12);
+        botCol.AddChild(bottomGridRow);
+
+        _cardsGrid = new GridContainer { Columns = 4, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _cardsGrid.AddThemeConstantOverride("h_separation", 6);
+        _cardsGrid.AddThemeConstantOverride("v_separation", 4);
+        bottomGridRow.AddChild(_cardsGrid);
+
+        foreach (var sq in _sim.Squads.Where(s => s.Side == _playerSide && !s.Def.Has(UnitTrait.Artillery)))
+        {
+            var sqId = sq.Id;
+            var icon = sq.Def.IsSupernatural ? UiIconId.VeilUnit : UiIconId.Infantry;
+            var card = MakeBattleButton(sq.Def.Name, () => OnUnitCardClicked(sqId), 136, 36, 11, icon);
+            UiKit.BindHoverTip(card, _hoverCard, () => DescribeSquadTip(sqId));
+            _cardsGrid.AddChild(card);
+            _unitCards[sqId] = card;
+        }
+
+        var artBatteries = _sim.Squads.Where(s => s.Side == _playerSide && s.Def.Has(UnitTrait.Artillery)).ToList();
+        foreach (var bat in artBatteries)
+        {
+            var batId = bat.Id;
+            var card = MakeBattleButton(bat.Def.Name, () =>
+            {
+                CancelFrontlineMortar();
+                _armedSpellId = null;
+                _artilleryCtrl.SelectBattery(batId, ArtilleryFireMode.PointBombardment);
+            }, 136, 36, 11, UiIconId.Artillery);
+            card.GuiInput += ev =>
+            {
+                if (ev is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Right)
+                {
+                    OpenOrdnancePicker(batId, card.GetGlobalMousePosition());
+                    card.AcceptEvent();
+                }
+            };
+            UiKit.BindHoverTip(card, _hoverCard, () => DescribeArtilleryTip(batId));
+            _cardsGrid.AddChild(card);
+            _artilleryCards[batId] = card;
+        }
+
+        var rightCol = new VBoxContainer();
+        rightCol.AddThemeConstantOverride("separation", 4);
+        bottomGridRow.AddChild(rightCol);
+
+        if (artBatteries.Count > 0)
+        {
+            var artRow = new HBoxContainer();
+            artRow.AddThemeConstantOverride("separation", 4);
+            rightCol.AddChild(artRow);
+            var ptBtn = MakeBattleButton("Point", () => ArmArtilleryMode(ArtilleryFireMode.PointBombardment), 78, 28, 11, UiIconId.PointFire);
+            UiKit.BindHoverTip(ptBtn, _hoverCard, "Point Bombardment: Fires loaded HE or Smoke shells on target point.");
+            artRow.AddChild(ptBtn);
+            var crBtn = MakeBattleButton("Creeping", () => ArmArtilleryMode(ArtilleryFireMode.CreepingBarrage), 88, 28, 11, UiIconId.Creeping);
+            UiKit.BindHoverTip(crBtn, _hoverCard, "Creeping Barrage: Drag a corridor for 5 advancing HE lifts (2x Munitions).");
+            artRow.AddChild(crBtn);
+            var smBtn = MakeBattleButton("Smoke", () => ArmArtilleryMode(ArtilleryFireMode.SmokeBarrage), 78, 28, 11, UiIconId.MortarSmoke);
+            UiKit.BindHoverTip(smBtn, _hoverCard, "Smoke Barrage: Drag a corridor to screen advancing infantry.");
+            artRow.AddChild(smBtn);
+        }
+
+        var spellHeader = new HBoxContainer();
+        spellHeader.AddThemeConstantOverride("separation", 6);
+        rightCol.AddChild(spellHeader);
+        _aetherLabel = UiKit.MakeLabel("Aether: 25/100", 13, UiKit.Veil.Lightened(0.3f), HorizontalAlignment.Left);
+        spellHeader.AddChild(_aetherLabel);
+
+        var spellGrid = new GridContainer { Columns = 2 };
+        spellGrid.AddThemeConstantOverride("h_separation", 6);
+        spellGrid.AddThemeConstantOverride("v_separation", 4);
+        rightCol.AddChild(spellGrid);
 
         foreach (var sp in SpellBook.ForAlliance(_playerSide))
         {
             var id = sp.Id;
-            var btn = UiKit.MakeButton($"{sp.Name} ({sp.AetherCost:0}Ae)", () => _armedSpellId = _armedSpellId == id ? null : id, 220);
-            btn.CustomMinimumSize = new Vector2(220, 36);
-            btn.AddThemeFontSizeOverride("font_size", 14);
-            btn.TooltipText = sp.ShortDesc;
-            spellRow.AddChild(btn);
+            var btn = MakeBattleButton($"{sp.Name} ({sp.AetherCost:0}Ae)", () =>
+            {
+                CancelFrontlineMortar();
+                _artilleryCtrl.CancelMode();
+                _armedSpellId = _armedSpellId == id ? null : id;
+            }, 168, 30, 11, UiIconId.Aether);
+            UiKit.BindHoverTip(btn, _hoverCard, $"{sp.Name} ({sp.AetherCost:0} Aether): {sp.ShortDesc}");
+            spellGrid.AddChild(btn);
             _spellButtons[id] = btn;
         }
+
+        // Row 3: Behind-the-lines Reinforcements bar
+        var reserveRow = new HBoxContainer();
+        reserveRow.AddThemeConstantOverride("separation", 6);
+        botCol.AddChild(reserveRow);
+        reserveRow.AddChild(UiKit.MakeLabel("Reinforcements:", 12, UiKit.BorderBrass, HorizontalAlignment.Left));
+
+        foreach (var res in _sim.Reserves.Where(r => r.Side == _playerSide))
+        {
+            var resId = res.Id;
+            var def = UnitRoster.Get(res.UnitId);
+            var icon = def.IsSupernatural ? UiIconId.VeilUnit : UiIconId.Infantry;
+            var rBtn = MakeBattleButton($"{def.Name} ({res.ModelCount})", () =>
+            {
+                _sim.TryDeployReserve(_playerSide, resId);
+                UpdateHud();
+            }, 148, 28, 11, icon);
+            UiKit.BindHoverTip(rBtn, _hoverCard, () =>
+            {
+                float cd = _sim.GetReserveCooldown(_playerSide);
+                return cd > 0f
+                    ? $"Mobilizing reserves ({cd:0.0}s remaining)..."
+                    : $"Deploy Reserve {def.Name} ({res.ModelCount} men) from rear staging area (works while paused).";
+            });
+            reserveRow.AddChild(rBtn);
+            _reserveButtons[resId] = rBtn;
+        }
+
+        // Right-click Artillery Ordnance Picker popup
+        _ordnancePicker = new PanelContainer { Visible = false, ZIndex = 110, CustomMinimumSize = new Vector2(180, 0) };
+        UiKit.StylePanel(_ordnancePicker, brassAccent: true, padH: 8, padV: 8);
+        hud.AddChild(_ordnancePicker);
+        var ordBox = new VBoxContainer();
+        ordBox.AddThemeConstantOverride("separation", 5);
+        _ordnancePicker.AddChild(ordBox);
+        _ordnanceTitle = UiKit.MakeLabel("Select Ordnance", 12, UiKit.BorderBrass, HorizontalAlignment.Left);
+        ordBox.AddChild(_ordnanceTitle);
+        ordBox.AddChild(MakeBattleButton("Explosive (HE)", () => ApplyOrdnanceChoice(ArtilleryOrdnance.HighExplosive), 164, 28, 11, UiIconId.MortarHe));
+        ordBox.AddChild(MakeBattleButton("Smoke Shells", () => ApplyOrdnanceChoice(ArtilleryOrdnance.Smoke), 164, 28, 11, UiIconId.MortarSmoke));
 
         // End modal
         _endModal = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(420, 180) };
@@ -201,34 +475,226 @@ public partial class BattleScreen : Node3D
         _endModal.AddChild(endBox);
         _endTitle = UiKit.MakeLabel("", 28, UiKit.Parchment);
         endBox.AddChild(_endTitle);
-        endBox.AddChild(UiKit.MakeButton("Return to Campaign", () => FinishBattle(true), 260));
+        endBox.AddChild(MakeBattleButton("Return to Campaign", () => FinishBattle(true), 240, 44, 18));
+
+        _fieldManualModal = new FieldManualModal { Name = "BattleFieldManualModal" };
+        _fieldManualModal.Closed += OnBattleModalClosed;
+        hud.AddChild(_fieldManualModal);
+
+        _pauseMenuModal = new PauseMenuModal { Name = "BattlePauseMenuModal" };
+        _pauseMenuModal.SetSaveVisible(false);
+        _pauseMenuModal.Resumed += OnBattleModalClosed;
+        _pauseMenuModal.FieldManualRequested += () => _fieldManualModal.Open(3);
+        _pauseMenuModal.MainMenuRequested += () =>
+        {
+            GameStateNode.Instance.State.PendingBattle = null;
+            GameStateNode.Instance.State.EndCampaign();
+            SceneRouter.GoToMainMenu(this);
+        };
+        hud.AddChild(_pauseMenuModal);
     }
+
+    private void OpenBattleModal(Action openAction)
+    {
+        if (!_pausedByModal)
+        {
+            _preModalSpeed = _sim.SpeedMultiplier;
+            _sim.SpeedMultiplier = 0f;
+            _pausedByModal = true;
+        }
+        openAction();
+    }
+
+    private void OnBattleModalClosed()
+    {
+        if (!AnyBattleModalOpen && _pausedByModal)
+        {
+            _sim.SpeedMultiplier = _preModalSpeed;
+            _pausedByModal = false;
+        }
+    }
+
+    private void ArmArtilleryMode(ArtilleryFireMode mode)
+    {
+        CancelFrontlineMortar();
+        _armedSpellId = null;
+        string? batId = _artilleryCtrl.SelectedBatteryId
+            ?? _sim.Squads.FirstOrDefault(s => s.Side == _playerSide && s.Def.Has(UnitTrait.Artillery) && s.IsCombatEffective)?.Id;
+        if (batId is not null)
+            _artilleryCtrl.SelectBattery(batId, mode);
+    }
+
+    private SquadState? GetSelectedMortarSquad() => _selection.SelectedIds
+        .Select(id => _sim.GetSquad(id))
+        .FirstOrDefault(s => s is not null && s.IsCombatEffective && s.HasFrontlineMortar);
+
+    private void ArmFrontlineMortar(SquadMortarKind kind)
+    {
+        var sq = GetSelectedMortarSquad();
+        if (sq is null) return;
+        _armedSpellId = null;
+        _artilleryCtrl.CancelMode();
+        _armedMortar = _armedMortar == kind ? SquadMortarKind.None : kind;
+        UpdateMortarRangeRing(sq);
+    }
+
+    private void CancelFrontlineMortar()
+    {
+        _armedMortar = SquadMortarKind.None;
+        _mortarRangeRing.Visible = false;
+        _mortarReticle.Visible = false;
+    }
+
+    private void UpdateMortarRangeRing(SquadState? sq)
+    {
+        if (_armedMortar == SquadMortarKind.None || sq is null)
+        {
+            _mortarRangeRing.Visible = false;
+            _mortarReticle.Visible = false;
+            return;
+        }
+        float gy = TerrainTextures.SampleHeight(sq.Position.X, sq.Position.Z);
+        _mortarRangeRing.Mesh = new TorusMesh
+        {
+            InnerRadius = BattleSim.FrontlineMortarRange - 0.35f,
+            OuterRadius = BattleSim.FrontlineMortarRange,
+            Rings = 48,
+        };
+        _mortarRangeRing.Position = new Vector3(sq.Position.X, gy + 0.25f, sq.Position.Z);
+        _mortarRangeRing.Visible = true;
+    }
+
+    private float _hudTimer;
+    private void TogglePause() => _sim.IsPaused = !_sim.IsPaused;
 
     public override void _Process(double delta)
     {
-        _sim.Step((float)delta);
-        _combatVfx.UpdateFromSim(_sim, (float)delta);
+        float dt = (float)delta;
+        _sim.Step(dt);
+        _combatVfx.UpdateFromSim(_sim, dt);
         foreach (var v in _views)
-            v.Sync(_selectedIds.Contains(v.Squad.Id));
+            v.Sync(_selection.SelectedIds.Contains(v.Squad.Id) || _artilleryCtrl.SelectedBatteryId == v.Squad.Id);
+        _orderOverlay.Sync(_sim, _playerSide, _selection.SelectedIds);
         _field.UpdateObjectiveVisuals();
-        UpdateHud();
+
+        _hudTimer += dt;
+        if (_hudTimer >= 0.1f || _sim.IsPaused)
+        {
+            _hudTimer = 0f;
+            UpdateHud();
+        }
 
         if (_sim.IsFinished && !_endModal.Visible)
         {
-            _endTitle.Text = _sim.Winner == _playerSide ? "Victory!" : "Defeat!";
+            var outcome = _sim.BuildOutcome();
+            int atkAlive = outcome.AttackerSurvivingModels.Sum();
+            int defAlive = outcome.DefenderSurvivingModels.Sum();
+            int atkStart = _sim.Setup.AttackerRegiments.Sum(r => r.ModelCount);
+            int defStart = _sim.Setup.DefenderRegiments.Sum(r => r.ModelCount);
+            string resultWord = _sim.Winner == _playerSide ? "Victory!" : "Defeat!";
+            _endTitle.Text = $"{resultWord} ({outcome.WinReason})\n" +
+                $"Attacker: {atkAlive}/{atkStart} men • {outcome.AttackerMunitionsRemaining} Mun  |  " +
+                $"Defender: {defAlive}/{defStart} men • {outcome.DefenderMunitionsRemaining} Mun";
             _endModal.Visible = true;
         }
     }
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event is InputEventKey key && key.Pressed && !key.Echo)
+        {
+            if (key.Keycode == Key.Escape)
+            {
+                if (_fieldManualModal.Visible)
+                {
+                    _fieldManualModal.Close();
+                    return;
+                }
+                if (_pauseMenuModal.Visible)
+                {
+                    _pauseMenuModal.Close();
+                    OnBattleModalClosed();
+                    return;
+                }
+                if (_ordnancePicker.Visible)
+                {
+                    _ordnancePicker.Visible = false;
+                    return;
+                }
+                if (_armedSpellId is not null || _artilleryCtrl.ArmedMode != ArtilleryFireMode.None || _armedMortar != SquadMortarKind.None)
+                {
+                    _armedSpellId = null;
+                    _vfx.ShowReticle(false, default, 1f);
+                    _artilleryCtrl.CancelMode();
+                    CancelFrontlineMortar();
+                    return;
+                }
+                if (!_endModal.Visible)
+                    OpenBattleModal(() => _pauseMenuModal.Open());
+                return;
+            }
+            if (AnyBattleModalOpen) return;
+            if (key.Keycode == Key.Space)
+            {
+                TogglePause();
+                return;
+            }
+            if (key.Keycode == Key.Q)
+            {
+                ArmFrontlineMortar(SquadMortarKind.HighExplosive);
+                return;
+            }
+            if (key.Keycode == Key.E)
+            {
+                ArmFrontlineMortar(SquadMortarKind.Smoke);
+                return;
+            }
+            if (key.Keycode >= Key.Key1 && key.Keycode <= Key.Key9)
+            {
+                int num = (int)(key.Keycode - Key.Key0);
+                _selection.HandleNumberKey(num, key.CtrlPressed, _sim, _rtsCam);
+                return;
+            }
+        }
+
+        if (AnyBattleModalOpen) return;
+
         if (@event is InputEventMouseButton mb)
         {
+            if (mb.Pressed && GetViewport()?.GuiGetHoveredControl() is not null)
+                return;
+
+            if (mb.Pressed && _ordnancePicker.Visible)
+                _ordnancePicker.Visible = false;
+
+            if (_armedMortar != SquadMortarKind.None)
+            {
+                if (mb.ButtonIndex == MouseButton.Right && mb.Pressed)
+                {
+                    CancelFrontlineMortar();
+                    return;
+                }
+                if (mb.ButtonIndex == MouseButton.Left && mb.Pressed)
+                {
+                    var hit = TerrainRaycaster.RayGround(_rtsCam.Camera, mb.Position);
+                    if (hit.HasValue)
+                    {
+                        foreach (var id in _selection.SelectedIds)
+                            _sim.TryOrderSquadMortar(id, _armedMortar, hit.Value);
+                    }
+                    CancelFrontlineMortar();
+                    return;
+                }
+            }
+
+            if (_artilleryCtrl.HandleMouseButton(mb, _rtsCam.Camera))
+                return;
+
             if (mb.ButtonIndex == MouseButton.Left)
             {
                 if (mb.Pressed && _armedSpellId is not null)
                 {
-                    var hit = RayGround(mb.Position);
+                    var hit = TerrainRaycaster.RayGround(_rtsCam.Camera, mb.Position);
                     if (hit is not null && _sim.TryCastSpell(_playerSide, _armedSpellId, hit.Value))
                     {
                         _armedSpellId = null;
@@ -247,7 +713,15 @@ public partial class BattleScreen : Node3D
                     _dragging = false;
                     _dragEnd = mb.Position;
                     _boxOverlay.QueueRedraw();
-                    HandleLeftSelect();
+                    _selection.HandleClickOrBox(_sim, _playerSide, _rtsCam.Camera, _dragStart, _dragEnd, Input.IsKeyPressed(Key.Shift));
+
+                    // If an artillery battery was clicked, also focus it in ArtilleryController
+                    if (_selection.SelectedIds.Count == 1)
+                    {
+                        var sq = _sim.GetSquad(_selection.SelectedIds.First());
+                        if (sq is not null && sq.Def.Has(UnitTrait.Artillery))
+                            _artilleryCtrl.SelectBattery(sq.Id, ArtilleryFireMode.PointBombardment);
+                    }
                 }
             }
             else if (mb.ButtonIndex == MouseButton.Right)
@@ -255,8 +729,14 @@ public partial class BattleScreen : Node3D
                 if (mb.Pressed)
                 {
                     if (_armedSpellId is not null) { _armedSpellId = null; _vfx.ShowReticle(false, default, 1f); return; }
-                    if (_selectedIds.Count == 0) return;
-                    var hit = RayGround(mb.Position);
+                    var hitArt = PickFriendlyArtilleryAt(mb.Position);
+                    if (hitArt is not null)
+                    {
+                        OpenOrdnancePicker(hitArt.Id, mb.Position);
+                        return;
+                    }
+                    if (_selection.SelectedIds.Count == 0) return;
+                    var hit = TerrainRaycaster.RayGround(_rtsCam.Camera, mb.Position);
                     if (hit is not null)
                     {
                         _rightDragging = true;
@@ -270,28 +750,29 @@ public partial class BattleScreen : Node3D
                     _orderPreview.HidePreview();
                     var deltaGround = _rightDragCurrentGround - _rightDragStartGround;
                     if (deltaGround.Length > 1.2f)
-                    {
-                        var facing = deltaGround.Normalized();
-                        var right = new Vec2(facing.Z, -facing.X);
-                        int i = 0;
-                        foreach (var id in _selectedIds)
-                        {
-                            float offset = (i++ - (_selectedIds.Count - 1) * 0.5f) * 8f;
-                            _sim.IssueMove(id, _rightDragStartGround + right * offset, facing);
-                        }
-                    }
+                        _unitCtrl.IssueFormationDrag(_sim, _selection.SelectedIds, _rightDragStartGround, _rightDragCurrentGround);
                     else
-                    {
-                        HandleRightOrder(mb.Position);
-                    }
+                        _unitCtrl.IssueRightClickOrder(_sim, _playerSide, _rtsCam.Camera, mb.Position, _selection.SelectedIds);
                 }
             }
         }
         else if (@event is InputEventMouseMotion mm)
         {
+            _artilleryCtrl.HandleMouseMotion(mm, _rtsCam.Camera);
+
+            if (_armedMortar != SquadMortarKind.None)
+            {
+                var hit = TerrainRaycaster.RayGround(_rtsCam.Camera, mm.Position);
+                if (hit.HasValue)
+                {
+                    float gy = TerrainTextures.SampleHeight(hit.Value.X, hit.Value.Z);
+                    _mortarReticle.Position = new Vector3(hit.Value.X, gy + 0.28f, hit.Value.Z);
+                    _mortarReticle.Visible = true;
+                }
+            }
             if (_armedSpellId is not null)
             {
-                var hit = RayGround(mm.Position);
+                var hit = TerrainRaycaster.RayGround(_rtsCam.Camera, mm.Position);
                 if (hit is not null) _vfx.ShowReticle(true, hit.Value, SpellBook.Get(_armedSpellId).Radius);
             }
             if (_dragging)
@@ -301,13 +782,16 @@ public partial class BattleScreen : Node3D
             }
             if (_rightDragging)
             {
-                var hit = RayGround(mm.Position);
+                var hit = TerrainRaycaster.RayGround(_rtsCam.Camera, mm.Position);
                 if (hit is not null)
                 {
                     _rightDragCurrentGround = hit.Value;
                     var deltaGround = _rightDragCurrentGround - _rightDragStartGround;
                     if (deltaGround.Length > 1.2f)
-                        _orderPreview.ShowPreview(_rightDragStartGround, deltaGround.Normalized(), Math.Max(6f, _selectedIds.Count * 8f));
+                    {
+                        float spacing = UnitController.ComputeFormationSpacing(deltaGround.Length, _selection.SelectedIds.Count);
+                        _orderPreview.ShowPreview(_rightDragStartGround, deltaGround.Normalized(), Math.Max(6f, _selection.SelectedIds.Count * spacing));
+                    }
                     else
                         _orderPreview.HidePreview();
                 }
@@ -315,90 +799,43 @@ public partial class BattleScreen : Node3D
         }
     }
 
-    private void HandleLeftSelect()
-    {
-        _selectedIds.Clear();
-        bool isBox = _dragStart.DistanceTo(_dragEnd) > 12f;
-        var rect = new Rect2(_dragStart, _dragEnd - _dragStart).Abs();
-
-        if (isBox)
-        {
-            foreach (var sq in _sim.Squads.Where(s => s.Side == _playerSide && s.IsCombatEffective))
-            {
-                var wp = new Vector3(sq.Position.X, 0.8f, sq.Position.Z);
-                if (!_rtsCam.Camera.IsPositionBehind(wp) && rect.HasPoint(_rtsCam.Camera.UnprojectPosition(wp)))
-                    _selectedIds.Add(sq.Id);
-            }
-        }
-        else
-        {
-            var hit = RayGround(_dragEnd);
-            if (hit is not null)
-            {
-                var best = _sim.Squads
-                    .Where(s => s.Side == _playerSide && s.IsCombatEffective && s.Position.DistanceTo(hit.Value) < 5.5f)
-                    .OrderBy(s => s.Position.DistanceTo(hit.Value))
-                    .FirstOrDefault();
-                if (best is not null) _selectedIds.Add(best.Id);
-            }
-        }
-    }
-
-    private void HandleRightOrder(Vector2 screenPos)
-    {
-        if (_selectedIds.Count == 0) return;
-        var hit = RayGround(screenPos);
-        if (hit is null) return;
-
-        var enemy = _sim.Squads
-            .Where(s => s.Side != _playerSide && s.IsAlive && s.Position.DistanceTo(hit.Value) < 5.5f)
-            .OrderBy(s => s.Position.DistanceTo(hit.Value))
-            .FirstOrDefault();
-        if (enemy is not null)
-        {
-            foreach (var id in _selectedIds) _sim.IssueAttack(id, enemy.Id);
-            return;
-        }
-
-        var trench = _sim.Trenches
-            .Where(t => MathF.Abs(t.Center.X - hit.Value.X) <= t.HalfWidth && MathF.Abs(t.Center.Z - hit.Value.Z) < 2.6f)
-            .FirstOrDefault();
-        if (trench is not null && _selectedIds.Count == 1)
-        {
-            _sim.IssueGarrison(_selectedIds.First(), trench.Id);
-            return;
-        }
-
-        int i = 0;
-        foreach (var id in _selectedIds)
-        {
-            float offset = (i++ - (_selectedIds.Count - 1) * 0.5f) * 8f;
-            _sim.IssueMove(id, new Vec2(hit.Value.X + offset, hit.Value.Z));
-        }
-    }
-
-    private Vec2? RayGround(Vector2 screenPos)
-    {
-        var origin = _rtsCam.Camera.ProjectRayOrigin(screenPos);
-        var dir = _rtsCam.Camera.ProjectRayNormal(screenPos);
-        var hit = new Plane(Vector3.Up, 0f).IntersectsRay(origin, dir);
-        return hit is null ? null : new Vec2(hit.Value.X, hit.Value.Z);
-    }
-
     private void OnUnitCardClicked(string squadId)
     {
-        if (!Input.IsKeyPressed(Key.Shift)) _selectedIds.Clear();
-        if (!_selectedIds.Add(squadId) && Input.IsKeyPressed(Key.Shift)) _selectedIds.Remove(squadId);
+        if (!Input.IsKeyPressed(Key.Shift)) _selection.SelectedIds.Clear();
+        if (!_selection.SelectedIds.Add(squadId) && Input.IsKeyPressed(Key.Shift)) _selection.SelectedIds.Remove(squadId);
         var sq = _sim.GetSquad(squadId);
         if (sq is not null && sq.IsAlive) _rtsCam.PanTo(sq.Position.X, sq.Position.Z);
     }
 
     private void UpdateHud()
     {
-        string spd = _sim.SpeedMultiplier == 0f ? "PAUSED" : $"{_sim.SpeedMultiplier:0}x";
+        string spd = _sim.IsPaused ? "PAUSED" : $"{_sim.SpeedMultiplier:0}x";
         int entObj = _sim.Objectives.Count(o => o.Controller == Alliance.Entente);
         int cpObj = _sim.Objectives.Count(o => o.Controller == Alliance.CentralPowers);
-        _topLabel.Text = $"  {_sim.Setup.SectorName}  |  Time {_sim.ElapsedTime:0}s ({spd})  |  Objectives: Entente {entObj} - {cpObj} Central Powers";
+        _topLabel.Text = $"  {_sim.Setup.SectorName}  |  {_sim.ElapsedTime:0}s ({spd})  |  Obj {entObj}-{cpObj}  |  Tickets: Ent {_sim.EntenteTickets:0} - {_sim.CentralTickets:0} CP";
+        _munitionsLabel.Text = $"{_sim.Artillery.GetMunitions(_playerSide)}";
+        _pauseBanner.Visible = _sim.IsPaused && !AnyBattleModalOpen;
+        _playPauseBtn.Text = _sim.IsPaused ? "Play" : "Pause";
+        _playPauseBtn.Icon = IconFactory.Get(_sim.IsPaused ? UiIconId.Play : UiIconId.Pause);
+        _dangerLabel.Visible = _sim.Artillery.IsFriendlyInDangerZone(_sim, _playerSide);
+
+        var mortarSq = GetSelectedMortarSquad();
+        if (mortarSq is not null)
+        {
+            bool cd = mortarSq.MortarCooldown > 0f;
+            _heMortarBtn.Disabled = cd || mortarSq.HeMortarAmmo <= 0;
+            _smokeMortarBtn.Disabled = cd || mortarSq.SmokeMortarAmmo <= 0;
+            _heMortarBtn.Text = cd ? $"HE ({mortarSq.MortarCooldown:0}s)" : $"HE [Q] ({mortarSq.HeMortarAmmo})";
+            _smokeMortarBtn.Text = cd ? $"Smoke ({mortarSq.MortarCooldown:0}s)" : $"Smoke [E] ({mortarSq.SmokeMortarAmmo})";
+        }
+        else
+        {
+            _heMortarBtn.Disabled = true;
+            _smokeMortarBtn.Disabled = true;
+            _heMortarBtn.Text = "HE Mortar [Q]";
+            _smokeMortarBtn.Text = "Smoke [E]";
+        }
+
         float ae = _sim.Aether.Get(_playerSide);
         _aetherLabel.Text = $"Aether: {ae:0}/{AetherPool.MaxAether:0}";
         foreach (var (id, btn) in _spellButtons)
@@ -409,15 +846,23 @@ public partial class BattleScreen : Node3D
             btn.Text = cd > 0f ? $"{sp.Name} ({cd:0}s)" : $"{(_armedSpellId == id ? "▶ " : "")}{sp.Name} ({sp.AetherCost:0}Ae)";
         }
 
-        if (_selectedIds.Count == 1)
+        if (_selection.SelectedIds.Count == 1)
         {
-            var sq = _sim.GetSquad(_selectedIds.First());
+            var sq = _sim.GetSquad(_selection.SelectedIds.First());
             if (sq is not null)
-                _cardLabel.Text = $"{sq.Def.Name}  |  Models {sq.AliveModels}/{sq.Def.ModelCount}  |  HP {sq.TotalHp:0}  |  Morale {sq.Morale:0}/{sq.Def.Morale}  |  Suppression {sq.Suppression:0}%";
+            {
+                string coverTag = sq.CurrentCover switch
+                {
+                    CoverState.Trench => " | IN TRENCH (-70% Arty)",
+                    CoverState.Crater => " | CRATER COVER (-50% Arty)",
+                    _ => "",
+                };
+                _cardLabel.Text = $"{sq.Def.Name} [{sq.Stance}] | {sq.AliveModels}/{sq.Def.ModelCount} | HP {sq.TotalHp:0} | Mor {sq.Morale:0} | Sup {sq.Suppression:0}%{coverTag}";
+            }
         }
-        else if (_selectedIds.Count > 1)
+        else if (_selection.SelectedIds.Count > 1)
         {
-            _cardLabel.Text = $"{_selectedIds.Count} regiments selected — Right-click/drag to position line";
+            _cardLabel.Text = $"{_selection.SelectedIds.Count} squads selected — R-click/drag to move, or choose stance";
         }
 
         foreach (var (id, card) in _unitCards)
@@ -425,10 +870,106 @@ public partial class BattleScreen : Node3D
             var sq = _sim.GetSquad(id);
             if (sq is null || !sq.IsAlive) { card.Visible = false; continue; }
             card.Visible = true;
-            string mark = _selectedIds.Contains(id) ? "▶ " : "";
-            card.Text = $"{mark}{sq.Def.Name}\n{sq.AliveModels}/{sq.Def.ModelCount} | Mor {sq.Morale:0}";
+            string mark = _selection.SelectedIds.Contains(id) ? "▶ " : "";
+            string cov = sq.CurrentCover == CoverState.Trench ? " [TRENCH]" : (sq.CurrentCover == CoverState.Crater ? " [CRATER]" : "");
+            card.Text = $"{mark}{sq.Def.Name}{cov}\nHP {sq.AliveModels}/{sq.Def.ModelCount} | M {sq.Morale:0} | S {sq.Suppression:0}%";
         }
+
+        foreach (var (id, card) in _artilleryCards)
+        {
+            var sq = _sim.GetSquad(id);
+            if (sq is null || !sq.IsAlive) { card.Visible = false; continue; }
+            card.Visible = true;
+            var spec = ArtillerySystem.SpecFor(sq.Def);
+            var st = _sim.Artillery.GetBatteryState(id);
+            string ord = _sim.Artillery.GetLoadedOrdnance(id) == ArtilleryOrdnance.Smoke ? "SMOKE" : "HE";
+            string mark = _artilleryCtrl.SelectedBatteryId == id ? "▶ " : "";
+            string status = st switch
+            {
+                ArtilleryBatteryState.Ready => $"READY ({spec.MunitionsPerSalvo}M)",
+                ArtilleryBatteryState.Firing => "FIRING...",
+                ArtilleryBatteryState.AwaitingResupply => $"RESUPPLYING {_sim.Artillery.GetResupplyProgress(id) * 100f:0}%",
+                ArtilleryBatteryState.Reloading => $"RELOADING {_sim.Artillery.GetResupplyProgress(id) * 100f:0}%",
+                _ => "READY",
+            };
+            card.Text = $"{mark}{spec.BatteryClass} [{ord}]\n{status}";
+        }
+
+        float resCd = _sim.GetReserveCooldown(_playerSide);
+        foreach (var (resId, btn) in _reserveButtons)
+        {
+            var entry = _sim.Reserves.FirstOrDefault(r => r.Id == resId);
+            if (entry is null || entry.Deployed) { btn.Visible = false; continue; }
+            btn.Visible = true;
+            btn.Disabled = resCd > 0f;
+            var def = UnitRoster.Get(entry.UnitId);
+            btn.Text = resCd > 0f ? $"{def.Name} ({resCd:0}s)" : $"+ {def.Name} ({entry.ModelCount})";
+        }
+
         _minimap.QueueRedraw();
+    }
+
+    private SquadState? PickFriendlyArtilleryAt(Vector2 screenPos)
+    {
+        var hit = TerrainRaycaster.RayGround(_rtsCam.Camera, screenPos);
+        foreach (var sq in _sim.Squads)
+        {
+            if (sq.Side != _playerSide || !sq.IsCombatEffective || !sq.Def.Has(UnitTrait.Artillery)) continue;
+            var wp = new Vector3(sq.Position.X, TerrainTextures.SampleHeight(sq.Position.X, sq.Position.Z) + 0.8f, sq.Position.Z);
+            if (!_rtsCam.Camera.IsPositionBehind(wp) && _rtsCam.Camera.UnprojectPosition(wp).DistanceTo(screenPos) <= 34f)
+                return sq;
+            if (hit.HasValue && sq.Position.DistanceTo(hit.Value) <= 3.5f)
+                return sq;
+        }
+        return null;
+    }
+
+    private void OpenOrdnancePicker(string batteryId, Vector2 screenPos)
+    {
+        var sq = _sim.GetSquad(batteryId);
+        if (sq is null || !sq.IsCombatEffective) return;
+        _ordnanceTargetBatteryId = batteryId;
+        var ord = _sim.Artillery.GetLoadedOrdnance(batteryId);
+        _ordnanceTitle.Text = $"{sq.Def.Name} ({(ord == ArtilleryOrdnance.Smoke ? "Smoke" : "HE")})";
+        _ordnancePicker.ResetSize();
+        var vp = GetViewport().GetVisibleRect().Size;
+        float x = Math.Clamp(screenPos.X + 8f, 8f, MathF.Max(8f, vp.X - _ordnancePicker.Size.X - 8f));
+        float y = Math.Clamp(screenPos.Y - _ordnancePicker.Size.Y - 8f, 8f, MathF.Max(8f, vp.Y - _ordnancePicker.Size.Y - 8f));
+        _ordnancePicker.Position = new Vector2(x, y);
+        _ordnancePicker.Visible = true;
+    }
+
+    private void ApplyOrdnanceChoice(ArtilleryOrdnance ord)
+    {
+        if (_ordnanceTargetBatteryId is not null)
+        {
+            _sim.Artillery.SetLoadedOrdnance(_ordnanceTargetBatteryId, ord);
+            _sim.Artillery.SyncBatteryStatusTags(_sim);
+        }
+        _ordnancePicker.Visible = false;
+        UpdateHud();
+    }
+
+    private string DescribeSquadTip(string squadId)
+    {
+        var sq = _sim.GetSquad(squadId);
+        if (sq is null) return "";
+        string cov = sq.CurrentCover switch
+        {
+            CoverState.Trench => "In Trench (-70% artillery dmg, -50% suppression)",
+            CoverState.Crater => "Crater Cover (-50% artillery dmg, -35% suppression)",
+            _ => "Open Ground (100% artillery exposure)",
+        };
+        return $"{sq.Def.Name} [{sq.Stance}] — {sq.AliveModels}/{sq.Def.ModelCount} men. {cov}.";
+    }
+
+    private string DescribeArtilleryTip(string batteryId)
+    {
+        var sq = _sim.GetSquad(batteryId);
+        if (sq is null) return "";
+        var spec = ArtillerySystem.SpecFor(sq.Def);
+        string ord = _sim.Artillery.GetLoadedOrdnance(batteryId) == ArtilleryOrdnance.Smoke ? "Smoke" : "Explosive (HE)";
+        return $"{spec.BatteryClass} [{ord}] — Range {spec.MinRange:0}–{spec.MaxRange:0}m. L-Click to aim, R-Click to switch HE/Smoke.";
     }
 
     private void FinishBattle(bool useWinner)

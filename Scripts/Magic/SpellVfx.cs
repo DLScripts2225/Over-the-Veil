@@ -140,7 +140,7 @@ public partial class SpellVfx : Node3D
             },
         };
         root.AddChild(embers);
-        root.AddChild(BattleParticles.SmokeColumn(new Vector3(0f, 0.2f, 0f), 0.18f));
+        root.AddChild(BattleParticles.SmokeColumn(new Vector3(0f, 0.2f, 0f), SmokeVisualConfig.SpellSmokePeakAlpha));
 
         float total = Math.Max(2.2f, zone.Remaining);
         _effects.Add(new Effect
@@ -170,9 +170,11 @@ public partial class SpellVfx : Node3D
             e.Phase += dt;
             float pulse = 0.8f + 0.2f * MathF.Sin(e.Phase * 5.3f);
             e.Sigil.EmissionEnergy = 0.25f * k * pulse;
+            e.Sigil.Modulate = new Color(e.Sigil.Modulate.R, e.Sigil.Modulate.G, e.Sigil.Modulate.B, k);
             e.Sigil.RotateY(dt * 0.15f);
             e.Light.LightEnergy = 1.4f * k * pulse;
             e.Core.Scale = Vector3.One * Math.Max(0.01f, k * pulse);
+            if (e.Remaining < 0.8f) e.Embers.Emitting = false;
             e.Core.Position = new Vector3(0f, 1.3f + 0.08f * MathF.Sin(e.Phase * 1.7f), 0f);
             if (e.Remaining < 1f) e.Embers.Emitting = false;
         }

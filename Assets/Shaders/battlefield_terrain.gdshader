@@ -36,7 +36,7 @@ void vertex() {
 }
 
 vec3 tri_weights(vec3 n) {
-	vec3 w = pow(abs(n), vec3(triplanar_sharpness));
+	vec3 w = pow(max(abs(n), vec3(1e-4)), vec3(triplanar_sharpness));
 	return w / (w.x + w.y + w.z);
 }
 
@@ -48,16 +48,26 @@ vec3 tri_albedo(sampler2D t, vec3 p, vec3 w, float s) {
 	return c;
 }
 
-// Whiteout-blended triplanar normal (world space).
+// Whiteout-blended triplanar normal (world space); skips negligible axes to cut texture fetches.
 vec3 tri_normal(sampler2D t, vec3 p, vec3 n, vec3 w, float s) {
-	vec3 tx = texture(t, p.zy * s).xyz * 2.0 - 1.0;
+	vec3 accum = vec3(0.0);
+	if (w.x > 0.01) {
+		vec3 tx = texture(t, p.zy * s).xyz * 2.0 - 1.0;
+		tx.xy *= normal_strength;
+		tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x);
+		accum += tx.zyx * w.x;
+	}
 	vec3 ty = texture(t, p.xz * s).xyz * 2.0 - 1.0;
-	vec3 tz = texture(t, p.xy * s).xyz * 2.0 - 1.0;
-	tx.xy *= normal_strength; ty.xy *= normal_strength; tz.xy *= normal_strength;
-	tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x);
+	ty.xy *= normal_strength;
 	ty = vec3(ty.xy + n.xz, abs(ty.z) * n.y);
-	tz = vec3(tz.xy + n.xy, abs(tz.z) * n.z);
-	return normalize(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z);
+	accum += ty.xzy * w.y;
+	if (w.z > 0.01) {
+		vec3 tz = texture(t, p.xy * s).xyz * 2.0 - 1.0;
+		tz.xy *= normal_strength;
+		tz = vec3(tz.xy + n.xy, abs(tz.z) * n.z);
+		accum += tz.xyz * w.z;
+	}
+	return normalize(accum);
 }
 
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }

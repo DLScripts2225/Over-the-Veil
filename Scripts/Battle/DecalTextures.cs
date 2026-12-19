@@ -87,7 +87,7 @@ public static class DecalTextures
         float ring = Band(r, 0.93f, 0.018f, 0.012f) * (MathF.Sin(a * 24f) > -0.3f ? 1f : 0f);
         float inner = Band(r, 0.93f, 0.08f, 0.07f) * 0.18f;
         float alpha = Math.Clamp(ring + inner, 0f, 1f);
-        return new Color(1f, 1f, 1f, alpha);
+        return new Color(alpha, alpha, alpha, alpha);
     });
 
     /// <summary>Soft, lumpy smoke puff for billboard particles.</summary>
@@ -95,7 +95,7 @@ public static class DecalTextures
     {
         float r = MathF.Sqrt(u * u + v * v);
         float n = N(u, v, 4f) * 0.6f + N(u, v, 11f) * 0.4f;
-        float a = (1f - TerrainField.SmoothStep(0.25f, 1f, r + (n - 0.5f) * 0.5f)) * (0.5f + 0.5f * n);
+        float a = (1f - TerrainField.SmoothStep(0.18f, 0.92f, r + (n - 0.5f) * 0.48f)) * (0.42f + 0.58f * n);
         return new Color(1f, 1f, 1f, Math.Clamp(a, 0f, 1f));
     });
 
@@ -105,5 +105,39 @@ public static class DecalTextures
         float r = MathF.Sqrt(u * u + v * v);
         float a = MathF.Pow(Math.Clamp(1f - r, 0f, 1f), 2.2f);
         return new Color(1f, 1f, 1f, a);
+    });
+
+    /// <summary>Scorched mud pit and torn earth rim for dynamic artillery shell craters.</summary>
+    public static Texture2D CraterAlbedo() => Make("crater_albedo", 256, (u, v) =>
+    {
+        float r = MathF.Sqrt(u * u + v * v);
+        float n1 = N(u, v, 5.5f), n2 = N(u, v, 19f);
+        float rn = r + (n1 - 0.5f) * 0.14f + (n2 - 0.5f) * 0.05f;
+        float alpha = (1f - TerrainField.SmoothStep(0.62f, 0.98f, rn)) * (0.78f + 0.22f * n2);
+        float pit = 1f - TerrainField.SmoothStep(0.18f, 0.52f, rn);
+        float rim = Band(rn, 0.56f, 0.16f, 0.10f);
+        float shade = 0.045f + 0.09f * (1f - pit) + rim * 0.055f + (n2 - 0.5f) * 0.04f;
+        return new Color(shade * 1.15f, shade * 0.94f, shade * 0.76f, Math.Clamp(alpha, 0f, 1f));
+    });
+
+    /// <summary>Tangent-space normal map for a concave shell crater bowl and raised lip.</summary>
+    public static Texture2D CraterNormal() => Make("crater_normal", 256, (u, v) =>
+    {
+        static float H(float x, float y)
+        {
+            float r = MathF.Sqrt(x * x + y * y);
+            float n = N(x, y, 7f) * 0.06f + N(x, y, 22f) * 0.025f;
+            float bowl = -0.55f * (1f - TerrainField.SmoothStep(0.05f, 0.52f, r));
+            float lip = 0.22f * Band(r, 0.56f, 0.16f, 0.12f);
+            return bowl + lip + n * (1f - TerrainField.SmoothStep(0.65f, 0.98f, r));
+        }
+
+        const float eps = 0.015f;
+        float dhdu = (H(u + eps, v) - H(u - eps, v)) / (2f * eps);
+        float dhdv = (H(u, v + eps) - H(u, v - eps)) / (2f * eps);
+        var nrm = new Vector3(-dhdu * 0.75f, -dhdv * 0.75f, 1f).Normalized();
+        float r0 = MathF.Sqrt(u * u + v * v);
+        float alpha = 1f - TerrainField.SmoothStep(0.68f, 0.98f, r0);
+        return new Color(nrm.X * 0.5f + 0.5f, nrm.Y * 0.5f + 0.5f, nrm.Z * 0.5f + 0.5f, alpha);
     });
 }

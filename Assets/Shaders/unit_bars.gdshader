@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_opaque;
+render_mode unshaded, cull_disabled, depth_draw_opaque, depth_test_disabled;
 
 uniform float hp_ratio : hint_range(0.0, 1.0) = 1.0;
 uniform float morale_ratio : hint_range(0.0, 1.0) = 1.0;
@@ -35,7 +35,8 @@ void fragment() {
     }
     // Middle band: Morale (parchment-gold or pulsing crimson when routed)
     else if (y > 0.36 && y < 0.60 && inX > 0.5) {
-        vec3 mCol = is_routed ? vec3(0.88, 0.18, 0.22) : mix(side_color.rgb, vec3(0.92, 0.84, 0.54), 0.55);
+        float pulse = 0.72 + 0.28 * sin(TIME * 7.5);
+        vec3 mCol = is_routed ? vec3(0.95, 0.18, 0.22) * pulse : mix(side_color.rgb, vec3(0.92, 0.84, 0.54), 0.55);
         col = fillX <= morale_ratio ? mCol : vec3(0.16, 0.16, 0.17);
     }
     // Bottom band: Suppression (burnt orange)

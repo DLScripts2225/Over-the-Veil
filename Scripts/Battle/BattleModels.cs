@@ -13,7 +13,42 @@ public readonly record struct Vec2(float X, float Z)
     public float DistanceTo(Vec2 o) => (this - o).Length;
 }
 
-public enum OrderKind { Hold, Move, Attack, Garrison }
+public enum OrderKind { Hold, Move, Attack, Garrison, Assault }
+
+public enum UnitStance { Standard, HoldFire, DugIn, Charge, FallBack }
+
+public enum SquadMortarKind { None, HighExplosive, Smoke }
+
+public enum CoverState { Open, Crater, Trench }
+
+public sealed record QueuedMortarOrder(SquadMortarKind Kind, Vec2 TargetPos);
+
+public sealed record PendingMortarImpact(
+    Vec2 TargetPos,
+    SquadMortarKind Kind,
+    float Remaining,
+    float Radius);
+
+public sealed record PendingSpellOrder(Alliance Side, string SpellId, Vec2 Center);
+
+public readonly record struct DynamicCraterEntry(float X, float Z, float Radius, float Depth);
+
+public sealed class ReserveEntry
+{
+    public string Id { get; }
+    public Alliance Side { get; }
+    public string UnitId { get; }
+    public int ModelCount { get; }
+    public bool Deployed { get; set; }
+
+    public ReserveEntry(string id, Alliance side, string unitId, int modelCount)
+    {
+        Id = id;
+        Side = side;
+        UnitId = unitId;
+        ModelCount = modelCount;
+    }
+}
 
 public sealed class TrenchSegment
 {
@@ -58,8 +93,11 @@ public sealed class SquadState
 
     public Vec2 Position { get; set; }
     public Vec2 Facing { get; set; }
+    public float CurrentSpeed { get; set; }
+    public Vec2 Velocity { get; set; }
     public Vec2 TargetPos { get; set; }
     public OrderKind Order { get; set; } = OrderKind.Hold;
+    public UnitStance Stance { get; set; } = UnitStance.Standard;
     public string? TargetSquadId { get; set; }
     public string? GarrisonTrenchId { get; set; }
 
@@ -75,13 +113,23 @@ public sealed class SquadState
     public float ConcealedTimer { get; set; }
     public float HexSurgeTimer { get; set; }
     public float CorrodedTimer { get; set; }
+    public float BlindedTimer { get; set; }
+    public int HeMortarAmmo { get; set; }
+    public int SmokeMortarAmmo { get; set; }
+    public float MortarCooldown { get; set; }
+    public QueuedMortarOrder? PendingMortar { get; set; }
+
+    public bool HasFrontlineMortar => !Def.Has(UnitTrait.Artillery) && !Def.Has(UnitTrait.Armored) && !Def.Has(UnitTrait.ColossusTerror);
 
     public bool IsAlive => AliveModels > 0;
     public bool IsCombatEffective => IsAlive && !IsRouted;
+    public bool IsPinned => Suppression >= 85f && HexSurgeTimer <= 0f;
     public bool IsInTrench => GarrisonTrenchId is not null;
     public bool IsStationary => Order == OrderKind.Hold || (Order == OrderKind.Garrison && Position.DistanceTo(TargetPos) <= 0.4f);
     public bool FlankAssigned { get; set; }
     public bool IsConcealed => ConcealedTimer > 0f || (Def.Has(UnitTrait.ShroudStep) && Suppression < 35f);
+    public CoverState CurrentCover { get; set; } = CoverState.Open;
+    public string ArtilleryStatusTag { get; set; } = "";
 
     public SquadState(string id, int specIndex, Alliance side, UnitDefinition def, int models, Vec2 pos, Vec2 facing)
     {
@@ -95,6 +143,11 @@ public sealed class SquadState
         Position = pos;
         TargetPos = pos;
         Facing = facing;
+        if (HasFrontlineMortar)
+        {
+            HeMortarAmmo = 3;
+            SmokeMortarAmmo = 3;
+        }
     }
 
     public float TotalHp => AliveModels <= 0 ? 0f : (AliveModels - 1) * Def.HpPerModel + CurrentModelHp;

@@ -16,7 +16,9 @@ uniform float wool_roughness = 0.94;
 uniform float sheen = 0.22;        // wool fuzz rim
 
 varying vec3 obj_pos;
-varying vec3 world_pos;
+varying float inst_seed;
+
+float hash1(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453123); }
 
 float hash3(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -36,11 +38,11 @@ float vnoise(vec3 x) {
 
 void vertex() {
 	obj_pos = VERTEX;
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	inst_seed = hash1(float(INSTANCE_ID) + 1.0);
 }
 
 void fragment() {
-	vec3 inst = floor(world_pos * 0.9) * 0.13; // coarse per-soldier offset
+	vec3 inst = vec3(inst_seed * 13.7, inst_seed * 7.3, inst_seed * 21.1); // stable per-soldier seed (no walking pop)
 	float n1 = vnoise(obj_pos * 7.0 + inst);
 	float n2 = vnoise(obj_pos * 26.0 + inst * 3.1);
 	float line = mud_height * (0.75 + 0.5 * vnoise(inst + 1.7)) + (n1 - 0.5) * 0.18 + (n2 - 0.5) * 0.05;
@@ -59,16 +61,25 @@ void fragment() {
 	ALBEDO = mix(wool, mud_c, mud);
 	ROUGHNESS = mix(wool_roughness, mix(0.78, 0.32, wet), mud);
 	SPECULAR = mix(0.3, 0.5, mud * wet);
-	RIM = sheen * (1.0 - mud);
-	RIM_TINT = 0.6;
+	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float fresnel = 1.0 - ndv;
+	RIM = mix(0.18, sheen, 1.0 - mud) + 0.12 * (fresnel * fresnel);
+	RIM_TINT = 0.72;
 
-	// Derivative bump: fibres plus raised mud crust; faded with distance to avoid shimmer.
-	float h = fib * 0.0012 * fiber_bump + caked * 0.0015 * n2; // splatter stays flat: hard edges would spike the normals
-	float fade = 1.0 - smoothstep(4.0, 16.0, length(VERTEX));
-	vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
-	vec3 r1 = cross(dpdy, NORMAL), r2 = cross(NORMAL, dpdx);
-	float det = dot(dpdx, r1);
-	vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-	vec3 bumped = abs(det) > 1e-14 ? normalize(abs(det) * NORMAL - grad) : NORMAL;
-	NORMAL = normalize(mix(NORMAL, bumped, fade));
+	// Derivative bump: fibres plus raised mud crust; faded with distance and guarded against NaN/degenerate triangles.
+	float fade = 1.0 - smoothstep(4.0, 14.0, length(VERTEX));
+	if (fade > 0.001) {
+		float h = fib * 0.0012 * fiber_bump + caked * 0.0015 * n2; // splatter stays flat: hard edges would spike the normals
+		vec3 dpdx = dFdx(VERTEX), dpdy = dFdy(VERTEX);
+		vec3 r1 = cross(dpdy, NORMAL), r2 = cross(NORMAL, dpdx);
+		float det = dot(dpdx, r1);
+		if (abs(det) > 1e-8) {
+			vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+			vec3 candidate = abs(det) * NORMAL - grad;
+			float len_sq = dot(candidate, candidate);
+			if (len_sq > 1e-10) {
+				NORMAL = normalize(mix(NORMAL, candidate * inversesqrt(len_sq), fade));
+			}
+		}
+	}
 }

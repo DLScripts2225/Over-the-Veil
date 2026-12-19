@@ -1,0 +1,296 @@
+namespace OverTheVeil.Battle;
+
+using OverTheVeil.Core;
+
+public enum BattlefieldArchetype { ContestedRidge, ShatteredWoodline, ShellHoleBog, FortifiedRedoubt }
+
+public readonly record struct HillFeature(float X, float Z, float RadiusX, float RadiusZ, float Height, float RotationRad = 0f);
+public readonly record struct WoodCluster(float X, float Z, float Radius, int TreeCount, int LogCount);
+public readonly record struct PillboxDef(float X, float Z, float YawRad, float Width, float Depth);
+public readonly record struct WireGap(float X, float Z, float HalfWidth);
+public readonly record struct ObjectiveSpec(string Id, string Name, Vec2 Position);
+public readonly record struct TrenchGarrisonSpec(string Id, Alliance Side, Vec2 Center, float HalfWidth);
+
+/// <summary>
+/// Deterministic, seeded procedural WWI trench battlefield layout generator.
+/// Produces distinct height archetypes, asymmetric curved zigzag fire trenches,
+/// communication/sap trenches, wire breach lanes, wood clusters, pillboxes, craters,
+/// and synced objective/garrison coordinates.
+/// </summary>
+public sealed class BattlefieldLayout
+{
+    public int Seed { get; }
+    public BattlefieldArchetype Archetype { get; }
+    public TrenchLine[] FireLines { get; }
+    public TrenchLine[] AuxLines { get; }
+    public TerrainField.Crater[] Craters { get; }
+    public HillFeature[] Hills { get; }
+    public WoodCluster[] WoodClusters { get; }
+    public PillboxDef[] Pillboxes { get; }
+    public WireGap[] WireGaps { get; }
+    public ObjectiveSpec[] Objectives { get; }
+    public TrenchGarrisonSpec[] Garrisons { get; }
+    public float WetnessBoost { get; }
+    public float PuddleBoost { get; }
+    public float RuinDensity { get; }
+
+    private BattlefieldLayout(
+        int seed,
+        BattlefieldArchetype archetype,
+        TrenchLine[] fireLines,
+        TrenchLine[] auxLines,
+        TerrainField.Crater[] craters,
+        HillFeature[] hills,
+        WoodCluster[] woodClusters,
+        PillboxDef[] pillboxes,
+        WireGap[] wireGaps,
+        ObjectiveSpec[] objectives,
+        TrenchGarrisonSpec[] garrisons,
+        float wetnessBoost,
+        float puddleBoost,
+        float ruinDensity)
+    {
+        Seed = seed;
+        Archetype = archetype;
+        FireLines = fireLines;
+        AuxLines = auxLines;
+        Craters = craters;
+        Hills = hills;
+        WoodClusters = woodClusters;
+        Pillboxes = pillboxes;
+        WireGaps = wireGaps;
+        Objectives = objectives;
+        Garrisons = garrisons;
+        WetnessBoost = wetnessBoost;
+        PuddleBoost = puddleBoost;
+        RuinDensity = ruinDensity;
+    }
+
+    public static BattlefieldLayout Generate(
+        int seed,
+        string sectorId,
+        string terrainType,
+        int defenderFortLevel = 0,
+        Alliance defenderAlliance = Alliance.CentralPowers)
+    {
+        int effectiveSeed = seed != 0 ? seed : HashSectorSeed(sectorId, terrainType);
+        var rng = new Random(effectiveSeed);
+
+        BattlefieldArchetype arch = terrainType switch
+        {
+            "hills" or "mountain" => BattlefieldArchetype.ContestedRidge,
+            "forest" => BattlefieldArchetype.ShatteredWoodline,
+            _ => (BattlefieldArchetype)(Math.Abs(effectiveSeed) % 4),
+        };
+
+        float entSkew = (float)(rng.NextDouble() * 3.0 - 1.5);
+        float cpSkew = (float)(rng.NextDouble() * 3.0 - 1.5);
+        float waveAmp = arch switch
+        {
+            BattlefieldArchetype.ContestedRidge => 2.6f,
+            BattlefieldArchetype.FortifiedRedoubt => 2.1f,
+            BattlefieldArchetype.ShatteredWoodline => 1.8f,
+            _ => 1.5f,
+        };
+        float phaseA = (float)(rng.NextDouble() * MathF.Tau);
+        float phaseB = (float)(rng.NextDouble() * MathF.Tau);
+        float salientDir = rng.NextDouble() < 0.5 ? 1f : -1f;
+
+        float CurveEnt(float x) => salientDir * waveAmp * MathF.Sin(x * 0.062f + phaseA) + 0.6f * MathF.Cos(x * 0.13f + phaseB);
+        float CurveCp(float x) => -salientDir * waveAmp * MathF.Sin(x * 0.058f + phaseB) + 0.6f * MathF.Cos(x * 0.11f + phaseA);
+
+        float? entGap = arch == BattlefieldArchetype.ShatteredWoodline ? (float)(rng.NextDouble() * 14f - 7f) : null;
+        float? cpGap = arch == BattlefieldArchetype.ShellHoleBog ? (float)(rng.NextDouble() * 14f - 7f) : null;
+
+        var entRear = TrenchLine.BuildCurvedFireLine(-28.5f + entSkew * 0.4f, 1f, 46f, 3.6f, 2.0f, 0.85f, 0.2f, x => CurveEnt(x) * 0.45f);
+        var entFront = TrenchLine.BuildCurvedFireLine(-15.5f + entSkew * 0.6f, 1f, 46f, 3.5f, 2.0f, 0.88f, 0.0f, CurveEnt, entGap, entGap + 4.5f);
+        var cpFront = TrenchLine.BuildCurvedFireLine(15.5f + cpSkew * 0.6f, -1f, 46f, 3.5f, 2.0f, 0.88f, 0.4f, CurveCp, cpGap, cpGap + 4.5f);
+        var cpRear = TrenchLine.BuildCurvedFireLine(28.5f + cpSkew * 0.4f, -1f, 46f, 3.6f, 2.0f, 0.85f, 0.6f, x => CurveCp(x) * 0.45f);
+        var fireLines = new[] { entRear, entFront, cpFront, cpRear };
+
+        // Communication trenches linking rear <-> front + forward sap trenches jutting into No Man's Land
+        var aux = new List<TrenchLine>();
+        float[] commXs = { -20f + (float)(rng.NextDouble() * 6f - 3f), 0f + (float)(rng.NextDouble() * 6f - 3f), 20f + (float)(rng.NextDouble() * 6f - 3f) };
+        foreach (float cx in commXs)
+        {
+            aux.Add(TrenchLine.BuildConnectorLine(cx, entRear.CenterZ(cx), cx + (float)(rng.NextDouble() * 3f - 1.5f), entFront.CenterZ(cx), TrenchKind.Communication, 0.7f, 3.2f));
+            aux.Add(TrenchLine.BuildConnectorLine(cx, cpRear.CenterZ(cx), cx + (float)(rng.NextDouble() * 3f - 1.5f), cpFront.CenterZ(cx), TrenchKind.Communication, 0.7f, 3.2f));
+        }
+
+        float sapX1 = (float)(rng.NextDouble() * 18f - 9f);
+        float sapX2 = (float)(rng.NextDouble() * 18f - 9f);
+        aux.Add(TrenchLine.BuildConnectorLine(sapX1, entFront.CenterZ(sapX1), sapX1 + salientDir * 2.5f, entFront.CenterZ(sapX1) + 7.5f, TrenchKind.Sap, 0.55f, 2.6f));
+        aux.Add(TrenchLine.BuildConnectorLine(sapX2, cpFront.CenterZ(sapX2), sapX2 - salientDir * 2.5f, cpFront.CenterZ(sapX2) - 7.5f, TrenchKind.Sap, 0.55f, 2.6f));
+
+        var hills = new List<HillFeature>();
+        var woods = new List<WoodCluster>();
+        var pillboxes = new List<PillboxDef>();
+        var objectives = new List<ObjectiveSpec>();
+        float wetness = 0f, puddle = 0f, ruinDensity = 1.0f;
+        int nmlCraters = 70;
+
+        switch (arch)
+        {
+            case BattlefieldArchetype.ContestedRidge:
+            {
+                float ridgeX = (float)(rng.NextDouble() * 16f - 8f);
+                float ridgeRot = (float)(rng.NextDouble() * 0.45f - 0.22f);
+                hills.Add(new HillFeature(ridgeX, 0f, 18f, 7.5f, 2.95f, ridgeRot));
+                hills.Add(new HillFeature(-24f, -3f, 10f, 6.5f, 1.85f, 0.2f));
+                hills.Add(new HillFeature(25f, 3f, 11f, 6.5f, 2.1f, -0.25f));
+                woods.Add(new WoodCluster(-44f, 4f, 13f, 28, 6));
+                woods.Add(new WoodCluster(44f, -6f, 13f, 28, 6));
+                objectives.Add(new ObjectiveSpec("obj_west", "Chalk Spur", new Vec2(-23f, -2.5f)));
+                objectives.Add(new ObjectiveSpec("obj_center", "Ridge Crest", new Vec2(ridgeX, 0f)));
+                objectives.Add(new ObjectiveSpec("obj_east", "Sunken Ravine", new Vec2(23f, 3.0f)));
+                ruinDensity = 0.7f;
+                nmlCraters = 64;
+                break;
+            }
+            case BattlefieldArchetype.ShatteredWoodline:
+            {
+                hills.Add(new HillFeature(-14f, 2f, 14f, 9f, 1.25f, 0.15f));
+                hills.Add(new HillFeature(16f, -2f, 13f, 8f, 1.15f, -0.18f));
+                woods.Add(new WoodCluster(-24f, 0f, 9.5f, 32, 9));
+                woods.Add(new WoodCluster(24f, 1f, 10f, 34, 10));
+                woods.Add(new WoodCluster(-42f, -14f, 12f, 28, 6));
+                woods.Add(new WoodCluster(42f, 12f, 12f, 28, 6));
+                woods.Add(new WoodCluster(-3f, -1f, 5.5f, 12, 5));
+                objectives.Add(new ObjectiveSpec("obj_west", "Delville Copse", new Vec2(-22f, 1.2f)));
+                objectives.Add(new ObjectiveSpec("obj_center", "Shattered Glade", new Vec2(0f, -1.8f)));
+                objectives.Add(new ObjectiveSpec("obj_east", "Timber Strongpoint", new Vec2(22f, 2.0f)));
+                ruinDensity = 0.6f;
+                nmlCraters = 58;
+                break;
+            }
+            case BattlefieldArchetype.ShellHoleBog:
+            {
+                // Low flooded flats with two narrow raised dry causeways
+                hills.Add(new HillFeature(-10f, 0f, 3.8f, 14f, 0.85f, 0.14f));
+                hills.Add(new HillFeature(12f, 0f, 3.8f, 14f, 0.85f, -0.14f));
+                woods.Add(new WoodCluster(-45f, 2f, 11f, 16, 5));
+                woods.Add(new WoodCluster(45f, -4f, 11f, 16, 5));
+                objectives.Add(new ObjectiveSpec("obj_west", "Drowned Crater", new Vec2(-21f, 2.5f)));
+                objectives.Add(new ObjectiveSpec("obj_center", "Duckboard Causeway", new Vec2(0f, 0.8f)));
+                objectives.Add(new ObjectiveSpec("obj_east", "Bog Redoubt", new Vec2(21f, -2.5f)));
+                wetness = 1.45f;
+                puddle = 0.42f;
+                ruinDensity = 0.8f;
+                nmlCraters = 115;
+                break;
+            }
+            default: // FortifiedRedoubt
+            {
+                // Sunken road trough across No Man's Land + reinforced concrete pillboxes
+                hills.Add(new HillFeature(0f, 0f, 28f, 3.6f, -0.75f, 0.08f));
+                hills.Add(new HillFeature(-19f, 5f, 9f, 6f, 1.35f));
+                hills.Add(new HillFeature(19f, -5f, 9f, 6f, 1.35f));
+                float defZ = defenderAlliance == Alliance.Entente ? -9f : 9f;
+                pillboxes.Add(new PillboxDef(-20f, defZ * 0.55f, defenderAlliance == Alliance.Entente ? 0f : MathF.PI, 4.2f, 3.0f));
+                pillboxes.Add(new PillboxDef(0f, defZ * 0.25f, defenderAlliance == Alliance.Entente ? 0f : MathF.PI, 4.8f, 3.4f));
+                pillboxes.Add(new PillboxDef(20f, defZ * 0.55f, defenderAlliance == Alliance.Entente ? 0f : MathF.PI, 4.2f, 3.0f));
+                pillboxes.Add(new PillboxDef(-10f, -defZ * 0.75f, defenderAlliance == Alliance.Entente ? MathF.PI : 0f, 3.8f, 2.8f));
+                if (defenderFortLevel > 0)
+                    pillboxes.Add(new PillboxDef(10f, defZ * 0.8f, defenderAlliance == Alliance.Entente ? 0f : MathF.PI, 4.0f, 2.8f));
+                woods.Add(new WoodCluster(-46f, 0f, 11f, 18, 5));
+                woods.Add(new WoodCluster(46f, 0f, 11f, 18, 5));
+                objectives.Add(new ObjectiveSpec("obj_west", "West Blockhouse", new Vec2(-21f, 3.2f)));
+                objectives.Add(new ObjectiveSpec("obj_center", "Sunken Road", new Vec2(0f, 0f)));
+                objectives.Add(new ObjectiveSpec("obj_east", "Concrete Redoubt", new Vec2(21f, -3.2f)));
+                ruinDensity = 1.9f;
+                nmlCraters = 78;
+                break;
+            }
+        }
+
+        // Build seeded craters clear of all fire trenches
+        var craters = new List<TerrainField.Crater>();
+        if (arch == BattlefieldArchetype.ShellHoleBog)
+            craters.Add(new TerrainField.Crater(-21f, 2.5f, 4.8f, 1.35f));
+        else
+            craters.Add(new TerrainField.Crater(objectives[0].Position.X - 1.5f, objectives[0].Position.Z + 2.8f, 4.1f, 1.15f));
+
+        bool ClearOfFireTrenches(float x, float z, float r)
+        {
+            foreach (var l in fireLines)
+            {
+                if (z < l.MinZ - r * 1.5f - 2.6f || z > l.MaxZ + r * 1.5f + 2.6f) continue;
+                var (d, _) = l.Query(x, z);
+                if (d < r * 1.4f + TrenchLines.TopHalfWidth + 1.5f) return false;
+            }
+            return true;
+        }
+
+        int guard = 0;
+        while (craters.Count < nmlCraters && guard++ < 4000)
+        {
+            float x = (float)(rng.NextDouble() * 100.0 - 50.0);
+            float z = (float)(rng.NextDouble() * 24.0 - 12.0);
+            float r = (float)(1.05 + rng.NextDouble() * rng.NextDouble() * (arch == BattlefieldArchetype.ShellHoleBog ? 4.0 : 3.2));
+            if (!ClearOfFireTrenches(x, z, r)) continue;
+            craters.Add(new TerrainField.Crater(x, z, r, r * (0.20f + (float)rng.NextDouble() * 0.16f)));
+        }
+        guard = 0;
+        int totalCraters = nmlCraters + 45;
+        while (craters.Count < totalCraters && guard++ < 3000)
+        {
+            float x = (float)(rng.NextDouble() * 120.0 - 60.0);
+            float z = (float)(rng.NextDouble() * 110.0 - 55.0);
+            float r = (float)(0.8 + rng.NextDouble() * 2.0);
+            if (!ClearOfFireTrenches(x, z, r)) continue;
+            craters.Add(new TerrainField.Crater(x, z, r, r * (0.16f + (float)rng.NextDouble() * 0.12f)));
+        }
+
+        // Build barbed-wire breach gaps (2-3 per fire line) so lanes open naturally
+        var gaps = new List<WireGap>();
+        foreach (var line in fireLines)
+        {
+            int count = Math.Abs(line.BaseZ) < 20f ? 3 : 2;
+            for (int g = 0; g < count; g++)
+            {
+                float gx = -32f + g * (64f / Math.Max(1, count - 1)) + (float)(rng.NextDouble() * 8f - 4f);
+                float gz = line.CenterZ(gx) + line.FrontDir * 5.6f;
+                gaps.Add(new WireGap(gx, gz, 3.8f));
+            }
+        }
+
+        // Synced garrison points sitting directly on each curved fire trench floor
+        var garrisons = new List<TrenchGarrisonSpec>();
+        float[] gxSlots = { -22f, 0f, 22f };
+        int gIdx = 0;
+        foreach (var line in new[] { entRear, entFront })
+            foreach (float gx in gxSlots)
+                garrisons.Add(new TrenchGarrisonSpec($"tr_ent_{gIdx++}", Alliance.Entente, new Vec2(gx, line.CenterZ(gx)), 6.0f));
+        gIdx = 0;
+        foreach (var line in new[] { cpRear, cpFront })
+            foreach (float gx in gxSlots)
+                garrisons.Add(new TrenchGarrisonSpec($"tr_cp_{gIdx++}", Alliance.CentralPowers, new Vec2(gx, line.CenterZ(gx)), 6.0f));
+
+        return new BattlefieldLayout(
+            effectiveSeed,
+            arch,
+            fireLines,
+            aux.ToArray(),
+            craters.ToArray(),
+            hills.ToArray(),
+            woods.ToArray(),
+            pillboxes.ToArray(),
+            gaps.ToArray(),
+            objectives.ToArray(),
+            garrisons.ToArray(),
+            wetness,
+            puddle,
+            ruinDensity);
+    }
+
+    private static int HashSectorSeed(string sectorId, string terrainType)
+    {
+        unchecked
+        {
+            int h = 1917;
+            foreach (char c in sectorId ?? "verdun") h = h * 31 + c;
+            foreach (char c in terrainType ?? "plains") h = h * 31 + c;
+            return h == 0 ? 1917 : Math.Abs(h);
+        }
+    }
+}

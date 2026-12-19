@@ -5,14 +5,26 @@ using OverTheVeil.UI;
 
 namespace OverTheVeil.Campaign;
 
-/// <summary>Phase 2 campaign screen: 3D war-room map + HUD, recruitment, and pre-battle modal.</summary>
+/// <summary>
+/// 1914 European Campaign screen: seamless strategic/tactical map, 5-resource + Aether HUD,
+/// top-right minimap, free-roam army controller, bottom Province/City panel, and Battle Engagement modal.
+/// </summary>
 public partial class CampaignScreen : Node3D
 {
     private CampaignSim _sim = null!;
     private CampaignView _view = null!;
-    private string? _selectedArmyId;
+    private CampaignArmyController _armyCtrl = null!;
+    private CampaignMinimap _minimap = null!;
+    private ProvincePanelHud _provinceHud = null!;
+    private readonly CampaignSelectionState _selection = new();
 
-    private Label _resourceLabel = null!;
+    private Label _turnBadge = null!;
+    private Label _treasuryVal = null!;
+    private Label _foodVal = null!;
+    private Label _coalVal = null!;
+    private Label _munitionsVal = null!;
+    private Label _manpowerVal = null!;
+    private Label _aetherVal = null!;
     private Label _logLabel = null!;
     private PanelContainer _armyPanel = null!;
     private VBoxContainer _armyBox = null!;
@@ -22,19 +34,61 @@ public partial class CampaignScreen : Node3D
     private PanelContainer _endCampaignModal = null!;
     private Label _endCampaignTitle = null!;
     private Label _endCampaignSummary = null!;
+    private QuickStartModal _quickStartModal = null!;
+    private PauseMenuModal _pauseMenuModal = null!;
+    private FieldManualModal _fieldManualModal = null!;
+    private PanelContainer _oddsCard = null!;
+    private Label _oddsTitle = null!;
+    private Label _oddsDetail = null!;
+    private UiKit.HoverTooltipCard _hoverCard = null!;
+
+    private bool AnyModalOpen =>
+        _quickStartModal.Visible ||
+        _pauseMenuModal.Visible ||
+        _fieldManualModal.Visible ||
+        _battleModal.Visible ||
+        _endCampaignModal.Visible;
 
     public override void _Ready()
     {
         _sim = GameStateNode.Instance.EnsureCampaign();
-        _selectedArmyId = _sim.Armies.FirstOrDefault(a => a.Owner == GameStateNode.Instance.State.PlayerAlliance)?.Id;
         Audio.AudioManager.PlayAmbient(Audio.SoundIds.AmbientWarRoom);
 
         _view = new CampaignView();
-        _view.SectorClicked += OnSectorClicked;
+        _view.CityClicked += OnCityClicked;
+        _view.ArmyClicked += OnArmyClicked;
+        _view.EmptyTerrainClicked += OnEmptyTerrainClicked;
+        _view.ArmyRightClicked += OnArmyRightClicked;
+        _view.CityRightClicked += OnCityRightClicked;
+        _view.TerrainHovered += OnTerrainHovered;
+        _view.TerrainRightClicked += OnTerrainRightClicked;
         AddChild(_view);
 
+        _armyCtrl = new CampaignArmyController { Name = "ArmyController" };
+        _armyCtrl.Initialize(_view, _sim.Nav);
+        _armyCtrl.SetSim(_sim);
+        _view.OverlayRoot.AddChild(_armyCtrl);
+
         BuildHud();
+        _provinceHud.Closed += OnProvinceClosed;
+        _minimap.SetPoliticalTexture(_view.Terrain.PoliticalTexture);
         RefreshAll();
+
+        var cmdArgs = OS.GetCmdlineUserArgs();
+        bool isCaptureRun = cmdArgs.Contains("--capture-screenshots")
+            || cmdArgs.Contains("--capture-battle-video")
+            || cmdArgs.Contains("--capture-showcase-video")
+            || cmdArgs.Contains("--capture-playtest-review")
+            || cmdArgs.Contains("--capture-extended-showcase")
+            || cmdArgs.Contains("--capture-procedural-review")
+            || cmdArgs.Contains("--capture-full-game-showcase");
+
+        if (!GameStateNode.Instance.State.QuickStartShown && !isCaptureRun)
+        {
+            GameStateNode.Instance.State.QuickStartShown = true;
+            _quickStartModal.Open();
+        }
+        SyncModalInputState();
     }
 
     private void BuildHud()
@@ -42,84 +96,128 @@ public partial class CampaignScreen : Node3D
         var hud = new CanvasLayer();
         AddChild(hud);
 
-        // Top bar
-        var topPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 56) };
+        // Top bar: Nation/Turn + 6 Icon Resource Pills + Help / Menu / End Turn (Save/Load/Mute moved to Menu)
+        var topPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 52) };
         topPanel.SetAnchorsPreset(Control.LayoutPreset.TopWide);
+        UiKit.StylePanel(topPanel, brassAccent: false, padH: 10, padV: 6);
         hud.AddChild(topPanel);
 
         var topRow = new HBoxContainer();
-        topRow.AddThemeConstantOverride("separation", 18);
+        topRow.AddThemeConstantOverride("separation", 8);
         topPanel.AddChild(topRow);
 
-        _resourceLabel = UiKit.MakeLabel("", 20, UiKit.Parchment, HorizontalAlignment.Left);
-        _resourceLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        topRow.AddChild(_resourceLabel);
+        _turnBadge = UiKit.MakeLabel("", 14, UiKit.Parchment, HorizontalAlignment.Left);
+        _turnBadge.CustomMinimumSize = new Vector2(160, 0);
+        topRow.AddChild(_turnBadge);
 
-        topRow.AddChild(UiKit.MakeButton("End Turn", OnEndTurn, 160));
-        topRow.AddChild(UiKit.MakeButton("Save", () =>
+        var (tPill, tVal) = UiKit.MakeResourcePill(UiIconId.Treasury, "Treasury: Construction, recruitment, and army upkeep (-14/regiment)");
+        _treasuryVal = tVal; topRow.AddChild(tPill);
+        var (fPill, fVal) = UiKit.MakeResourcePill(UiIconId.Food, "Food: Army upkeep (-12/regiment). Deficit causes 8% attrition.");
+        _foodVal = fVal; topRow.AddChild(fPill);
+        var (cPill, cVal) = UiKit.MakeResourcePill(UiIconId.CoalSteel, "Coal & Steel: Industry, construction, and Munitions conversion");
+        _coalVal = cVal; topRow.AddChild(cPill);
+        var (muPill, muVal) = UiKit.MakeResourcePill(UiIconId.Munitions, "Munitions: Resupplies armies in friendly territory for battle artillery");
+        _munitionsVal = muVal; topRow.AddChild(muPill);
+        var (mpPill, mpVal) = UiKit.MakeResourcePill(UiIconId.Manpower, "Manpower: Recruitment pool. Below 100 reduces industry to 75%.");
+        _manpowerVal = mpVal; topRow.AddChild(mpPill);
+        var (aePill, aeVal) = UiKit.MakeResourcePill(UiIconId.Aether, "Aether: Arcane Veil energy harvested by Sanctums and Edicts");
+        _aetherVal = aeVal; topRow.AddChild(aePill);
+
+        var spacer = new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+        topRow.AddChild(spacer);
+
+        topRow.AddChild(UiKit.MakeIconButton(UiIconId.Help, "", () =>
         {
-            GameStateNode.Instance.SaveCurrentCampaign();
-            _logLabel.Text = "Campaign saved.";
-        }, 95));
-        topRow.AddChild(UiKit.MakeButton("Load", () =>
+            _fieldManualModal.Open(0);
+            SyncModalInputState();
+        }, 38, 34, 13, false, "Open Field Manual"));
+        topRow.AddChild(UiKit.MakeIconButton(UiIconId.Menu, "Menu", () =>
         {
-            if (GameStateNode.Instance.LoadSavedCampaign())
-            {
-                _sim = GameStateNode.Instance.Campaign!;
-                _selectedArmyId = _sim.Armies.FirstOrDefault(a => a.Owner == GameStateNode.Instance.State.PlayerAlliance)?.Id;
-                RefreshAll();
-                _logLabel.Text = "Campaign loaded.";
-            }
-        }, 95));
-        Button? muteBtn = null;
-        muteBtn = UiKit.MakeButton(Audio.AudioManager.Instance?.Mixer.Muted == true ? "Unmute" : "Mute", () =>
-        {
-            bool muted = Audio.AudioManager.ToggleMute();
-            if (muteBtn is not null) muteBtn.Text = muted ? "Unmute" : "Mute";
-        }, 105);
-        topRow.AddChild(muteBtn);
-        topRow.AddChild(UiKit.MakeButton("Menu", () =>
-        {
-            GameStateNode.Instance.State.EndCampaign();
-            SceneRouter.GoToMainMenu(this);
-        }, 120));
+            _pauseMenuModal.Open();
+            SyncModalInputState();
+        }, 90, 34, 13, false, "Open Game Menu (Save / Load / Audio / Manual)"));
+        topRow.AddChild(UiKit.MakeIconButton(UiIconId.EndTurn, "End Turn", OnEndTurn, 118, 34, 13, true, "End Turn: Collect income, advance queues, rest armies"));
+
+        // Top-right docked Strategic Minimap
+        _minimap = new CampaignMinimap(_sim, _view.CameraController, () => _selection.SelectedArmyId);
+        _minimap.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+        _minimap.OffsetLeft = -236;
+        _minimap.OffsetRight = -16;
+        _minimap.OffsetTop = 64;
+        _minimap.OffsetBottom = 210;
+        hud.AddChild(_minimap);
 
         // Bottom log bar
-        var botPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 40) };
+        var botPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 36) };
         botPanel.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
+        UiKit.StylePanel(botPanel, false, 10, 4);
         hud.AddChild(botPanel);
-        _logLabel = UiKit.MakeLabel("", 17, UiKit.Veil.Lightened(0.3f), HorizontalAlignment.Center);
+        _logLabel = UiKit.MakeLabel("", 15, UiKit.Veil.Lightened(0.3f), HorizontalAlignment.Center);
         botPanel.AddChild(_logLabel);
 
+        // Bottom Province & City Panel
+        _provinceHud = new ProvincePanelHud();
+        hud.AddChild(_provinceHud);
+
+        _hoverCard = new UiKit.HoverTooltipCard { Name = "CampaignHoverTooltip" };
+        hud.AddChild(_hoverCard);
+        _provinceHud.SetHoverCard(_hoverCard);
+
+        // Floating Combat Odds Preview card near cursor when hovering enemy targets
+        _oddsCard = new PanelContainer
+        {
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            ZIndex = 95,
+            CustomMinimumSize = new Vector2(260, 0),
+        };
+        UiKit.StylePanel(_oddsCard, brassAccent: true, padH: 10, padV: 7);
+        var oddsBox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        oddsBox.AddThemeConstantOverride("separation", 3);
+        _oddsCard.AddChild(oddsBox);
+        _oddsTitle = UiKit.MakeLabel("", 14, UiKit.Parchment, HorizontalAlignment.Left);
+        _oddsTitle.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _oddsDetail = UiKit.MakeLabel("", 12, UiKit.Parchment.Darkened(0.08f), HorizontalAlignment.Left);
+        _oddsDetail.MouseFilter = Control.MouseFilterEnum.Ignore;
+        oddsBox.AddChild(_oddsTitle);
+        oddsBox.AddChild(_oddsDetail);
+        hud.AddChild(_oddsCard);
+
         // Left army & recruit panel
-        _armyPanel = new PanelContainer { Position = new Vector2(16, 72), CustomMinimumSize = new Vector2(310, 0) };
+        _armyPanel = new PanelContainer { Position = new Vector2(16, 66), CustomMinimumSize = new Vector2(290, 0) };
+        UiKit.StylePanel(_armyPanel, false, 10, 8);
         hud.AddChild(_armyPanel);
         _armyBox = new VBoxContainer();
-        _armyBox.AddThemeConstantOverride("separation", 6);
+        _armyBox.AddThemeConstantOverride("separation", 5);
         _armyPanel.AddChild(_armyBox);
 
-        // Pre-battle modal
-        _battleModal = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(520, 260) };
+        // Pre-battle Engagement Modal (Fight / Auto-Resolve / Retreat)
+        _battleModal = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(580, 270) };
         _battleModal.SetAnchorsPreset(Control.LayoutPreset.Center);
-        _battleModal.OffsetLeft = -260;
-        _battleModal.OffsetRight = 260;
-        _battleModal.OffsetTop = -130;
-        _battleModal.OffsetBottom = 130;
+        _battleModal.OffsetLeft = -290;
+        _battleModal.OffsetRight = 290;
+        _battleModal.OffsetTop = -135;
+        _battleModal.OffsetBottom = 135;
         hud.AddChild(_battleModal);
 
         var modalBox = new VBoxContainer();
         modalBox.AddThemeConstantOverride("separation", 14);
         _battleModal.AddChild(modalBox);
 
-        _battleTitle = UiKit.MakeLabel("Battle Imminent", 28, UiKit.Parchment);
-        _battleInfo = UiKit.MakeLabel("", 18, UiKit.Parchment.Darkened(0.1f));
+        _battleTitle = UiKit.MakeLabel("Battle Imminent", 26, UiKit.Parchment);
+        _battleInfo = UiKit.MakeLabel("", 17, UiKit.Parchment.Darkened(0.1f));
         modalBox.AddChild(_battleTitle);
         modalBox.AddChild(_battleInfo);
 
         var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        btnRow.AddThemeConstantOverride("separation", 16);
-        btnRow.AddChild(UiKit.MakeButton("Auto-Resolve", OnAutoResolve, 210));
-        btnRow.AddChild(UiKit.MakeButton("Command Trench Battle", OnCommandBattle, 250));
+        btnRow.AddThemeConstantOverride("separation", 12);
+        var cancelBtn = UiKit.MakeButton("Cancel / Hold Position", OnRetreatClash, 210);
+        cancelBtn.CustomMinimumSize = new Vector2(210, 46);
+        cancelBtn.AddThemeFontSizeOverride("font_size", 16);
+        cancelBtn.TooltipText = "Call off the attack and hold position safely without penalty";
+        btnRow.AddChild(cancelBtn);
+        btnRow.AddChild(UiKit.MakeButton("Auto-Resolve", OnAutoResolve, 165));
+        btnRow.AddChild(UiKit.MakeButton("Fight Real-Time", OnCommandBattle, 195));
         modalBox.AddChild(btnRow);
 
         // End-of-Campaign Summary Modal
@@ -143,31 +241,310 @@ public partial class CampaignScreen : Node3D
             GameStateNode.Instance.State.EndCampaign();
             SceneRouter.GoToMainMenu(this);
         }, 280));
+
+        // Quick-Start Guide, Pause Menu & Field Manual overlays (rendered above HUD)
+        _fieldManualModal = new FieldManualModal { Name = "FieldManualModal" };
+        _fieldManualModal.Closed += SyncModalInputState;
+        hud.AddChild(_fieldManualModal);
+
+        _pauseMenuModal = new PauseMenuModal { Name = "PauseMenuModal" };
+        _pauseMenuModal.Resumed += SyncModalInputState;
+        _pauseMenuModal.FieldManualRequested += () =>
+        {
+            _fieldManualModal.Open(0);
+            SyncModalInputState();
+        };
+        _pauseMenuModal.SaveRequested += () =>
+        {
+            GameStateNode.Instance.SaveCurrentCampaign();
+            _logLabel.Text = "Campaign saved.";
+            _pauseMenuModal.Close();
+            SyncModalInputState();
+        };
+        _pauseMenuModal.LoadRequested += () =>
+        {
+            if (GameStateNode.Instance.LoadSavedCampaign())
+            {
+                _sim = GameStateNode.Instance.Campaign!;
+                _selection.ClearAll();
+                _armyCtrl.ClearPreview();
+                _pauseMenuModal.Close();
+                RefreshAll();
+                _logLabel.Text = "Campaign loaded.";
+            }
+            else
+            {
+                _logLabel.Text = "No saved campaign found.";
+            }
+        };
+        _pauseMenuModal.MainMenuRequested += () =>
+        {
+            GameStateNode.Instance.State.EndCampaign();
+            SceneRouter.GoToMainMenu(this);
+        };
+        hud.AddChild(_pauseMenuModal);
+
+        _quickStartModal = new QuickStartModal { Name = "QuickStartModal" };
+        _quickStartModal.StartCampaignPressed += SyncModalInputState;
+        _quickStartModal.FullManualPressed += () =>
+        {
+            _fieldManualModal.Open(0);
+            SyncModalInputState();
+        };
+        hud.AddChild(_quickStartModal);
     }
 
-    private void OnSectorClicked(string sectorId)
+    private void SyncModalInputState()
     {
-        if (_sim.PendingClash is not null) return;
-        var player = GameStateNode.Instance.State.PlayerAlliance;
-        var clickedArmy = _sim.ArmyAtSector(sectorId);
-
-        if (clickedArmy is not null && clickedArmy.Owner == player)
+        bool blocked = AnyModalOpen;
+        _view.InputBlocked = blocked;
+        _view.CameraController.InputEnabled = !blocked;
+        if (blocked)
         {
-            _selectedArmyId = clickedArmy.Id;
+            _armyCtrl.ClearPreview();
+            _oddsCard.Visible = false;
+        }
+    }
+
+    public void ShowProvincePanel(string cityId)
+    {
+        _provinceHud.ShowCity(cityId, _sim, GameStateNode.Instance.State.PlayerAlliance, RefreshAll);
+        SyncModalInputState();
+    }
+
+    public void HideProvincePanel()
+    {
+        _provinceHud.Visible = false;
+        SyncModalInputState();
+    }
+
+    public void SetFieldManualVisible(bool open)
+    {
+        if (open) _fieldManualModal.Open(0);
+        else _fieldManualModal.Close();
+        SyncModalInputState();
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.Escape)
+        {
+            if (_armyCtrl.IsAnimating)
+            {
+                _armyCtrl.CancelCurrentMove();
+                _logLabel.Text = "March order canceled — army halted.";
+                RefreshAll();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            var action = _selection.HandleEscape(AnyModalOpen);
+            switch (action)
+            {
+                case EscapeAction.CloseModal:
+                    if (_fieldManualModal.Visible) _fieldManualModal.Close();
+                    else if (_pauseMenuModal.Visible) _pauseMenuModal.Close();
+                    else if (_quickStartModal.Visible) _quickStartModal.Close();
+                    else if (_battleModal.Visible) OnRetreatClash();
+                    SyncModalInputState();
+                    break;
+                case EscapeAction.ClearSelection:
+                    _armyCtrl.ClearPreview();
+                    RefreshAll();
+                    break;
+                case EscapeAction.OpenPauseMenu:
+                    _pauseMenuModal.Open();
+                    SyncModalInputState();
+                    break;
+            }
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    private void OnArmyClicked(string armyId)
+    {
+        if (AnyModalOpen || _sim.PendingClash is not null || _armyCtrl.IsAnimating) return;
+        var player = GameStateNode.Instance.State.PlayerAlliance;
+        var result = _selection.LeftClickArmy(_sim, player, armyId);
+        var army = _sim.ArmyById(armyId);
+        if (army is null) return;
+
+        if (result == ArmyClickResult.SelectedFriendly)
+        {
+            _view.CameraController.FocusOn(new Vector3(army.WorldPos.X, 0f, army.WorldPos.Z));
             RefreshAll();
+        }
+        else if (result == ArmyClickResult.InspectedEnemy)
+        {
+            _logLabel.Text = $"{army.Name} ({army.Regiments.Count} reg, {army.TotalModels} men) — Right-click with a selected army to engage.";
+        }
+    }
+
+    private void OnCityClicked(string cityId)
+    {
+        if (AnyModalOpen || _sim.PendingClash is not null) return;
+        var city = EuropeMapData.GetCity(cityId);
+        _selection.LeftClickCity(cityId);
+        _view.CameraController.FocusOn(new Vector3(city.X, 0f, city.Z));
+        _armyCtrl.ClearPreview();
+        RefreshAll();
+    }
+
+    private void OnEmptyTerrainClicked()
+    {
+        if (AnyModalOpen || _sim.PendingClash is not null) return;
+        _selection.LeftClickEmptyTerrain();
+        _armyCtrl.ClearPreview();
+        RefreshAll();
+    }
+
+    private void OnProvinceClosed()
+    {
+        _selection.CloseCityPanel();
+        RefreshAll();
+    }
+
+    private void OnTerrainHovered(Vector3 worldPos)
+    {
+        if (AnyModalOpen || _sim.PendingClash is not null)
+        {
+            _oddsCard.Visible = false;
+            return;
+        }
+        var sel = _selection.GetOrderableArmy(_sim, GameStateNode.Instance.State.PlayerAlliance);
+        _armyCtrl.UpdateHoverPreview(sel, worldPos);
+        UpdateHoverOddsCard(sel, worldPos);
+    }
+
+    private void UpdateHoverOddsCard(Army? sel, Vector3 worldPos)
+    {
+        if (sel is null || _armyCtrl.IsAnimating)
+        {
+            _oddsCard.Visible = false;
             return;
         }
 
-        if (_selectedArmyId is not null)
+        var pt = new SectorPoint(worldPos.X, worldPos.Z);
+        var player = GameStateNode.Instance.State.PlayerAlliance;
+
+        var enemyArmy = _sim.Armies
+            .Where(a => a.Owner != player && a.WorldPos.DistanceTo(pt) <= 2.3f)
+            .OrderBy(a => a.WorldPos.DistanceTo(pt))
+            .FirstOrDefault();
+
+        string? hoveredCityId = null;
+        if (enemyArmy is null)
         {
-            _sim.TryMoveArmy(_selectedArmyId, sectorId);
+            var city = EuropeMapData.Cities
+                .Where(c => new SectorPoint(c.X, c.Z).DistanceTo(pt) <= 2.0f)
+                .OrderBy(c => new SectorPoint(c.X, c.Z).DistanceTo(pt))
+                .FirstOrDefault();
+            if (city is not null && _sim.Provinces.GetCity(city.Id).OwnerAlliance != player)
+            {
+                hoveredCityId = city.Id;
+                var cityPt = new SectorPoint(city.X, city.Z);
+                enemyArmy = _sim.Armies
+                    .Where(a => a.Owner != player && (a.GarrisonedCityId == city.Id || a.WorldPos.DistanceTo(cityPt) <= CampaignSim.ZoneOfControlRadius))
+                    .OrderBy(a => a.WorldPos.DistanceTo(cityPt))
+                    .FirstOrDefault();
+            }
+        }
+
+        if (enemyArmy is not null)
+        {
+            var odds = _sim.EstimateCombatOdds(sel, enemyArmy, hoveredCityId ?? enemyArmy.GarrisonedCityId);
+            _oddsTitle.Text = $"Est. Win Chance: {odds.WinChancePercent}% ({odds.Rating})";
+            _oddsTitle.AddThemeColorOverride("font_color",
+                odds.WinChancePercent >= 58 ? new Color(0.55f, 0.94f, 0.62f)
+                : odds.WinChancePercent >= 43 ? new Color(0.98f, 0.80f, 0.40f)
+                : new Color(1.0f, 0.44f, 0.36f));
+
+            string bonus = odds.FortLevel > 0
+                ? $"\nDefender Bonus: Fort Lv{odds.FortLevel}, {odds.TerrainName}"
+                : $"\nTerrain: {odds.TerrainName}";
+            _oddsDetail.Text =
+                $"Your Force: {odds.AttackerSquads} sqd ({odds.AttackerModels} men, {sel.CarriedMunitions} Mun)\n" +
+                $"Enemy Force: {odds.DefenderSquads} sqd ({odds.DefenderModels} men, {enemyArmy.CarriedMunitions} Mun){bonus}";
+            PositionOddsCard();
+            return;
+        }
+
+        if (hoveredCityId is not null)
+        {
+            var city = EuropeMapData.GetCity(hoveredCityId);
+            _oddsTitle.Text = $"Capture {city.Name}: 100% (Undefended)";
+            _oddsTitle.AddThemeColorOverride("font_color", new Color(0.55f, 0.94f, 0.62f));
+            _oddsDetail.Text = $"Your Force: {sel.Regiments.Count} sqd ({sel.TotalModels} men)\nNo enemy garrison present.";
+            PositionOddsCard();
+            return;
+        }
+
+        _oddsCard.Visible = false;
+    }
+
+    private void PositionOddsCard()
+    {
+        _oddsCard.ResetSize();
+        var vp = GetViewport().GetVisibleRect().Size;
+        var mp = GetViewport().GetMousePosition();
+        float x = Math.Clamp(mp.X + 18f, 8f, MathF.Max(8f, vp.X - _oddsCard.Size.X - 8f));
+        float y = Math.Clamp(mp.Y - _oddsCard.Size.Y - 14f, 60f, MathF.Max(60f, vp.Y - _oddsCard.Size.Y - 44f));
+        _oddsCard.Position = new Vector2(x, y);
+        _oddsCard.Visible = true;
+    }
+
+    private void OnArmyRightClicked(string armyId)
+    {
+        if (AnyModalOpen || _sim.PendingClash is not null) return;
+        if (_armyCtrl.IsAnimating) _armyCtrl.CancelCurrentMove();
+        var sel = _selection.GetOrderableArmy(_sim, GameStateNode.Instance.State.PlayerAlliance);
+        var target = _sim.ArmyById(armyId);
+        if (sel is null || target is null || target.Id == sel.Id) return;
+        IssueFreeRoamMove(sel, new Vector3(target.WorldPos.X, 0f, target.WorldPos.Z));
+    }
+
+    private void OnCityRightClicked(string cityId)
+    {
+        if (AnyModalOpen || _sim.PendingClash is not null) return;
+        if (_armyCtrl.IsAnimating) _armyCtrl.CancelCurrentMove();
+        var sel = _selection.GetOrderableArmy(_sim, GameStateNode.Instance.State.PlayerAlliance);
+        if (sel is null) return;
+        var city = EuropeMapData.GetCity(cityId);
+        IssueFreeRoamMove(sel, new Vector3(city.X, 0f, city.Z));
+    }
+
+    private void OnTerrainRightClicked(Vector3 worldPos)
+    {
+        if (AnyModalOpen || _sim.PendingClash is not null) return;
+        if (_armyCtrl.IsAnimating) _armyCtrl.CancelCurrentMove();
+        var sel = _selection.GetOrderableArmy(_sim, GameStateNode.Instance.State.PlayerAlliance);
+        if (sel is null) return;
+        IssueFreeRoamMove(sel, worldPos);
+    }
+
+    private void IssueFreeRoamMove(Army sel, Vector3 worldPos)
+    {
+        _oddsCard.Visible = false;
+        var origin = sel.WorldPos;
+        if (_armyCtrl.TryBeginMove(sel, worldPos, (army, dest, snappedCity) =>
+        {
+            _sim.CompleteFreeRoamMove(army, dest, snappedCity, origin);
             RefreshAll();
+        }))
+        {
+            RefreshArmyPanel();
         }
     }
 
     private void OnEndTurn()
     {
+        if (_armyCtrl.IsAnimating) return;
         _sim.EndTurn();
+        RefreshAll();
+    }
+
+    private void OnRetreatClash()
+    {
+        _sim.RetreatPendingClash();
         RefreshAll();
     }
 
@@ -187,30 +564,65 @@ public partial class CampaignScreen : Node3D
     {
         var state = GameStateNode.Instance.State;
         var a = state.PlayerAlliance;
-        _resourceLabel.Text = $"  {NationInfo.DisplayName(a)}  |  Turn {state.Turn}  |  Requisition: {state.Requisition(a)}  |  Aether: {state.Aether(a)}";
+        var res = state.GetResources(a);
+        var net = _sim.Economy.CalculateNetIncome(a, _sim.Provinces, _sim.Armies, res.Manpower);
+
+        static void SetPill(Label lbl, int val, int delta)
+        {
+            lbl.Text = delta >= 0 ? $"{val} (+{delta})" : $"{val} ({delta})";
+            lbl.AddThemeColorOverride("font_color", delta < 0 ? new Color(0.96f, 0.45f, 0.40f) : UiKit.Parchment);
+        }
+
+        _turnBadge.Text = $"{NationInfo.DisplayName(a)} • Turn {state.Turn}";
+        SetPill(_treasuryVal, res.Treasury, net.Treasury);
+        SetPill(_foodVal, res.Food, net.Food);
+        SetPill(_coalVal, res.CoalSteel, net.CoalSteel);
+        SetPill(_munitionsVal, res.Munitions, net.Munitions);
+        SetPill(_manpowerVal, res.Manpower, net.Manpower);
+        SetPill(_aetherVal, res.Aether, net.Aether);
+
         _logLabel.Text = _sim.LastLog;
 
-        if (_selectedArmyId is not null && _sim.ArmyById(_selectedArmyId) is null)
-            _selectedArmyId = _sim.Armies.FirstOrDefault(x => x.Owner == a)?.Id;
-
-        _view.Refresh(_sim, _selectedArmyId);
+        _selection.Validate(_sim);
+        var selArmy = _selection.SelectedArmyId is not null ? _sim.ArmyById(_selection.SelectedArmyId) : null;
+        _view.Refresh(_sim, _selection.SelectedArmyId);
+        _armyCtrl.ShowMovementRing(selArmy);
+        _minimap.QueueRedraw();
+        _provinceHud.ShowCity(_selection.SelectedCityId, _sim, a, RefreshAll);
         RefreshArmyPanel();
         RefreshBattleModal();
         RefreshEndCampaignModal();
+        SyncModalInputState();
     }
 
     private void RefreshArmyPanel()
     {
         foreach (Node c in _armyBox.GetChildren()) c.QueueFree();
-        var army = _selectedArmyId is not null ? _sim.ArmyById(_selectedArmyId) : null;
+        var army = _selection.SelectedArmyId is not null ? _sim.ArmyById(_selection.SelectedArmyId) : null;
         _armyPanel.Visible = army is not null;
         if (army is null) return;
 
-        _armyBox.AddChild(UiKit.MakeLabel($"{army.Name} (MP {army.MovementPoints})", 20, UiKit.Parchment, HorizontalAlignment.Left));
-        foreach (var r in army.Regiments)
-            _armyBox.AddChild(UiKit.MakeLabel($"  • {r.Definition.Name}  [{r.CurrentModels}/{r.Definition.ModelCount}]", 15, UiKit.Parchment.Darkened(0.1f), HorizontalAlignment.Left));
+        string fatigueTag = army.CanMove ? $"{army.Fatigue}" : "EXHAUSTED";
+        _armyBox.AddChild(UiKit.MakeLabel(
+            $"{army.Name} (MP {army.FreeMp:0}/{army.MaxFreeMp:0} • {fatigueTag} | Mun {army.CarriedMunitions})",
+            15, army.CanMove ? UiKit.Parchment : new Color(1.0f, 0.55f, 0.42f), HorizontalAlignment.Left));
 
-        bool inFriendly = _sim.Sectors.Get(army.SectorId).Owner == army.Owner;
+        if (_armyCtrl.IsAnimating && _armyCtrl.MovingArmy?.Id == army.Id)
+        {
+            var cancelMoveBtn = UiKit.MakeIconButton(UiIconId.Retreat, "Cancel Move (Esc)", () =>
+            {
+                _armyCtrl.CancelCurrentMove();
+                _logLabel.Text = "March order canceled — army halted.";
+                RefreshAll();
+            }, 270, 32, 13, accent: true, "Halt army immediately before engaging");
+            UiKit.BindHoverTip(cancelMoveBtn, _hoverCard, "Cancel Move: Halt this army immediately before reaching the target.");
+            _armyBox.AddChild(cancelMoveBtn);
+        }
+
+        foreach (var r in army.Regiments)
+            _armyBox.AddChild(UiKit.MakeLabel($"  • {r.Definition.Name} [{r.CurrentModels}/{r.Definition.ModelCount}]", 14, UiKit.Parchment.Darkened(0.1f), HorizontalAlignment.Left));
+
+        bool inFriendly = _sim.Provinces.GetCity(army.SectorId).OwnerAlliance == army.Owner;
         bool hasDamaged = army.Regiments.Any(r => r.CurrentModels < r.Definition.ModelCount);
         if (inFriendly && hasDamaged)
         {
@@ -218,16 +630,30 @@ public partial class CampaignScreen : Node3D
             {
                 _sim.TryReinforceArmy(army.Id);
                 RefreshAll();
-            }, 280);
-            rBtn.CustomMinimumSize = new Vector2(280, 32);
-            rBtn.AddThemeFontSizeOverride("font_size", 14);
+            }, 270);
+            rBtn.CustomMinimumSize = new Vector2(270, 30);
+            rBtn.AddThemeFontSizeOverride("font_size", 13);
             _armyBox.AddChild(rBtn);
         }
 
-        if (army.MovementPoints > 0)
+        if (army.CanMove && !army.IsEntrenched)
         {
-            var mergeTargets = _sim.Armies.Where(o => o.Owner == army.Owner && o.Id != army.Id
-                && (o.SectorId == army.SectorId || _sim.Sectors.AreConnected(army.SectorId, o.SectorId))).ToList();
+            var entrenchBtn = UiKit.MakeButton("Dig In / Entrench (+1 Fort)", () =>
+            {
+                _sim.TryEntrench(army.Id);
+                RefreshAll();
+            }, 270);
+            entrenchBtn.CustomMinimumSize = new Vector2(270, 30);
+            entrenchBtn.AddThemeFontSizeOverride("font_size", 13);
+            UiKit.BindHoverTip(entrenchBtn, _hoverCard, "Spend remaining MP to dig fieldworks (+1 effective Fort level until moving).");
+            _armyBox.AddChild(entrenchBtn);
+        }
+
+        if (army.FreeMp > 0.4f)
+        {
+            var mergeTargets = _sim.Armies
+                .Where(o => o.Owner == army.Owner && o.Id != army.Id && o.WorldPos.DistanceTo(army.WorldPos) <= 6.5f)
+                .ToList();
             foreach (var target in mergeTargets)
             {
                 var tId = target.Id;
@@ -235,24 +661,25 @@ public partial class CampaignScreen : Node3D
                 {
                     _sim.TryMergeArmies(army.Id, tId);
                     RefreshAll();
-                }, 280);
-                mBtn.CustomMinimumSize = new Vector2(280, 32);
-                mBtn.AddThemeFontSizeOverride("font_size", 14);
+                }, 270);
+                mBtn.CustomMinimumSize = new Vector2(270, 30);
+                mBtn.AddThemeFontSizeOverride("font_size", 13);
                 _armyBox.AddChild(mBtn);
             }
         }
 
-        _armyBox.AddChild(UiKit.MakeLabel("Recruit into Army:", 17, UiKit.Veil.Lightened(0.3f), HorizontalAlignment.Left));
-        foreach (var u in UnitRoster.ForNation(army.PrimaryNation).Take(5))
+        _armyBox.AddChild(UiKit.MakeLabel(inFriendly ? "Field Recruit:" : "Field Recruit (Friendly Territory Only):", 15, UiKit.Veil.Lightened(0.3f), HorizontalAlignment.Left));
+        foreach (var u in UnitRoster.ForNation(army.PrimaryNation))
         {
-            string cost = u.AetherCost > 0 ? $"{u.ReqCost}R+{u.AetherCost}Ae" : $"{u.ReqCost}R";
-            var btn = UiKit.MakeButton($"+ {u.Name} ({cost})", () =>
+            var cost = ProvinceManager.UnitCostBundle(u);
+            var btn = UiKit.MakeButton($"+ {u.Name} ({cost.Treasury}T {cost.Manpower}M)", () =>
             {
                 _sim.TryRecruit(army.Id, u.Id);
                 RefreshAll();
-            }, 280);
-            btn.CustomMinimumSize = new Vector2(280, 32);
-            btn.AddThemeFontSizeOverride("font_size", 14);
+            }, 270);
+            btn.CustomMinimumSize = new Vector2(270, 30);
+            btn.AddThemeFontSizeOverride("font_size", 13);
+            btn.Disabled = !inFriendly || army.Regiments.Count >= 8;
             _armyBox.AddChild(btn);
         }
     }
@@ -265,8 +692,15 @@ public partial class CampaignScreen : Node3D
 
         var atk = _sim.ArmyById(clash.AttackerArmyId)!;
         var def = _sim.ArmyById(clash.DefenderArmyId)!;
-        _battleTitle.Text = $"Battle for {_sim.Sectors.Get(clash.SectorId).Name}";
-        _battleInfo.Text = $"{atk.Name} ({atk.Regiments.Count} reg, {atk.TotalModels} models)\nvs\n{def.Name} ({def.Regiments.Count} reg, {def.TotalModels} models)";
+        var city = EuropeMapData.GetCity(clash.SectorId);
+        var odds = _sim.EstimateCombatOdds(atk, def, clash.SectorId);
+        string fortTag = odds.FortLevel > 0 ? $" • Fort Lv{odds.FortLevel}" : "";
+        _battleTitle.Text = $"Battle near {city.Name}";
+        _battleInfo.Text =
+            $"Est. Win Chance: {odds.WinChancePercent}% ({odds.Rating})  •  Terrain: {odds.TerrainName}{fortTag}\n\n" +
+            $"{atk.Name} ({atk.Regiments.Count} sqd, {atk.TotalModels} men, {atk.CarriedMunitions} Munitions)\n" +
+            $"vs\n" +
+            $"{def.Name} ({def.Regiments.Count} sqd, {def.TotalModels} men, {def.CarriedMunitions} Munitions)";
     }
 
     private void RefreshEndCampaignModal()
@@ -276,7 +710,7 @@ public partial class CampaignScreen : Node3D
 
         var player = GameStateNode.Instance.State.PlayerAlliance;
         bool won = _sim.Winner == player;
-        int held = _sim.Sectors.All.Count(s => s.Owner == player);
+        int held = _sim.Provinces.Cities.Count(c => c.OwnerAlliance == player);
         int regs = _sim.Armies.Where(a => a.Owner == player).Sum(a => a.Regiments.Count);
         int models = _sim.Armies.Where(a => a.Owner == player).Sum(a => a.TotalModels);
 
@@ -284,7 +718,7 @@ public partial class CampaignScreen : Node3D
         _endCampaignSummary.Text =
             $"Alliance: {NationInfo.DisplayName(player)}\n" +
             $"Turns Elapsed: {GameStateNode.Instance.State.Turn}\n" +
-            $"Sectors Held: {held} / {_sim.Sectors.All.Count}\n" +
+            $"Cities Held: {held} / {_sim.Provinces.Cities.Count}\n" +
             $"Battles Won: {_sim.BattlesWonByPlayer} / {_sim.BattlesFought}\n" +
             $"Surviving Forces: {regs} regiments ({models} soldiers)";
     }

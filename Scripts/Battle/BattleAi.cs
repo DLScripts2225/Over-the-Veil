@@ -3,11 +3,27 @@ namespace OverTheVeil.Battle;
 using OverTheVeil.Core;
 using OverTheVeil.Magic;
 
-/// <summary>Tactical battle AI: target prioritization, flanking maneuvers, tactical retreat, and spell casting.</summary>
+/// <summary>
+/// Tactical battle AI: trench defense, artillery/smoke preparation before advancing,
+/// crater cover when suppressed, tactical retreat when pinned, flanking, and reserve deployment.
+/// </summary>
 public static class BattleAi
 {
     public static void Update(BattleSim sim, Alliance aiSide, bool castSpells = true)
     {
+        int aiEffectiveCount = sim.Squads.Count(s => s.Side == aiSide && s.IsCombatEffective);
+        sim.AiMemory.RecordInitialCount(aiSide, aiEffectiveCount);
+
+        int friendlyModels = sim.Squads.Where(s => s.Side == aiSide && s.IsCombatEffective).Sum(s => s.AliveModels);
+        int enemyModels = sim.Squads.Where(s => s.Side != aiSide && s.IsCombatEffective).Sum(s => s.AliveModels);
+        bool hasNumericalAdvantage = friendlyModels >= Math.Max(1, enemyModels) * 1.25f;
+        bool hasSmokeScreen = sim.Artillery.SmokeClouds.Any(c => MathF.Abs(c.Center.Z) < 16f && (c.Owner is null || c.Owner == aiSide));
+        bool hasPrep = sim.AiMemory.HasRecentPrep(aiSide, sim.ElapsedTime) || hasSmokeScreen;
+        bool assaultPrepared = hasPrep || (sim.ElapsedTime >= 16f && hasNumericalAdvantage);
+
+        // Count how many squads are already holding defensive trenches
+        int garrisonedCount = sim.Squads.Count(s => s.Side == aiSide && s.IsCombatEffective && s.IsInTrench);
+
         foreach (var s in sim.Squads)
         {
             if (s.Side != aiSide || !s.IsCombatEffective) continue;
@@ -16,7 +32,7 @@ public static class BattleAi
             if (!s.Def.IsUnbreakable)
             {
                 float hpRatio = s.TotalHp / Math.Max(1f, s.Def.TotalHp);
-                if (hpRatio < 0.28f || s.Morale < 22f)
+                if (hpRatio < 0.30f || s.Morale < 26f)
                 {
                     if (s.IsInTrench && MathF.Abs(s.Position.Z) >= 24f) continue;
                     var rearTrench = sim.Trenches.FirstOrDefault(t =>
@@ -33,18 +49,61 @@ public static class BattleAi
                 }
             }
 
+            // 2. If suppressed in the open while advancing, seek nearest shell crater and dig in
+            if (!s.Def.Has(UnitTrait.Artillery) && !s.IsInTrench && s.CurrentCover == CoverState.Open && s.Suppression >= 55f)
+            {
+                var crater = TerrainField.FindNearestCrater(s.Position.X, s.Position.Z, 12f);
+                if (crater is { } c)
+                {
+                    sim.IssueMove(s.Id, new Vec2(c.X, c.Z));
+                    sim.IssueStance(s.Id, UnitStance.DugIn);
+                    continue;
+                }
+            }
+            if (s.Stance == UnitStance.DugIn && s.Suppression < 28f && !s.IsInTrench && s.Order == OrderKind.Hold)
+                s.Stance = UnitStance.Standard;
+
             var best = SelectBestTarget(sim, s);
             if (best is null) continue;
 
-            // 2. Artillery prioritizes highest-value targets
+            // 3. Artillery stays in the rear and fires barrages (never charges forward)
             if (s.Def.Has(UnitTrait.Artillery))
             {
-                if (s.Order == OrderKind.Hold || s.TargetSquadId != best.Id)
-                    sim.IssueAttack(s.Id, best.Id);
+                var spec = ArtillerySystem.SpecFor(s.Def);
+                if (sim.Artillery.GetBatteryState(s.Id) == ArtilleryBatteryState.Ready)
+                {
+                    var artTarget = sim.Squads
+                        .Where(e => e.Side != aiSide && e.IsCombatEffective)
+                        .Where(e =>
+                        {
+                            float d = s.Position.DistanceTo(e.Position);
+                            return d >= spec.MinRange && d <= spec.MaxRange;
+                        })
+                        .OrderByDescending(e => e.IsInTrench ? 20f : 0f)
+                        .ThenByDescending(e => e.AliveModels)
+                        .FirstOrDefault();
+
+                    if (artTarget is not null)
+                    {
+                        float dCenter = artTarget.Position.DistanceTo(artTarget.Position);
+                        bool friendlyNearTarget = sim.Squads.Any(f => f.Side == aiSide && f.IsCombatEffective && f.Position.DistanceTo(artTarget.Position) <= spec.DispersionRadius + spec.ExplosionRadius);
+                        if (!friendlyNearTarget)
+                        {
+                            var mode = artTarget.IsInTrench && sim.Artillery.GetMunitions(aiSide) >= spec.MunitionsPerSalvo * 2
+                                ? ArtilleryFireMode.CreepingBarrage
+                                : ArtilleryFireMode.PointBombardment;
+                            var endPos = mode == ArtilleryFireMode.CreepingBarrage
+                                ? new Vec2(artTarget.Position.X, artTarget.Position.Z + (aiSide == Alliance.Entente ? 8f : -8f))
+                                : artTarget.Position;
+                            if (sim.Artillery.TryOrderFire(sim, s.Id, mode, artTarget.Position, endPos))
+                                sim.AiMemory.MarkPrepFired(aiSide, sim.ElapsedTime);
+                        }
+                    }
+                }
                 continue;
             }
 
-            // 3. Fast / flanking units sweep wide before collapsing onto enemy flanks
+            // 4. Fast / flanking units sweep wide before collapsing onto enemy flanks
             bool isFlanker = s.Def.Has(UnitTrait.Cavalry)
                 || s.Def.Speed >= 4.8f
                 || s.Def.Has(UnitTrait.TrenchRaiders)
@@ -60,22 +119,86 @@ public static class BattleAi
                     float flankX = leftEnemies <= rightEnemies ? -34f : 34f;
                     sim.IssueMove(s.Id, new Vec2(flankX, best.Position.Z * 0.5f));
                 }
-                else
+                else if (assaultPrepared)
                 {
                     sim.IssueAttack(s.Id, best.Id);
                 }
                 continue;
             }
 
-            // 4. Line infantry: garrison open forward trenches or press attack
+            // 5. Line infantry & tanks: Hold & defend trenches by default; advance only after prep
             if (s.Order == OrderKind.Hold)
             {
-                var openTrench = sim.Trenches.FirstOrDefault(t =>
-                    t.Side == aiSide && !t.IsDestroyed && t.OccupantSquadId is null && MathF.Abs(t.Center.Z) < 20f);
-                if (openTrench is not null && s.Def.HasRanged && s.Position.DistanceTo(openTrench.Center) < 18f)
+                // Prefer garrisoning open forward trenches first, then any open friendly trench
+                var openTrench = sim.Trenches
+                    .Where(t => t.Side == aiSide && !t.IsDestroyed && t.OccupantSquadId is null)
+                    .OrderBy(t => MathF.Abs(t.Center.Z) < 20f ? 0 : 1)
+                    .ThenBy(t => s.Position.DistanceTo(t.Center))
+                    .FirstOrDefault();
+
+                if (openTrench is not null && s.Def.HasRanged && !s.Def.Has(UnitTrait.Armored))
+                {
                     sim.IssueGarrison(s.Id, openTrench.Id);
-                else
+                    garrisonedCount++;
+                    continue;
+                }
+
+                // Armored spearheads and shock/undead units advance proactively instead of idling
+                bool isSpearhead = s.Def.Has(UnitTrait.Armored) || s.Def.Has(UnitTrait.ColossusTerror) || !s.Def.HasRanged;
+                if (isSpearhead && (hasSmokeScreen || assaultPrepared || sim.ElapsedTime >= 4f))
+                {
                     sim.IssueAttack(s.Id, best.Id);
+                    continue;
+                }
+
+                // If we have smoke mortar and no smoke screen yet, deploy smoke before advancing
+                if (!hasSmokeScreen && s.HasFrontlineMortar && s.SmokeMortarAmmo > 0 && s.MortarCooldown <= 0f)
+                {
+                    Vec2 smokePos = new(best.Position.X * 0.5f, 0f);
+                    if (s.Position.DistanceTo(smokePos) <= BattleSim.FrontlineMortarRange)
+                        sim.TryOrderSquadMortar(s.Id, SquadMortarKind.Smoke, smokePos);
+                }
+
+                // Only advance across No Man's Land when prepared, and keep at least 1 squad in trenches unless ahead
+                bool mustHoldLine = s.IsInTrench && garrisonedCount <= 1 && !hasNumericalAdvantage;
+                if (assaultPrepared && !mustHoldLine)
+                    sim.IssueAttack(s.Id, best.Id);
+            }
+            else if (s.Order == OrderKind.Garrison && !s.Def.Has(UnitTrait.Artillery))
+            {
+                // Allow garrisoned squads to pop smoke ahead of advancing allies
+                if (!hasSmokeScreen && s.HasFrontlineMortar && s.SmokeMortarAmmo > 0 && s.MortarCooldown <= 0f)
+                {
+                    Vec2 smokePos = new(best.Position.X * 0.5f, 0f);
+                    if (s.Position.DistanceTo(smokePos) <= BattleSim.FrontlineMortarRange)
+                        sim.TryOrderSquadMortar(s.Id, SquadMortarKind.Smoke, smokePos);
+                }
+
+                if (assaultPrepared && hasNumericalAdvantage && garrisonedCount > 1)
+                {
+                    if (s.HasFrontlineMortar && s.HeMortarAmmo > 0 && s.MortarCooldown <= 0f && s.Position.DistanceTo(best.Position) <= BattleSim.FrontlineMortarRange)
+                        sim.TryOrderSquadMortar(s.Id, SquadMortarKind.HighExplosive, best.Position);
+                    sim.IssueAttack(s.Id, best.Id);
+                    garrisonedCount--;
+                }
+            }
+        }
+
+        // 6. Deploy AI reserves intelligently when frontline takes losses or enemy threatens trenches
+        if (sim.ElapsedTime >= 8f && sim.GetReserveCooldown(aiSide) <= 0f)
+        {
+            var nextRes = sim.Reserves.FirstOrDefault(r => r.Side == aiSide && !r.Deployed);
+            if (nextRes is not null)
+            {
+                int init = Math.Max(1, sim.AiMemory.GetInitialCount(aiSide));
+                bool tookLosses = aiEffectiveCount < init;
+                bool trenchThreatened = sim.Squads.Any(e => e.Side != aiSide && e.IsCombatEffective && MathF.Abs(e.Position.Z) >= 12f && (aiSide == Alliance.CentralPowers ? e.Position.Z > 0f : e.Position.Z < 0f));
+                if (tookLosses || trenchThreatened || assaultPrepared)
+                {
+                    var openTrench = sim.Trenches.FirstOrDefault(t => t.Side == aiSide && !t.IsDestroyed && t.OccupantSquadId is null);
+                    Vec2 rally = openTrench?.Center ?? new Vec2(0f, aiSide == Alliance.Entente ? -20f : 20f);
+                    sim.TryDeployReserve(aiSide, nextRes.Id, rally);
+                }
             }
         }
 
@@ -119,9 +242,38 @@ public static class BattleAi
         foreach (var sp in SpellBook.ForAlliance(aiSide))
         {
             if (sim.Aether.Get(aiSide) < sp.AetherCost || sim.SpellCooldown(aiSide, sp.Id) > 0f) continue;
-            var target = sp.TargetKind == SpellTargetKind.FriendlyArea
-                ? sim.Squads.Where(s => s.Side == aiSide && s.IsCombatEffective).OrderBy(s => s.TotalHp / s.Def.TotalHp).FirstOrDefault()
-                : sim.Squads.Where(s => s.Side != aiSide && s.IsCombatEffective).OrderByDescending(s => s.AliveModels).FirstOrDefault();
+
+            SquadState? target = null;
+            if (sp.Id == "ah_raise_muddead")
+            {
+                target = sim.Squads
+                    .Where(s => s.Side == aiSide && s.IsCombatEffective && s.AliveModels < s.Def.ModelCount)
+                    .OrderByDescending(s => s.Def.Has(UnitTrait.DreadUndying) ? 1 : 0)
+                    .ThenBy(s => (float)s.AliveModels / s.Def.ModelCount)
+                    .FirstOrDefault();
+            }
+            else if (sp.Id == "de_viridian_barrage")
+            {
+                target = sim.Squads
+                    .Where(s => s.Side != aiSide && s.IsCombatEffective)
+                    .OrderByDescending(s => s.Def.Armor >= 40 ? 25 : 0 + sim.Squads.Count(o => o.Side != aiSide && o.IsCombatEffective && o.Position.DistanceTo(s.Position) <= sp.Radius) * 10)
+                    .FirstOrDefault();
+            }
+            else if (sp.TargetKind == SpellTargetKind.FriendlyArea)
+            {
+                target = sim.Squads
+                    .Where(s => s.Side == aiSide && s.IsCombatEffective && (s.TotalHp < s.Def.TotalHp * 0.9f || s.Suppression >= 25f))
+                    .OrderByDescending(s => sim.Squads.Count(o => o.Side == aiSide && o.IsCombatEffective && o.Position.DistanceTo(s.Position) <= sp.Radius))
+                    .FirstOrDefault();
+            }
+            else
+            {
+                target = sim.Squads
+                    .Where(s => s.Side != aiSide && s.IsCombatEffective)
+                    .OrderByDescending(s => sim.Squads.Count(o => o.Side != aiSide && o.IsCombatEffective && o.Position.DistanceTo(s.Position) <= sp.Radius) * 10 + s.AliveModels)
+                    .FirstOrDefault();
+            }
+
             if (target is not null)
             {
                 sim.TryCastSpell(aiSide, sp.Id, target.Position);

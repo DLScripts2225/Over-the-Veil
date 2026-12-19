@@ -13,10 +13,10 @@ public sealed class CampaignPersistenceTests
         state.StartNewCampaign(Alliance.CentralPowers);
         var sim = new CampaignSim(state);
         state.AdvanceTurn();
-        state.AddResources(Alliance.CentralPowers, 250, 35);
-        sim.Sectors.Get("marne").Owner = Alliance.CentralPowers;
+        state.AddBundle(Alliance.CentralPowers, new ResourceBundle(250, 40, 30, 20, 50, 35));
+        sim.Provinces.GetCity("verdun").OwnerFaction = CampaignFaction.Germany;
         sim.Armies[0].Regiments[0].CurrentModels = 11;
-        sim.Armies[0].MovementPoints = 1;
+        sim.Armies[0].FreeMp = 8.5f;
 
         string json = CampaignPersistence.ToJson(state, sim);
 
@@ -26,12 +26,11 @@ public sealed class CampaignPersistenceTests
         Assert.True(loadedState.CampaignActive);
         Assert.Equal(Alliance.CentralPowers, loadedState.PlayerAlliance);
         Assert.Equal(2, loadedState.Turn);
-        Assert.Equal(state.Requisition(Alliance.CentralPowers), loadedState.Requisition(Alliance.CentralPowers));
-        Assert.Equal(state.Aether(Alliance.CentralPowers), loadedState.Aether(Alliance.CentralPowers));
-        Assert.Equal(Alliance.CentralPowers, loadedSim.Sectors.Get("marne").Owner);
+        Assert.Equal(state.GetResources(Alliance.CentralPowers), loadedState.GetResources(Alliance.CentralPowers));
+        Assert.Equal(CampaignFaction.Germany, loadedSim.Provinces.GetCity("verdun").OwnerFaction);
         Assert.Equal(sim.Armies.Count, loadedSim.Armies.Count);
         Assert.Equal(11, loadedSim.Armies[0].Regiments[0].CurrentModels);
-        Assert.Equal(1, loadedSim.Armies[0].MovementPoints);
+        Assert.Equal(8.5f, loadedSim.Armies[0].FreeMp);
     }
 
     [Fact]
@@ -41,31 +40,30 @@ public sealed class CampaignPersistenceTests
         state.StartNewCampaign(Alliance.Entente);
         var sim = new CampaignSim(state);
 
-        // Damage a regiment in 1st French Army (champagne, Entente-owned) and reinforce it
+        // Damage a regiment in 1st French Army (verdun, Entente-owned) and reinforce it
         var fr = sim.ArmyById("ent_1")!;
         fr.Regiments[0].CurrentModels = 10;
         int reinforced = sim.TryReinforceArmy(fr.Id);
         Assert.Equal(1, reinforced);
         Assert.Equal(fr.Regiments[0].Definition.ModelCount, fr.Regiments[0].CurrentModels);
 
-        // Move ent_2 from picardy to marne (connected to champagne), then merge into ent_1
-        Assert.Equal(MoveOutcome.Moved, sim.TryMoveArmy("ent_2", "marne"));
+        // Position BEF near Verdun and merge into 1st French Army
+        var gb = sim.ArmyById("ent_2")!;
+        gb.WorldPos = new SectorPoint(fr.WorldPos.X + 2f, fr.WorldPos.Z);
         Assert.True(sim.TryMergeArmies("ent_2", "ent_1"));
         Assert.Null(sim.ArmyById("ent_2"));
         Assert.Equal(8, fr.Regiments.Count);
     }
 
     [Fact]
-    public void Campaign_DetectsVictoryWhenEightSectorsHeld()
+    public void Campaign_DetectsVictoryWhenTwentyCitiesHeld()
     {
         var state = new GameState();
         state.StartNewCampaign(Alliance.Entente);
         var sim = new CampaignSim(state);
 
-        // Entente starts with 5 sectors; capture 3 more -> 8 sectors
-        sim.Sectors.Get("ardennes").Owner = Alliance.Entente;
-        sim.Sectors.Get("verdun").Owner = Alliance.Entente;
-        sim.Sectors.Get("alsace").Owner = Alliance.Entente;
+        foreach (var c in sim.Provinces.Cities.Take(CampaignSim.CitiesToWin))
+            c.OwnerFaction = CampaignFaction.France;
         sim.CheckCampaignVictory();
 
         Assert.True(sim.IsCampaignOver);

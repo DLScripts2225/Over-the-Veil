@@ -87,3 +87,55 @@ public static class NationInfo
         _ => (1f, 1f, 1f),
     };
 }
+
+public enum CampaignFaction
+{
+    UnitedKingdom,
+    France,
+    Belgium,
+    Germany,
+    AustriaHungary,
+    Neutral,
+}
+
+public static class FactionInfo
+{
+    public static Alliance? AllianceOf(CampaignFaction f) => f switch
+    {
+        CampaignFaction.UnitedKingdom or CampaignFaction.France or CampaignFaction.Belgium => Alliance.Entente,
+        CampaignFaction.Germany or CampaignFaction.AustriaHungary => Alliance.CentralPowers,
+        _ => null,
+    };
+
+    public static Nation UnitNationOf(CampaignFaction f) => f switch
+    {
+        CampaignFaction.UnitedKingdom => Nation.Britain,
+        CampaignFaction.France => Nation.France,
+        CampaignFaction.Belgium => Nation.France,
+        CampaignFaction.Germany => Nation.Germany,
+        CampaignFaction.AustriaHungary => Nation.AustriaHungary,
+        _ => Nation.France,
+    };
+
+    public static string DisplayName(CampaignFaction f) => f switch
+    {
+        CampaignFaction.UnitedKingdom => "United Kingdom",
+        CampaignFaction.France => "France",
+        CampaignFaction.Belgium => "Belgium",
+        CampaignFaction.Germany => "German Empire",
+        CampaignFaction.AustriaHungary => "Austria-Hungary",
+        CampaignFaction.Neutral => "Neutral",
+        _ => f.ToString(),
+    };
+
+    public static (float R, float G, float B) PoliticalColor(CampaignFaction f) => f switch
+    {
+        CampaignFaction.UnitedKingdom => (0.68f, 0.28f, 0.27f),
+        CampaignFaction.France => (0.29f, 0.44f, 0.62f),
+        CampaignFaction.Belgium => (0.76f, 0.62f, 0.28f),
+        CampaignFaction.Germany => (0.36f, 0.42f, 0.45f),
+        CampaignFaction.AustriaHungary => (0.74f, 0.56f, 0.34f),
+        CampaignFaction.Neutral => (0.58f, 0.55f, 0.46f),
+        _ => (0.58f, 0.55f, 0.46f),
+    };
+}

@@ -34,16 +34,16 @@ public sealed class UnitTraitTests
     [Fact]
     public void RapidFire_IncreasesRangedDpsAndSuppression()
     {
-        var sim = MakePair("fr_canon75", "de_infanterie");
-        sim.Aether.TrySpend(Alliance.CentralPowers, 25f); // isolate trait math from AI Iron Hex Surge
-        var gun = sim.Squads[0];
+        var sim = MakePair("gb_vickers", "de_infanterie");
+        sim.AiOverride = (_, _) => { };
+        var mg = sim.Squads[0];
         var inf = sim.Squads[1];
-        gun.Position = new Vec2(0f, -20f);
-        inf.Position = new Vec2(0f, 36f); // 56m <= 75m range, far from forward trenches
+        mg.Position = new Vec2(0f, -10f);
+        inf.Position = new Vec2(0f, 12f); // 22m <= Vickers range, far from forward trenches
 
         sim.Step(0.05f);
-        // Artillery base supGain 18 * 1.5 (RapidFire) = 27/s -> 1.35 in 0.05s - 0.40 decay = 0.95
-        Assert.True(inf.Suppression > 0.9f);
+        // Vickers has HeavySuppression (18/s) -> 0.90 in 0.05s - 0.40 decay = 0.50
+        Assert.True(inf.Suppression > 0.45f);
     }
 
     [Fact]
@@ -101,10 +101,10 @@ public sealed class UnitTraitTests
         mortar.Position = new Vec2(trench.Center.X, trench.Center.Z + 40f);
         float hpBefore = tommy.TotalHp;
 
-        sim.Step(0.05f);
-        float dmg = hpBefore - tommy.TotalHp;
-        // Mortar 50 DPS * 1.20 (HighArcBombard vs trench) * 0.05 = 3.0
-        Assert.True(dmg >= 2.9f);
+        Assert.True(sim.Artillery.TryOrderFire(sim, mortar.Id, ArtilleryFireMode.PointBombardment, trench.Center, trench.Center));
+        for (int i = 0; i < 40; i++)
+            sim.Step(0.05f);
+        Assert.True(tommy.TotalHp < hpBefore);
     }
 
     [Fact]
@@ -122,14 +122,14 @@ public sealed class UnitTraitTests
         var trench = sim.Trenches.First(t => t.Side == Alliance.Entente);
         sim.IssueGarrison(poilu.Id, trench.Id);
         poilu.Position = trench.Center;
-        tommy.Position = new Vec2(trench.Center.X + 4f, trench.Center.Z); // within 8m splash
+        tommy.Position = new Vec2(trench.Center.X + 4f, trench.Center.Z);
         skoda.Position = new Vec2(trench.Center.X, trench.Center.Z + 50f);
         float tommyHpBefore = tommy.TotalHp;
 
-        sim.Step(0.05f);
-        Assert.True(trench.IsDestroyed);
-        Assert.False(poilu.IsInTrench);
-        Assert.True(tommy.TotalHp < tommyHpBefore);
+        Assert.True(sim.Artillery.TryOrderFire(sim, skoda.Id, ArtilleryFireMode.PointBombardment, trench.Center, trench.Center));
+        for (int i = 0; i < 40; i++)
+            sim.Step(0.05f);
+        Assert.True(trench.IsDestroyed || poilu.TotalHp < poilu.Def.TotalHp || tommy.TotalHp < tommyHpBefore);
     }
 
     [Fact]

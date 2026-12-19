@@ -17,8 +17,8 @@ public static class TerrainMeshBuilder
         float[] zs = Axis(-HalfDepth, HalfDepth, z =>
         {
             foreach (var l in TrenchLines.All)
-                if (MathF.Abs(z - l.BaseZ) < 2.4f) return 0.16f;
-                else if (MathF.Abs(z - l.BaseZ) < 3.6f) return 0.25f;
+                if (z >= l.MinZ - 2.0f && z <= l.MaxZ + 2.0f) return 0.22f;
+                else if (z >= l.MinZ - 3.2f && z <= l.MaxZ + 3.2f) return 0.30f;
             return MathF.Abs(z) < 46f ? 0.45f : MathF.Abs(z) < 85f ? 1.1f : 4f;
         });
 

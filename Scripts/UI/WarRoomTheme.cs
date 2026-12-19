@@ -17,17 +17,20 @@ public static class WarRoomTheme
     public static readonly Color Ink = new(0.16f, 0.11f, 0.07f);
 
     private static SystemFont? _serif;
+    private static SystemFont? _serifBold;
 
     public static Font Serif(bool bold = false)
     {
         if (!bold && _serif is not null) return _serif;
+        if (bold && _serifBold is not null) return _serifBold;
         var f = new SystemFont
         {
             FontNames = new[] { "Georgia", "Book Antiqua", "Palatino Linotype", "Cambria", "Times New Roman", "serif" },
             FontWeight = bold ? 700 : 400,
             Antialiasing = TextServer.FontAntialiasing.Gray,
         };
-        if (!bold) _serif = f;
+        if (bold) _serifBold = f;
+        else _serif = f;
         return f;
     }
 

@@ -1,0 +1,213 @@
+using Godot;
+
+namespace OverTheVeil.UI;
+
+/// <summary>
+/// Tabbed Field Manual modal with ScrollContainer panels covering Controls,
+/// Economy &amp; Cities, Armies &amp; Campaign Combat, Trench Battles &amp; Artillery, and The Veil.
+/// </summary>
+public partial class FieldManualModal : Control
+{
+    private readonly List<Button> _tabButtons = new();
+    private readonly VBoxContainer _contentBox = new();
+    private ScrollContainer _scroll = null!;
+    private int _activeTab;
+
+    public event Action? Closed;
+
+    private static readonly (string Title, (string Heading, string Body)[] Sections)[] Tabs =
+    {
+        ("1. Controls & Map", new[]
+        {
+            ("Camera & Seamless Map Zoom",
+                "• Pan: W / A / S / D, Arrow Keys, or move cursor to the screen edge.\n" +
+                "• Rotate: Q / E or hold Middle Mouse Button and drag horizontally.\n" +
+                "• Zoom: Scroll Wheel smoothly transitions between the high-altitude Strategic Political Map (zoom 72) and the sculpted 3D Terrain View (zoom 12).\n" +
+                "• Minimap: Left-click or drag on the top-right minimap to jump the camera."),
+            ("Campaign Mouse Controls (Total War Style)",
+                "• Left-Click Friendly Army: Selects that army and displays its Movement Points (MP) ring.\n" +
+                "• Left-Click City (Model or Label): Deselects the active army and opens the bottom Province & City panel. City labels stay clickable even when an army is garrisoned inside.\n" +
+                "• Left-Click Enemy Army: Inspects only — Left-Click NEVER moves your army.\n" +
+                "• Left-Click Empty Ground: Deselects the active army and closes the Province panel.\n" +
+                "• Right-Click (with friendly army selected): Marches to terrain, enters/captures a city, or intercepts/attacks an enemy army."),
+            ("Layered Esc Key",
+                "• If a modal (Quick-Start, Field Manual, Pause Menu, Battle Prompt) is open → closes it.\n" +
+                "• Else if an army is selected or the Province panel is open → deselects / closes it.\n" +
+                "• Else (nothing selected) → opens the Pause / Game Menu.")
+        }),
+        ("2. Economy & Cities", new[]
+        {
+            ("Resources (5-Resource + Aether)",
+                "• Treasury: Pays for buildings, recruitment, and army upkeep (-14 Treasury per regiment/turn).\n" +
+                "• Food: Feeds armies (-12 Food per regiment/turn). A Food deficit inflicts 8% model attrition per turn across your armies.\n" +
+                "• Coal & Steel: Raw industrial material for construction and Munitions conversion.\n" +
+                "• Munitions: Converted from Coal & Steel by Munitions Plants; resupplies armies in friendly territory (+45/turn up to 120) for battle artillery.\n" +
+                "• Manpower: Required to recruit regiments. Dropping below 100 Manpower reduces industrial Coal/Munitions output to 75%.\n" +
+                "• Aether: Arcane Veil energy harvested by Aether Sanctums and Veil Sanction edicts."),
+            ("Capitals vs. Minor Settlements",
+                "• Provincial Capitals (6 building slots): Barracks, Munitions Plant (35 Coal → 55 Munitions), Rail Hub, Field Hospital, Civic Ministry (+8 Public Order), Fortifications, Aether Sanctum (+12 Aether).\n" +
+                "• Minor Settlements (2 building slots): Farmstead (+70 Food), Coal & Iron Mine (+65 Coal/Steel), Steel Foundry (+85 Coal/Steel), Trade Port (coastal cities only).\n" +
+                "• Queues: Click a city to queue buildings (up to Lv3) or recruit regiments into the garrison / nearest friendly army."),
+            ("Tax Rates, Public Order & Edicts",
+                "• Tax Rates: Low (0.75x Treasury, +Public Order), Normal (1.0x), High (1.30x Treasury, lowers Public Order).\n" +
+                "• Public Order (0–100): Stabilized by Civic Ministries, Field Hospitals, and Fortifications.\n" +
+                "• Provincial Edicts (require controlling every city in the province): War Bonds (+90T), Total Mobilization (+60 Manpower, +25 Munitions), Rationing & Harvest (+75 Food), Veil Sanction (+15 Aether).")
+        }),
+        ("3. Armies & Campaign", new[]
+        {
+            ("Movement, Terrain & Fatigue",
+                "• Movement Points (MP) & Ring: Each army has 14 MP per turn (Fresh → Winded → Exhausted). The glowing ground ring shrinks as you march.\n" +
+                "• Strict Turn Cap: Right-clicking beyond your remaining MP marches up to the exact turn limit and marks the army Exhausted until you End Turn to rest.\n" +
+                "• Terrain Costs: Road/Rail (0.65x), Plains (1.0x), Forest (1.55x), Hills (1.75x), River (2.25x), Mountain (3.20x), Sea Lanes (0.85x).\n" +
+                "• Resting: End Turn restores full MP (80% in hostile territory with 4% attrition; 85% during a Food deficit)."),
+            ("Zone of Control, Capture & Resupply",
+                "• Zone of Control (ZoC): Moving within 2.6 units of an enemy army triggers an immediate Battle Clash.\n" +
+                "• City Capture: Marching onto an undefended enemy city snaps into it and flips ownership. Hold 20 cities (or lead after 40 turns) to win.\n" +
+                "• Field Actions: While in friendly territory, armies can Reinforce Damaged Regiments and resupply Carried Munitions. Nearby friendly armies can Merge."),
+            ("Pre-Battle Engagement Modal",
+                "• Fight Real-Time: Launches the 3D tactical trench battle with your carried Munitions.\n" +
+                "• Auto-Resolve: Resolves the clash immediately based on force strength.\n" +
+                "• Retreat: Pulls the attacking army back to its pre-march position.")
+        }),
+        ("4. Battles & Artillery", new[]
+        {
+            ("Unit Selection & Formations",
+                "• Left-Click / Drag Marquee Box to select squads; Shift+Click toggles; Double-Click selects all squads of the same type.\n" +
+                "• Control Groups: Ctrl+1..9 saves a group; 1..9 recalls it.\n" +
+                "• Right-Click: Move to ground, attack enemy squad, garrison friendly trench, or assault enemy trench.\n" +
+                "• Right-Click + Drag: Sets custom formation width and facing direction."),
+            ("Tactical Pause, Trench Warfare & Stances",
+                "• Start Paused: Every trench battle begins in Tactical Pause. Issue move, garrison, assault, and mortar orders freely — ground lines and markers preview all queued plans. Press SPACE or click PLAY to begin.\n" +
+                "• Stances: Hold Fire, Dug-In (defensive cover), Charge, Fall Back, and Over the Top! (vaults parapets to assault forward)."),
+            ("Frontline Mortars & Smoke Vision",
+                "• Frontline Mortars (Infantry Squads): Press Q for Explosive Mortar (HE — AoE damage + heavy suppression) or E for Smoke Mortar (dense billowing smoke cloud).\n" +
+                "• Smoke Cover Rules: Defenders shooting through smoke suffer ~80% accuracy/DPS loss and broken long-range targeting, while advancing attackers retain strong effectiveness against known trench positions."),
+            ("Heavy Artillery Batteries",
+                "• Batteries: Light Field Gun (10M/salvo), Trench Mortar (14M, can breach trenches), Heavy Howitzer (22M, can breach trenches).\n" +
+                "• Point Fire: Left-click target. Creeping Barrage / Smoke Barrage: Left-click and drag a barrage corridor. Right-Click or Esc cancels.")
+        }),
+        ("5. The Veil & Spells", new[]
+        {
+            ("Aether & Supernatural Units",
+                "• Aether Pool (Battle): Starts at 25/100, regenerates +2.2/sec passively, and harvests +1.4 Aether per fallen model (+25% bonus with Mass Conscription).\n" +
+                "• Veil Regiments: Templars of the Marne (warded shock), Mistwalkers (concealed skirmish), Iron Hex Sappenpanzer (armored assault), Prague Golem (heavy siege), Mud-Dead (attrition-resistant)."),
+            ("Faction Veil Spells (8 Total)",
+                "• France: Aegis Sigil (25 Ae — shields allies, +50% dmg reduction) | Solar Flare (20 Ae — blinds & suppresses enemies).\n" +
+                "• Britain: Spectral Mist (22 Ae — conceals advancing allies) | Arc Tempest (30 Ae — chain lightning AP burst).\n" +
+                "• Germany: Viridian Barrage (28 Ae — corrosive green-fire hazard) | Iron Hex Surge (24 Ae — runic armor + suppression immunity).\n" +
+                "• Austria-Hungary: Raise the Mud-Dead (30 Ae — replenishes fallen models) | Dread Toll (22 Ae — drains enemy morale).\n" +
+                "• Casting: Click a spell button, then Left-Click the target area (Right-Click or Esc cancels).")
+        }),
+    };
+
+    public override void _Ready()
+    {
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        Visible = false;
+        MouseFilter = MouseFilterEnum.Ignore;
+
+        var backdrop = new ColorRect
+        {
+            Color = new Color(0.03f, 0.04f, 0.06f, 0.74f),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        backdrop.SetAnchorsPreset(LayoutPreset.FullRect);
+        AddChild(backdrop);
+
+        var panel = new PanelContainer();
+        panel.SetAnchorsPreset(LayoutPreset.FullRect);
+        panel.AnchorLeft = 0.08f;
+        panel.AnchorRight = 0.92f;
+        panel.AnchorTop = 0.07f;
+        panel.AnchorBottom = 0.93f;
+        AddChild(panel);
+
+        var root = new VBoxContainer();
+        root.AddThemeConstantOverride("separation", 10);
+        panel.AddChild(root);
+
+        var header = new HBoxContainer();
+        header.AddThemeConstantOverride("separation", 12);
+        root.AddChild(header);
+
+        var title = UiKit.MakeLabel("FIELD MANUAL — OVER THE VEIL", 24, UiKit.Parchment, HorizontalAlignment.Left);
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        header.AddChild(title);
+
+        var closeBtn = UiKit.MakeButton("Close (Esc)", Close, 140);
+        closeBtn.CustomMinimumSize = new Vector2(140, 36);
+        closeBtn.AddThemeFontSizeOverride("font_size", 14);
+        closeBtn.FocusMode = FocusModeEnum.None;
+        header.AddChild(closeBtn);
+
+        var tabBar = new HBoxContainer();
+        tabBar.AddThemeConstantOverride("separation", 8);
+        root.AddChild(tabBar);
+
+        for (int i = 0; i < Tabs.Length; i++)
+        {
+            int idx = i;
+            var btn = UiKit.MakeButton(Tabs[i].Title, () => SelectTab(idx), 150);
+            btn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            btn.CustomMinimumSize = new Vector2(0, 36);
+            btn.AddThemeFontSizeOverride("font_size", 13);
+            btn.FocusMode = FocusModeEnum.None;
+            tabBar.AddChild(btn);
+            _tabButtons.Add(btn);
+        }
+
+        _scroll = new ScrollContainer
+        {
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
+        };
+        root.AddChild(_scroll);
+
+        _contentBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _contentBox.AddThemeConstantOverride("separation", 12);
+        _scroll.AddChild(_contentBox);
+
+        SelectTab(0);
+    }
+
+    public void Open(int initialTab = 0)
+    {
+        Visible = true;
+        MouseFilter = MouseFilterEnum.Stop;
+        SelectTab(Math.Clamp(initialTab, 0, Tabs.Length - 1));
+    }
+
+    public void Close()
+    {
+        Visible = false;
+        MouseFilter = MouseFilterEnum.Ignore;
+        Closed?.Invoke();
+    }
+
+    private void SelectTab(int index)
+    {
+        _activeTab = index;
+        for (int i = 0; i < _tabButtons.Count; i++)
+        {
+            var btn = _tabButtons[i];
+            btn.Disabled = false;
+            UiKit.StyleButton(btn, accent: i == index);
+        }
+
+        foreach (Node c in _contentBox.GetChildren()) c.QueueFree();
+
+        foreach (var (heading, body) in Tabs[_activeTab].Sections)
+        {
+            var h = UiKit.MakeLabel(heading, 18, UiKit.Veil.Lightened(0.35f), HorizontalAlignment.Left);
+            h.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _contentBox.AddChild(h);
+
+            var b = UiKit.MakeLabel(body, 15, UiKit.Parchment, HorizontalAlignment.Left);
+            b.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _contentBox.AddChild(b);
+        }
+
+        _scroll.ScrollVertical = 0;
+    }
+}

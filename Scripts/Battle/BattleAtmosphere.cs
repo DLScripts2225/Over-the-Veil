@@ -74,21 +74,21 @@ public static class BattleAtmosphere
         SsrDepthTolerance = 0.25f,
 
         GlowEnabled = true,
-        GlowIntensity = 0.7f,
-        GlowStrength = 1.0f,
+        GlowIntensity = 0.55f,
+        GlowStrength = 0.90f,
         GlowBloom = 0.0f,
-        GlowHdrThreshold = 1.25f,
+        GlowHdrThreshold = 1.35f,
         GlowHdrScale = 2.0f,
         GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
 
         // Distance haze takes the overcast sky colour (aerial perspective) instead of a flat brown tint.
         FogEnabled = true,
         FogMode = Godot.Environment.FogModeEnum.Exponential,
-        FogDensity = 0.0012f,
+        FogDensity = SmokeVisualConfig.ExponentialFogDensity,
         FogAerialPerspective = 1.0f,
         FogSkyAffect = 0.0f,
         VolumetricFogEnabled = true,
-        VolumetricFogDensity = 0.0022f,
+        VolumetricFogDensity = SmokeVisualConfig.VolumetricFogDensity,
         VolumetricFogAlbedo = new Color(0.70f, 0.69f, 0.66f),
         VolumetricFogAnisotropy = 0.35f,
         VolumetricFogLength = 200f,
@@ -123,12 +123,17 @@ public static class BattleAtmosphere
         DirectionalShadowMaxDistance = 170f,
     };
 
-    private static FogVolume BuildGroundMist() => new()
+    private static FogVolume BuildGroundMist()
     {
-        Name = "GroundMist",
-        Size = new Vector3(190f, 7f, 160f),
-        Shape = RenderingServer.FogVolumeShape.Box,
-        Position = new Vector3(0f, 1.6f, 0f),
-        Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Assets/Shaders/ground_mist.gdshader") },
-    };
+        var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://Assets/Shaders/ground_mist.gdshader") };
+        mat.SetShaderParameter("density", SmokeVisualConfig.GroundMistDensity);
+        return new FogVolume
+        {
+            Name = "GroundMist",
+            Size = new Vector3(190f, 7f, 160f),
+            Shape = RenderingServer.FogVolumeShape.Box,
+            Position = new Vector3(0f, 1.6f, 0f),
+            Material = mat,
+        };
+    }
 }

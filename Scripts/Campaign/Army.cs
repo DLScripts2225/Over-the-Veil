@@ -31,16 +31,32 @@ public sealed class Regiment
     }
 }
 
+public enum ArmyFatigue { Fresh, Winded, Exhausted }
+
 public sealed class Army
 {
     public const int DefaultMovement = 2;
+    public const float DefaultFreeMp = 14f;
+    public const float MinMoveThreshold = 0.5f;
+    public const int MaxCarriedMunitions = 200;
 
     public string Id { get; }
     public string Name { get; }
     public Alliance Owner { get; }
     public Nation PrimaryNation { get; }
+    public CampaignFaction Faction { get; set; }
     public string SectorId { get; set; }
+    public SectorPoint WorldPos { get; set; }
+    public string? GarrisonedCityId { get; set; }
     public int MovementPoints { get; set; }
+    public float FreeMp { get; set; }
+    public float MaxFreeMp { get; set; } = DefaultFreeMp;
+    public float MaxMovementPoints => MaxFreeMp;
+    public float RemainingMovementPoints => FreeMp;
+    public ArmyFatigue Fatigue { get; private set; } = ArmyFatigue.Fresh;
+    public bool IsEntrenched { get; set; }
+    public bool CanMove => Fatigue != ArmyFatigue.Exhausted && FreeMp >= MinMoveThreshold;
+    public int CarriedMunitions { get; set; } = 120;
     public List<Regiment> Regiments { get; } = new();
 
     public Army(string id, string name, Alliance owner, Nation primaryNation, string sectorId)
@@ -49,8 +65,76 @@ public sealed class Army
         Name = name;
         Owner = owner;
         PrimaryNation = primaryNation;
+        Faction = primaryNation switch
+        {
+            Nation.Britain => CampaignFaction.UnitedKingdom,
+            Nation.France => CampaignFaction.France,
+            Nation.Germany => CampaignFaction.Germany,
+            Nation.AustriaHungary => CampaignFaction.AustriaHungary,
+            _ => CampaignFaction.France,
+        };
         SectorId = sectorId;
+        var city = EuropeMapData.Cities.FirstOrDefault(c => c.Id == sectorId);
+        WorldPos = city is not null ? new SectorPoint(city.X, city.Z) : default;
+        GarrisonedCityId = city?.Id;
         MovementPoints = DefaultMovement;
+        FreeMp = MaxFreeMp;
+    }
+
+    public void SyncMovementFromFreeMp()
+    {
+        MovementPoints = FreeMp <= MinMoveThreshold ? 0 : (FreeMp <= MaxFreeMp * 0.5f ? 1 : DefaultMovement);
+    }
+
+    public void RestoreState(ArmyFatigue fatigue, bool isEntrenched, string? garrisonedCityId)
+    {
+        Fatigue = fatigue;
+        IsEntrenched = isEntrenched;
+        GarrisonedCityId = garrisonedCityId;
+    }
+
+    public void Entrench()
+    {
+        IsEntrenched = true;
+        FreeMp = 0f;
+        Fatigue = ArmyFatigue.Exhausted;
+        SyncMovementFromFreeMp();
+    }
+
+    public void SpendMovement(float cost, bool hitTurnLimit = false)
+    {
+        if (cost > 0f)
+        {
+            FreeMp = MathF.Max(0f, FreeMp - cost);
+            IsEntrenched = false;
+        }
+
+        if (hitTurnLimit || FreeMp < MinMoveThreshold)
+        {
+            FreeMp = 0f;
+            Fatigue = ArmyFatigue.Exhausted;
+        }
+        else
+        {
+            Fatigue = FreeMp <= MaxFreeMp * 0.45f ? ArmyFatigue.Winded : ArmyFatigue.Fresh;
+        }
+
+        SyncMovementFromFreeMp();
+    }
+
+    public void RestForNewTurn(bool inHostileTerritory = false, bool foodDeficit = false)
+    {
+        Fatigue = ArmyFatigue.Fresh;
+        float mult = (inHostileTerritory ? 0.80f : 1.0f) * (foodDeficit ? 0.85f : 1.0f);
+        FreeMp = MathF.Max(MinMoveThreshold, MaxFreeMp * mult);
+
+        if (inHostileTerritory)
+        {
+            foreach (var reg in Regiments)
+                reg.CurrentModels = Math.Max(1, (int)(reg.CurrentModels * 0.96f));
+        }
+
+        SyncMovementFromFreeMp();
     }
 
     public float TotalStrength => Regiments.Sum(r => r.Strength);

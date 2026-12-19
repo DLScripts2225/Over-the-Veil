@@ -4,19 +4,30 @@ using OverTheVeil.Core;
 
 public enum MoveOutcome { Invalid, Moved, BattlePending }
 
-public sealed record PendingClash(string SectorId, string AttackerArmyId, string DefenderArmyId);
+public sealed record PendingClash(
+    string SectorId,
+    string AttackerArmyId,
+    string DefenderArmyId,
+    SectorPoint? AttackerOrigin = null,
+    bool IsCityAssault = false);
 
-/// <summary>Pure C# turn-based campaign simulation.</summary>
+/// <summary>Pure C# turn-based campaign simulation over 1914 Europe.</summary>
 public sealed class CampaignSim
 {
-    public const int SectorsToWin = 8;
-    public const int MaxTurns = 30;
+    public const int CitiesToWin = 20;
+    public const int MaxTurns = 40;
+    public const float ZoneOfControlRadius = 2.6f;
+    public const float CitySnapRadius = 1.75f;
 
     private readonly GameState _state;
-    private readonly Random _rng = new(1916);
+    private readonly Random _rng = new(1914);
     private int _nextArmyNum = 5;
 
-    public SectorGraph Sectors { get; } = new();
+    public ProvinceManager Provinces { get; } = new();
+    public EconomyManager Economy { get; } = new();
+    public FreeRoamNav Nav { get; } = new();
+    public CampaignAIManager Ai { get; }
+
     public List<Army> Armies { get; } = new();
     public PendingClash? PendingClash { get; private set; }
     public bool IsCampaignOver { get; private set; }
@@ -24,11 +35,12 @@ public sealed class CampaignSim
     public int BattlesFought { get; private set; }
     public int BattlesWonByPlayer { get; private set; }
     public int NextArmyNum => _nextArmyNum;
-    public string LastLog { get; private set; } = "Select an army and click an adjacent sector to march.";
+    public string LastLog { get; private set; } = "Left-click an army or city; right-click terrain to march.";
 
     public CampaignSim(GameState state, bool seedDefaultArmies = true)
     {
         _state = state;
+        Ai = new CampaignAIManager(Nav);
         if (seedDefaultArmies) SeedStartingArmies();
     }
 
@@ -45,7 +57,7 @@ public sealed class CampaignSim
 
     private void SeedStartingArmies()
     {
-        var fr = new Army("ent_1", "1st French Army", Alliance.Entente, Nation.France, "champagne");
+        var fr = new Army("ent_1", "1st French Army", Alliance.Entente, Nation.France, "verdun");
         fr.Regiments.AddRange(new[]
         {
             new Regiment("fr_poilu"),
@@ -54,7 +66,7 @@ public sealed class CampaignSim
             new Regiment("fr_templars"),
         });
 
-        var gb = new Army("ent_2", "BEF Expeditionary", Alliance.Entente, Nation.Britain, "picardy");
+        var gb = new Army("ent_2", "BEF Expeditionary", Alliance.Entente, Nation.Britain, "london");
         gb.Regiments.AddRange(new[]
         {
             new Regiment("gb_tommy"),
@@ -63,7 +75,7 @@ public sealed class CampaignSim
             new Regiment("gb_mistwalkers"),
         });
 
-        var de = new Army("cp_1", "4th German Army", Alliance.CentralPowers, Nation.Germany, "ardennes");
+        var de = new Army("cp_1", "4th German Army", Alliance.CentralPowers, Nation.Germany, "metz");
         de.Regiments.AddRange(new[]
         {
             new Regiment("de_infanterie"),
@@ -72,7 +84,7 @@ public sealed class CampaignSim
             new Regiment("de_ironhex"),
         });
 
-        var ah = new Army("cp_2", "k.u.k. Veil Corps", Alliance.CentralPowers, Nation.AustriaHungary, "verdun");
+        var ah = new Army("cp_2", "k.u.k. Veil Corps", Alliance.CentralPowers, Nation.AustriaHungary, "prague");
         ah.Regiments.AddRange(new[]
         {
             new Regiment("ah_landwehr"),
@@ -87,46 +99,133 @@ public sealed class CampaignSim
     public Army? ArmyById(string id) => Armies.FirstOrDefault(a => a.Id == id);
     public Army? ArmyAtSector(string sectorId) => Armies.FirstOrDefault(a => a.SectorId == sectorId);
 
-    public MoveOutcome TryMoveArmy(string armyId, string targetSectorId)
+    public MoveOutcome CompleteFreeRoamMove(Army army, SectorPoint dest, string? snappedCityId, SectorPoint? originBeforeMove = null)
     {
         if (IsCampaignOver || PendingClash is not null) return MoveOutcome.Invalid;
-        var army = ArmyById(armyId);
-        if (army is null || army.MovementPoints <= 0) return MoveOutcome.Invalid;
-        if (!Sectors.AreConnected(army.SectorId, targetSectorId)) return MoveOutcome.Invalid;
 
-        var occupant = ArmyAtSector(targetSectorId);
-        if (occupant is not null && occupant.Owner == army.Owner)
-            return TryMergeArmies(army.Id, occupant.Id) ? MoveOutcome.Moved : MoveOutcome.Invalid;
+        var origin = originBeforeMove ?? army.WorldPos;
+        army.WorldPos = dest;
 
-        army.MovementPoints--;
-        if (occupant is not null && occupant.Owner != army.Owner)
+        // Check enemy army Zone of Control interception
+        var enemyArmy = Armies
+            .Where(e => e.Owner != army.Owner)
+            .OrderBy(e => e.WorldPos.DistanceTo(dest))
+            .FirstOrDefault(e => e.WorldPos.DistanceTo(dest) <= ZoneOfControlRadius);
+
+        if (enemyArmy is not null)
         {
-            PendingClash = new PendingClash(targetSectorId, army.Id, occupant.Id);
-            LastLog = $"{army.Name} engages {occupant.Name} at {Sectors.Get(targetSectorId).Name}!";
+            string clashCity = snappedCityId ?? enemyArmy.SectorId;
+            var cityDef = EuropeMapData.GetCity(clashCity);
+            bool isCityAssault = snappedCityId is not null
+                || enemyArmy.WorldPos.DistanceTo(new SectorPoint(cityDef.X, cityDef.Z)) <= CitySnapRadius;
+            PendingClash = new PendingClash(clashCity, army.Id, enemyArmy.Id, origin, isCityAssault);
+            LastLog = $"{army.Name} intercepts {enemyArmy.Name} near {cityDef.Name}!";
             return MoveOutcome.BattlePending;
         }
 
-        army.SectorId = targetSectorId;
-        Sectors.Get(targetSectorId).Owner = army.Owner;
-        LastLog = $"{army.Name} secured {Sectors.Get(targetSectorId).Name}.";
-        CheckCampaignVictory();
+        if (snappedCityId is not null)
+        {
+            var city = Provinces.GetCity(snappedCityId);
+            army.SectorId = snappedCityId;
+            army.GarrisonedCityId = snappedCityId;
+
+            if (city.OwnerAlliance != army.Owner)
+            {
+                city.OwnerFaction = army.Faction;
+                LastLog = $"{army.Name} captured {city.Def.Name}!";
+                CheckCampaignVictory();
+                return MoveOutcome.Moved;
+            }
+            LastLog = $"{army.Name} arrived at {city.Def.Name}.";
+            return MoveOutcome.Moved;
+        }
+
+        var nearest = EuropeMapData.NearestCity(dest.X, dest.Z);
+        army.SectorId = nearest.Id;
+        army.GarrisonedCityId = null;
+        LastLog = $"{army.Name} marched into {nearest.Name} countryside.";
         return MoveOutcome.Moved;
     }
+
+    public MoveOutcome TryMoveFreeRoam(string armyId, SectorPoint target)
+    {
+        if (IsCampaignOver || PendingClash is not null) return MoveOutcome.Invalid;
+        var army = ArmyById(armyId);
+        if (army is null || !army.CanMove) return MoveOutcome.Invalid;
+
+        var (path, _) = Nav.FindPath(army.WorldPos, target);
+        if (path.Count < 2) return MoveOutcome.Invalid;
+
+        var origin = army.WorldPos;
+        var enemyPositions = Armies.Where(e => e.Owner != army.Owner).Select(e => e.WorldPos).ToList();
+        var step = FreeRoamStepper.WalkPath(Nav, origin, path, army.FreeMp, enemyPositions);
+
+        if (step.Reached.DistanceTo(origin) < 0.25f && !step.InterceptedByZoC)
+        {
+            army.SpendMovement(0f, hitTurnLimit: true);
+            LastLog = $"{army.Name} is exhausted — End Turn to rest.";
+            return MoveOutcome.Invalid;
+        }
+
+        army.SpendMovement(step.SpentMp, hitTurnLimit: step.HitTurnLimit);
+        var outcome = CompleteFreeRoamMove(army, step.Reached, step.SnappedCityId, origin);
+        if (outcome == MoveOutcome.Moved && !army.CanMove)
+            LastLog += " (Exhausted — End Turn to rest)";
+        return outcome;
+    }
+
+    public CombatOddsEstimate EstimateCombatOdds(Army attacker, Army defender, string? cityId = null)
+    {
+        string? resolvedCity = cityId ?? defender.GarrisonedCityId;
+        int fortLevel = resolvedCity is not null ? Provinces.GetCity(resolvedCity).FortLevel : 0;
+        var terrain = EuropeMapData.SampleTerrainKind(defender.WorldPos.X, defender.WorldPos.Z);
+        return AutoResolve.EstimateOdds(attacker, defender, fortLevel, terrain, defender.IsEntrenched);
+    }
+
+    public void RetreatPendingClash()
+    {
+        if (PendingClash is null) return;
+        var clash = PendingClash;
+        var atk = ArmyById(clash.AttackerArmyId);
+        if (atk is not null && clash.AttackerOrigin.HasValue)
+        {
+            atk.WorldPos = clash.AttackerOrigin.Value;
+            var nearest = EuropeMapData.NearestCity(atk.WorldPos.X, atk.WorldPos.Z);
+            atk.SectorId = nearest.Id;
+            bool snappedFriendly = atk.WorldPos.DistanceTo(new SectorPoint(nearest.X, nearest.Z)) <= CitySnapRadius
+                && Provinces.GetCity(nearest.Id).OwnerAlliance == atk.Owner;
+            atk.GarrisonedCityId = snappedFriendly ? nearest.Id : null;
+        }
+        PendingClash = null;
+        LastLog = $"{atk?.Name ?? "Attacker"} called off the attack and held position.";
+    }
+
+    public bool TryQueueBuilding(string cityId, BuildingType type) =>
+        Provinces.TryQueueBuilding(cityId, type, _state, _state.PlayerAlliance);
+
+    public bool TryQueueCityRecruit(string cityId, string unitId) =>
+        Provinces.TryQueueRecruit(cityId, unitId, _state, _state.PlayerAlliance);
 
     public bool TryReinforceRegiment(string armyId, int regimentIndex)
     {
         var army = ArmyById(armyId);
         if (army is null || regimentIndex < 0 || regimentIndex >= army.Regiments.Count) return false;
-        if (Sectors.Get(army.SectorId).Owner != army.Owner) return false;
+        if (Provinces.GetCity(army.SectorId).OwnerAlliance != army.Owner) return false;
 
         var reg = army.Regiments[regimentIndex];
         var def = reg.Definition;
         if (reg.CurrentModels >= def.ModelCount) return false;
 
         float missingFrac = (float)(def.ModelCount - reg.CurrentModels) / def.ModelCount;
-        int reqCost = Math.Max(10, (int)MathF.Ceiling(missingFrac * def.ReqCost * 0.75f));
-        int aeCost = (int)MathF.Ceiling(missingFrac * def.AetherCost * 0.75f);
-        if (!_state.TrySpend(army.Owner, reqCost, aeCost)) return false;
+        var cost = new ResourceBundle(
+            Treasury: Math.Max(10, (int)MathF.Ceiling(missingFrac * def.ReqCost * 0.75f)),
+            Food: 0,
+            CoalSteel: 0,
+            Munitions: Math.Max(5, (int)MathF.Ceiling(missingFrac * 15f)),
+            Manpower: Math.Max(4, (int)MathF.Ceiling((def.ModelCount - reg.CurrentModels) * 1.5f)),
+            Aether: (int)MathF.Ceiling(missingFrac * def.AetherCost * 0.75f));
+
+        if (!_state.TrySpendBundle(army.Owner, cost)) return false;
 
         reg.CurrentModels = def.ModelCount;
         LastLog = $"Reinforced {def.Name} in {army.Name}.";
@@ -148,11 +247,10 @@ public sealed class CampaignSim
         if (sourceArmyId == targetArmyId) return false;
         var src = ArmyById(sourceArmyId);
         var dst = ArmyById(targetArmyId);
-        if (src is null || dst is null || src.Owner != dst.Owner || src.MovementPoints <= 0) return false;
-        if (src.SectorId != dst.SectorId && !Sectors.AreConnected(src.SectorId, dst.SectorId)) return false;
+        if (src is null || dst is null || src.Owner != dst.Owner || src.FreeMp <= 0.4f) return false;
+        if (src.WorldPos.DistanceTo(dst.WorldPos) > 6.5f) return false;
 
         bool changed = false;
-        // First top up matching partial regiments in destination
         foreach (var sr in src.Regiments)
         {
             if (sr.CurrentModels <= 0) continue;
@@ -168,7 +266,6 @@ public sealed class CampaignSim
         }
         src.Regiments.RemoveAll(r => r.IsDestroyed);
 
-        // Move remaining regiments while destination has room (< 8)
         for (int i = 0; i < src.Regiments.Count && dst.Regiments.Count < 8;)
         {
             dst.Regiments.Add(src.Regiments[i]);
@@ -177,19 +274,40 @@ public sealed class CampaignSim
         }
 
         if (!changed) return false;
-        src.MovementPoints--;
+        dst.CarriedMunitions = Math.Min(Army.MaxCarriedMunitions, dst.CarriedMunitions + src.CarriedMunitions / 2);
+        src.FreeMp = 0f;
+        src.SyncMovementFromFreeMp();
         if (src.Regiments.Count == 0) Armies.Remove(src);
         LastLog = $"Merged forces from {src.Name} into {dst.Name}.";
         return true;
     }
 
-    public bool TryRecruit(string armyId, string unitId)
+    public bool TryEntrench(string armyId)
+    {
+        var army = ArmyById(armyId);
+        if (army is null || army.IsEntrenched || !army.CanMove) return false;
+        army.Entrench();
+        LastLog = $"{army.Name} dug in and fortified its position (+1 Fort bonus).";
+        return true;
+    }
+
+    public bool TryRecruit(string armyId, string unitId, bool allowFieldOutsideFriendly = false)
     {
         var army = ArmyById(armyId);
         if (army is null || army.Regiments.Count >= 8) return false;
+        if (!allowFieldOutsideFriendly)
+        {
+            var nearest = EuropeMapData.NearestCity(army.WorldPos.X, army.WorldPos.Z);
+            if (Provinces.GetCity(nearest.Id).OwnerAlliance != army.Owner)
+            {
+                LastLog = $"{army.Name} must be in friendly territory to recruit.";
+                return false;
+            }
+        }
         var def = UnitRoster.Get(unitId);
         if (def.Alliance != army.Owner) return false;
-        if (!_state.TrySpend(army.Owner, def.ReqCost, def.AetherCost)) return false;
+        var cost = ProvinceManager.UnitCostBundle(def);
+        if (!_state.TrySpendBundle(army.Owner, cost)) return false;
 
         army.Regiments.Add(new Regiment(unitId));
         LastLog = $"Recruited {def.Name} into {army.Name}.";
@@ -201,16 +319,38 @@ public sealed class CampaignSim
         var clash = PendingClash ?? throw new InvalidOperationException("No pending clash.");
         var atk = ArmyById(clash.AttackerArmyId)!;
         var def = ArmyById(clash.DefenderArmyId)!;
-        var sec = Sectors.Get(clash.SectorId);
+        var city = EuropeMapData.GetCity(clash.SectorId);
+        string terrain = EuropeMapData.SampleTerrainKind(def.WorldPos.X, def.WorldPos.Z).ToString().ToLowerInvariant();
+        int fortLevel = clash.IsCityAssault ? Provinces.GetCity(clash.SectorId).FortLevel : 0;
+
+        BattleFatigueTier ToTier(ArmyFatigue f) => f switch
+        {
+            ArmyFatigue.Winded => BattleFatigueTier.Winded,
+            ArmyFatigue.Exhausted => BattleFatigueTier.Exhausted,
+            _ => BattleFatigueTier.Fresh,
+        };
+
+        float atkAetherBonus = Math.Clamp(_state.Aether(atk.Owner) * 0.25f, 0f, 30f);
+        float defAetherBonus = Math.Clamp(_state.Aether(def.Owner) * 0.25f, 0f, 30f);
 
         return new BattleSetup(
-            sec.Id,
-            sec.Name,
+            city.Id,
+            city.Name,
             atk.Owner,
             def.Owner,
             atk.Regiments.Select(r => new BattleRegimentSpec(r.UnitId, r.CurrentModels)).ToList(),
             def.Regiments.Select(r => new BattleRegimentSpec(r.UnitId, r.CurrentModels)).ToList(),
-            outcome => ApplyBattleOutcome(outcome));
+            outcome => ApplyBattleOutcome(outcome),
+            PlayerSide: _state.PlayerAlliance,
+            TerrainType: terrain,
+            AttackerMunitions: atk.CarriedMunitions,
+            DefenderMunitions: def.CarriedMunitions,
+            DefenderFortLevel: fortLevel,
+            DefenderEntrenched: def.IsEntrenched,
+            AttackerFatigue: ToTier(atk.Fatigue),
+            DefenderFatigue: ToTier(def.Fatigue),
+            AttackerAetherBonus: atkAetherBonus,
+            DefenderAetherBonus: defAetherBonus);
     }
 
     public AutoResolveResult ResolvePendingAuto()
@@ -218,9 +358,11 @@ public sealed class CampaignSim
         var clash = PendingClash ?? throw new InvalidOperationException("No pending clash.");
         var atk = ArmyById(clash.AttackerArmyId)!;
         var def = ArmyById(clash.DefenderArmyId)!;
-        var res = AutoResolve.Resolve(atk, def, _rng);
-        FinalizeClash(atk, def, clash.SectorId, res.AttackerWon);
-        LastLog = $"{Sectors.Get(clash.SectorId).Name}: {(res.AttackerWon ? atk.Name : def.Name)} victorious (losses: {res.AttackerLosses} / {res.DefenderLosses}).";
+        int fortLevel = clash.IsCityAssault ? Provinces.GetCity(clash.SectorId).FortLevel : 0;
+        var terrain = EuropeMapData.SampleTerrainKind(def.WorldPos.X, def.WorldPos.Z);
+        var res = AutoResolve.Resolve(atk, def, _rng, fortLevel, terrain, def.IsEntrenched);
+        FinalizeClash(atk, def, clash.SectorId, res.AttackerWon, clash.IsCityAssault);
+        LastLog = $"{EuropeMapData.GetCity(clash.SectorId).Name}: {(res.AttackerWon ? atk.Name : def.Name)} victorious (losses: {res.AttackerLosses} / {res.DefenderLosses}).";
         return res;
     }
 
@@ -233,8 +375,12 @@ public sealed class CampaignSim
 
         SyncModels(atk, outcome.AttackerSurvivingModels);
         SyncModels(def, outcome.DefenderSurvivingModels);
-        FinalizeClash(atk, def, clash.SectorId, outcome.AttackerWon);
-        LastLog = $"{Sectors.Get(clash.SectorId).Name}: Tactical battle {(outcome.AttackerWon ? "won by attacker" : "held by defender")}.";
+        atk.CarriedMunitions = Math.Max(0, outcome.AttackerMunitionsRemaining);
+        def.CarriedMunitions = Math.Max(0, outcome.DefenderMunitionsRemaining);
+        if (atk.Fatigue == ArmyFatigue.Fresh) atk.SpendMovement(atk.FreeMp * 0.6f);
+        if (def.Fatigue == ArmyFatigue.Fresh) def.SpendMovement(def.FreeMp * 0.6f);
+        FinalizeClash(atk, def, clash.SectorId, outcome.AttackerWon, clash.IsCityAssault);
+        LastLog = $"{EuropeMapData.GetCity(clash.SectorId).Name}: Tactical battle {(outcome.AttackerWon ? "won by attacker" : "held by defender")} ({outcome.WinReason}).";
     }
 
     private static void SyncModels(Army army, IReadOnlyList<int> surviving)
@@ -244,7 +390,7 @@ public sealed class CampaignSim
         army.Regiments.RemoveAll(r => r.IsDestroyed);
     }
 
-    private void FinalizeClash(Army atk, Army def, string sectorId, bool attackerWon)
+    private void FinalizeClash(Army atk, Army def, string cityId, bool attackerWon, bool isCityAssault)
     {
         BattlesFought++;
         var winnerAlliance = attackerWon ? atk.Owner : def.Owner;
@@ -252,18 +398,38 @@ public sealed class CampaignSim
 
         if (attackerWon)
         {
-            if (def.IsDefeated) Armies.Remove(def);
-            else RetreatArmy(def, atk.SectorId);
+            var clashPos = def.WorldPos;
             if (!atk.IsDefeated)
             {
-                atk.SectorId = sectorId;
-                Sectors.Get(sectorId).Owner = atk.Owner;
+                if (isCityAssault)
+                {
+                    var c = EuropeMapData.GetCity(cityId);
+                    atk.SectorId = cityId;
+                    atk.WorldPos = new SectorPoint(c.X, c.Z);
+                    atk.GarrisonedCityId = cityId;
+                    Provinces.GetCity(cityId).OwnerFaction = atk.Faction;
+                }
+                else
+                {
+                    atk.WorldPos = clashPos;
+                    atk.GarrisonedCityId = null;
+                    atk.SectorId = EuropeMapData.NearestCity(clashPos.X, clashPos.Z).Id;
+                }
             }
+
+            if (def.IsDefeated) Armies.Remove(def);
+            else RetreatArmy(def, clashPos);
         }
         else if (atk.IsDefeated)
         {
             Armies.Remove(atk);
         }
+        else if (PendingClash?.AttackerOrigin is { } orig)
+        {
+            atk.WorldPos = orig;
+            atk.SectorId = EuropeMapData.NearestCity(orig.X, orig.Z).Id;
+        }
+
         PendingClash = null;
         CheckCampaignVictory();
     }
@@ -271,17 +437,17 @@ public sealed class CampaignSim
     public void CheckCampaignVictory()
     {
         if (IsCampaignOver) return;
-        int entSec = Sectors.All.Count(s => s.Owner == Alliance.Entente);
-        int cpSec = Sectors.All.Count(s => s.Owner == Alliance.CentralPowers);
+        int entCities = Provinces.Cities.Count(c => c.OwnerAlliance == Alliance.Entente);
+        int cpCities = Provinces.Cities.Count(c => c.OwnerAlliance == Alliance.CentralPowers);
         int entArmies = Armies.Count(a => a.Owner == Alliance.Entente);
         int cpArmies = Armies.Count(a => a.Owner == Alliance.CentralPowers);
 
-        if (entSec >= SectorsToWin || (cpSec == 0 && cpArmies == 0))
+        if (entCities >= CitiesToWin || (cpCities == 0 && cpArmies == 0))
         {
             IsCampaignOver = true;
             Winner = Alliance.Entente;
         }
-        else if (cpSec >= SectorsToWin || (entSec == 0 && entArmies == 0))
+        else if (cpCities >= CitiesToWin || (entCities == 0 && entArmies == 0))
         {
             IsCampaignOver = true;
             Winner = Alliance.CentralPowers;
@@ -289,17 +455,27 @@ public sealed class CampaignSim
         else if (_state.Turn >= MaxTurns)
         {
             IsCampaignOver = true;
-            Winner = entSec >= cpSec ? Alliance.Entente : Alliance.CentralPowers;
+            Winner = entCities >= cpCities ? Alliance.Entente : Alliance.CentralPowers;
         }
     }
 
-    private void RetreatArmy(Army army, string avoidSectorId)
+    private void RetreatArmy(Army army, SectorPoint avoidPos)
     {
-        var sec = Sectors.Get(army.SectorId);
-        var retreat = sec.Neighbors.FirstOrDefault(n => n != avoidSectorId && ArmyAtSector(n) is null && Sectors.Get(n).Owner == army.Owner)
-                   ?? sec.Neighbors.FirstOrDefault(n => ArmyAtSector(n) is null);
-        if (retreat is not null) army.SectorId = retreat;
-        else Armies.Remove(army);
+        var fallbackCity = EuropeMapData.Cities
+            .Where(c => Provinces.GetCity(c.Id).OwnerAlliance == army.Owner)
+            .OrderBy(c => new SectorPoint(c.X, c.Z).DistanceTo(avoidPos))
+            .FirstOrDefault();
+
+        if (fallbackCity is not null)
+        {
+            army.SectorId = fallbackCity.Id;
+            army.WorldPos = new SectorPoint(fallbackCity.X, fallbackCity.Z);
+            army.GarrisonedCityId = fallbackCity.Id;
+        }
+        else
+        {
+            Armies.Remove(army);
+        }
     }
 
     public void EndTurn()
@@ -307,95 +483,64 @@ public sealed class CampaignSim
         if (IsCampaignOver || PendingClash is not null) return;
         _state.AdvanceTurn();
 
-        foreach (var s in Sectors.All)
-            _state.AddResources(s.Owner, s.ReqIncome / 2, s.AetherIncome / 2);
+        bool entDeficit = Economy.ProcessTurn(Alliance.Entente, _state, Provinces, Armies);
+        bool cpDeficit = Economy.ProcessTurn(Alliance.CentralPowers, _state, Provinces, Armies);
+
+        var recruits = Provinces.AdvanceTurnQueues((_, alliance) =>
+            alliance == Alliance.Entente ? entDeficit : cpDeficit);
+
+        foreach (var (cityId, unitId) in recruits)
+            SpawnRecruitedUnit(cityId, unitId);
 
         foreach (var a in Armies)
-            a.MovementPoints = Army.DefaultMovement;
+        {
+            var nearest = EuropeMapData.NearestCity(a.WorldPos.X, a.WorldPos.Z);
+            bool inHostile = Provinces.GetCity(nearest.Id).OwnerAlliance != a.Owner;
+            bool deficit = a.Owner == Alliance.Entente ? entDeficit : cpDeficit;
+            a.RestForNewTurn(inHostile, deficit);
+        }
 
-        RunAiTurn();
+        Ai.RunAiTurn(
+            _state,
+            Armies,
+            cid => Provinces.GetCity(cid).OwnerAlliance ?? Alliance.Entente,
+            (cid, _) => Provinces.GetCity(cid).OwnerAlliance != _state.AiAlliance,
+            (army, pt) =>
+            {
+                var nearest = EuropeMapData.NearestCity(pt.X, pt.Z);
+                string? snapped = pt.DistanceTo(new SectorPoint(nearest.X, nearest.Z)) <= CitySnapRadius
+                    ? nearest.Id : null;
+                return CompleteFreeRoamMove(army, pt, snapped, army.WorldPos);
+            },
+            (army, uid) => TryRecruit(army.Id, uid),
+            army => TryReinforceArmy(army.Id),
+            Provinces);
+
         CheckCampaignVictory();
         if (!IsCampaignOver) RespawnIfEliminated();
     }
 
-    private void RunAiTurn()
+    private void SpawnRecruitedUnit(string cityId, string unitId)
     {
-        var ai = _state.AiAlliance;
-        bool playerHasArmor = Armies
-            .Where(a => a.Owner != ai)
-            .SelectMany(a => a.Regiments)
-            .Any(r => r.Definition.Has(UnitTrait.Armored));
+        var cs = Provinces.GetCity(cityId);
+        if (cs.OwnerAlliance is null) return;
+        var alliance = cs.OwnerAlliance.Value;
+        var cp = new SectorPoint(cs.Def.X, cs.Def.Z);
 
-        foreach (var army in Armies.Where(a => a.Owner == ai).ToList())
+        var host = Armies.FirstOrDefault(a => a.Owner == alliance && a.Regiments.Count < 8 && a.WorldPos.DistanceTo(cp) < 5f);
+        if (host is not null)
         {
-            if (PendingClash is not null || !Armies.Contains(army)) break;
-            var current = Sectors.Get(army.SectorId);
-
-            // 1. Tactical retreat & reinforce when badly depleted or outnumbered
-            int maxModels = army.Regiments.Sum(r => r.Definition.ModelCount);
-            float modelRatio = maxModels > 0 ? (float)army.TotalModels / maxModels : 1f;
-            float maxAdjEnemy = current.Neighbors
-                .Select(ArmyAtSector)
-                .Where(a => a is not null && a.Owner != ai)
-                .Select(a => a!.TotalStrength)
-                .DefaultIfEmpty(0f)
-                .Max();
-
-            if (modelRatio < 0.55f || maxAdjEnemy > army.TotalStrength * 1.35f)
-            {
-                TryReinforceArmy(army.Id);
-                if (maxAdjEnemy > army.TotalStrength * 1.35f)
-                {
-                    var safeNeighbor = current.Neighbors
-                        .Select(Sectors.Get)
-                        .Where(s => s.Owner == ai && ArmyAtSector(s.Id) is null)
-                        .OrderBy(s => s.Neighbors.Count(n => ArmyAtSector(n)?.Owner != ai))
-                        .FirstOrDefault();
-                    if (safeNeighbor is not null)
-                    {
-                        TryMoveArmy(army.Id, safeNeighbor.Id);
-                        continue;
-                    }
-                }
-            }
-
-            // 2. Merge small depleted stacks with an adjacent friendly army
-            if (army.Regiments.Count <= 3)
-            {
-                var allyNeighbor = current.Neighbors
-                    .Select(ArmyAtSector)
-                    .FirstOrDefault(a => a is not null && a.Owner == ai && a.Id != army.Id && a.Regiments.Count + army.Regiments.Count <= 8);
-                if (allyNeighbor is not null && TryMergeArmies(army.Id, allyNeighbor.Id))
-                    continue;
-            }
-
-            // 3. Counter-recruit anti-armor/artillery if player fields armored units
-            if (army.Regiments.Count < 6)
-            {
-                var pool = UnitRoster.ForAlliance(ai)
-                    .Where(u => u.ReqCost <= _state.Requisition(ai) && u.AetherCost <= _state.Aether(ai))
-                    .ToList();
-                if (pool.Count > 0)
-                {
-                    var pick = playerHasArmor
-                        ? pool.OrderByDescending(u => (u.Has(UnitTrait.ArmorPiercing) || u.Has(UnitTrait.Artillery)) ? 1 : 0).ThenByDescending(u => u.ReqCost).First()
-                        : pool[_rng.Next(pool.Count)];
-                    TryRecruit(army.Id, pick.Id);
-                }
-            }
-
-            // 4. Flank into undefended enemy sectors, or attack weaker defenders
-            var bestTarget = current.Neighbors
-                .Select(Sectors.Get)
-                .Where(s => s.Owner != ai)
-                .Select(s => (Sector: s, Defender: ArmyAtSector(s.Id)))
-                .Where(x => x.Defender is null || army.TotalStrength >= x.Defender.TotalStrength * 0.85f)
-                .OrderByDescending(x => (x.Defender is null ? 50f : -x.Defender.TotalStrength) + x.Sector.ReqIncome * 0.2f)
-                .FirstOrDefault();
-
-            if (bestTarget.Sector is not null)
-                TryMoveArmy(army.Id, bestTarget.Sector.Id);
+            host.Regiments.Add(new Regiment(unitId));
+            return;
         }
+
+        var nation = FactionInfo.UnitNationOf(cs.OwnerFaction);
+        var army = new Army($"army_{_nextArmyNum++}", $"{cs.Def.Name} Corps", alliance, nation, cityId)
+        {
+            Faction = cs.OwnerFaction,
+        };
+        army.Regiments.Add(new Regiment(unitId));
+        Armies.Add(army);
     }
 
     private void RespawnIfEliminated()
@@ -403,10 +548,13 @@ public sealed class CampaignSim
         foreach (Alliance a in Enum.GetValues<Alliance>())
         {
             if (Armies.Any(x => x.Owner == a)) continue;
-            var home = Sectors.All.FirstOrDefault(s => s.Owner == a && ArmyAtSector(s.Id) is null);
+            var home = Provinces.Cities.FirstOrDefault(c => c.OwnerAlliance == a);
             if (home is null) continue;
-            var nation = NationInfo.NationsOf(a)[0];
-            var army = new Army($"army_{_nextArmyNum++}", $"{NationInfo.DisplayName(a)} Reserve", a, nation, home.Id);
+            var nation = FactionInfo.UnitNationOf(home.OwnerFaction);
+            var army = new Army($"army_{_nextArmyNum++}", $"{NationInfo.DisplayName(a)} Reserve", a, nation, home.Def.Id)
+            {
+                Faction = home.OwnerFaction,
+            };
             army.Regiments.Add(new Regiment(UnitRoster.ForNation(nation).First().Id));
             Armies.Add(army);
         }

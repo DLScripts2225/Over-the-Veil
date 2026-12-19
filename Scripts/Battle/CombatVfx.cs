@@ -8,12 +8,12 @@ public partial class CombatVfx : Node3D
 {
     private const int FlashPoolSize = 64;
     private const int TracerPoolSize = 128;
-    private const int ShellPoolSize = 24;
+    private const int ShellPoolSize = 64;
     private const int MudPoolSize = 192;
 
     private struct FlashItem { public Vector3 Pos; public float Age, Life, StartScale, EndScale; }
     private struct TracerItem { public Vector3 Start, End; public float Age, Life; }
-    private struct ShellItem { public Vector3 Start, End; public float Age, Life, ArcHeight; }
+    private struct ShellItem { public Vector3 Start, End; public float Age, Life, ArcHeight, CraterRadius; public bool IsSmoke; }
     private struct MudItem { public Vector3 Pos, Vel; public float Age, Life, Scale; }
 
     private MultiMesh _flashMm = null!;
@@ -29,6 +29,8 @@ public partial class CombatVfx : Node3D
     private int _flashCursor, _tracerCursor, _shellCursor, _mudCursor;
     private readonly Dictionary<string, float> _volleyCd = new();
     private readonly Random _rng = new(1916);
+
+    public event Action<Vector3, float>? ShellImpacted;
 
     public override void _Ready()
     {
@@ -162,6 +164,25 @@ public partial class CombatVfx : Node3D
         _shells[_shellCursor++ % ShellPoolSize] = new ShellItem { Start = muzzle, End = end, Age = 0f, Life = life, ArcHeight = arcH };
     }
 
+    public void SpawnManualArtilleryShell(Vector3 muzzle, Vector3 impact, float craterRadius, bool isSmoke)
+    {
+        SpawnFlash(muzzle, 0.18f, 2.2f, 0.2f);
+        Audio.AudioManager.PlaySfx3D(Audio.SoundIds.ArtilleryFire, muzzle);
+        float dist = muzzle.DistanceTo(impact);
+        float arcH = Math.Clamp(dist * 0.28f, 5f, 18f);
+        float life = Math.Clamp(0.85f + dist * 0.015f, 0.9f, 1.5f);
+        _shells[_shellCursor++ % ShellPoolSize] = new ShellItem
+        {
+            Start = muzzle,
+            End = impact,
+            Age = 0f,
+            Life = life,
+            ArcHeight = arcH,
+            CraterRadius = craterRadius,
+            IsSmoke = isSmoke,
+        };
+    }
+
     private void SpawnFlash(Vector3 pos, float life, float startScale, float endScale) =>
         _flashes[_flashCursor++ % FlashPoolSize] = new FlashItem { Pos = pos, Age = 0f, Life = life, StartScale = startScale, EndScale = endScale };
 
@@ -229,9 +250,14 @@ public partial class CombatVfx : Node3D
             if (t >= 1f)
             {
                 sh.Life = 0f;
-                SpawnFlash(sh.End + new Vector3(0f, 0.7f, 0f), 0.38f, 3.2f, 0.1f);
-                SpawnMudBurst(sh.End, 10, 1.45f);
-                Audio.AudioManager.PlaySfx3D(Audio.SoundIds.ArtilleryImpact, sh.End);
+                if (!sh.IsSmoke)
+                {
+                    SpawnFlash(sh.End + new Vector3(0f, 0.7f, 0f), 0.38f, 3.2f, 0.1f);
+                    SpawnMudBurst(sh.End, 10, 1.45f);
+                    Audio.AudioManager.PlaySfx3D(Audio.SoundIds.ArtilleryImpact, sh.End);
+                    float cr = sh.CraterRadius > 0.1f ? sh.CraterRadius : (1.45f + (float)_rng.NextDouble() * 0.95f);
+                    ShellImpacted?.Invoke(sh.End, cr);
+                }
                 continue;
             }
             var pos = EvalArc(in sh, t);
@@ -252,6 +278,8 @@ public partial class CombatVfx : Node3D
             if (m.Age >= m.Life) { m.Life = 0f; continue; }
             m.Vel.Y -= 14f * dt;
             m.Pos += m.Vel * dt;
+            float floorY = TerrainTextures.SampleHeight(m.Pos.X, m.Pos.Z) + 0.05f;
+            if (m.Pos.Y < floorY) { m.Pos.Y = floorY; m.Vel.Y = 0f; m.Vel.X *= 0.5f; m.Vel.Z *= 0.5f; }
             float s = m.Scale * (1f - 0.5f * (m.Age / m.Life));
             var basis = Basis.FromEuler(new Vector3(m.Age * 5f, m.Age * 3f, 0f)).Scaled(new Vector3(s, s, s));
             _mudMm.SetInstanceTransform(mVis++, new Transform3D(basis, m.Pos));

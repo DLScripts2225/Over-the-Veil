@@ -16,6 +16,12 @@ public sealed class AetherPool
 
     public float Get(Alliance a) => _aether[a];
 
+    public void Add(Alliance a, float amount)
+    {
+        if (amount <= 0f) return;
+        _aether[a] = Math.Min(MaxAether, _aether[a] + amount);
+    }
+
     public void Tick(float dt)
     {
         foreach (Alliance a in Enum.GetValues<Alliance>())
