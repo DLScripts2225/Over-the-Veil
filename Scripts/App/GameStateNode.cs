@@ -66,8 +66,11 @@ public partial class GameStateNode : Node
             foreach (var e in errors) GD.PushError($"[Roster] {e}");
 
         UI.WarRoomTheme.Apply();
+        GraphicsSettings.Load(GetTree());
 
-        if (OS.GetCmdlineUserArgs().Contains("--capture-screenshots"))
+        if (OS.GetCmdlineUserArgs().Contains("--capture-shots") || OS.GetCmdlineArgs().Contains("--capture-shots"))
+            _ = VerifyShotsRunner.RunAsync(this);
+        else if (OS.GetCmdlineUserArgs().Contains("--capture-screenshots"))
             _ = CaptureScreenshotsAsync();
         else if (OS.GetCmdlineUserArgs().Contains("--capture-battle-video"))
             _ = CaptureBattleVideoAsync();
@@ -628,7 +631,7 @@ public partial class GameStateNode : Node
         GetTree().Quit();
     }
 
-    private static BattleSetup MakeReviewBattleSetup(int seed, string sectorName, string terrainType) => new(
+    internal static BattleSetup MakeReviewBattleSetup(int seed, string sectorName, string terrainType) => new(
         $"review_{seed}",
         sectorName,
         Alliance.Entente,
@@ -916,13 +919,13 @@ public partial class GameStateNode : Node
         GetTree().Quit();
     }
 
-    private async Task WaitFrames(int count)
+    internal async Task WaitFrames(int count)
     {
         for (int i = 0; i < count; i++)
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     }
 
-    private void SaveShot(string path)
+    internal void SaveShot(string path)
     {
         GetViewport().GetTexture().GetImage().SavePng(path);
         GD.Print($"[Screenshot] {path}");

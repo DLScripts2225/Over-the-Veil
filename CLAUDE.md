@@ -1,3 +1,5 @@
+@AGENTS.md
+
 # Over the Veil — Claude guide
 
 Supernatural WWI Western Front strategy game. Turn-based campaign map + real-time-with-pause trench battles.

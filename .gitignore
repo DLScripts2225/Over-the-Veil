@@ -19,3 +19,4 @@ Assets/Models/Units/*.glb
 # Generated playtest reports & review media
 Playtests/
 artifacts/
+verify_shots/

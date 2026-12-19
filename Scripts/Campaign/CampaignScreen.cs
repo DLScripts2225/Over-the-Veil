@@ -75,7 +75,9 @@ public partial class CampaignScreen : Node3D
         RefreshAll();
 
         var cmdArgs = OS.GetCmdlineUserArgs();
-        bool isCaptureRun = cmdArgs.Contains("--capture-screenshots")
+        bool isCaptureRun = cmdArgs.Contains("--capture-shots")
+            || OS.GetCmdlineArgs().Contains("--capture-shots")
+            || cmdArgs.Contains("--capture-screenshots")
             || cmdArgs.Contains("--capture-battle-video")
             || cmdArgs.Contains("--capture-showcase-video")
             || cmdArgs.Contains("--capture-playtest-review")

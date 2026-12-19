@@ -1,4 +1,6 @@
 using Godot;
+using OverTheVeil.App;
+using OverTheVeil.Core;
 
 namespace OverTheVeil.Battle;
 
@@ -12,7 +14,9 @@ public static class BattleParticles
     {
         parent.AddChild(DriftingSmoke());
         var rng = new Random(1240);
-        for (int i = 0; i < SmokeVisualConfig.CraterColumnCount; i++)
+        var cfg = GraphicsSettings.CurrentConfig;
+        int craterCols = Math.Max(1, GraphicsPresets.ScaleParticleCount(SmokeVisualConfig.CraterColumnCount, cfg, minCount: 1));
+        for (int i = 0; i < craterCols; i++)
         {
             var c = TerrainField.Craters[rng.Next(TerrainField.Craters.Length)];
             parent.AddChild(SmokeColumn(new Vector3(c.X, TerrainField.SampleHeight(c.X, c.Z) + 0.2f, c.Z)));
@@ -75,7 +79,7 @@ public static class BattleParticles
     private static GpuParticles3D DriftingSmoke() => new()
     {
         Name = "DriftingSmoke",
-        Amount = SmokeVisualConfig.DriftingSmokeAmount,
+        Amount = GraphicsPresets.ScaleParticleCount(SmokeVisualConfig.DriftingSmokeAmount, GraphicsSettings.CurrentConfig),
         Lifetime = 18f,
         Preprocess = 18f,
         DrawOrder = GpuParticles3D.DrawOrderEnum.ViewDepth,
@@ -107,7 +111,7 @@ public static class BattleParticles
     public static GpuParticles3D SmokeColumn(Vector3 pos, float peakAlpha = SmokeVisualConfig.CraterColumnPeakAlpha) => new()
     {
         Name = "SmokeColumn",
-        Amount = SmokeVisualConfig.CraterColumnAmount,
+        Amount = GraphicsPresets.ScaleParticleCount(SmokeVisualConfig.CraterColumnAmount, GraphicsSettings.CurrentConfig),
         Lifetime = 10f,
         Preprocess = 10f,
         DrawOrder = GpuParticles3D.DrawOrderEnum.ViewDepth,
@@ -138,7 +142,7 @@ public static class BattleParticles
     private static GpuParticles3D AmbientEmbers() => new()
     {
         Name = "AetherMotes",
-        Amount = 36,
+        Amount = GraphicsPresets.ScaleParticleCount(36, GraphicsSettings.CurrentConfig, minCount: 8),
         Lifetime = 9f,
         Preprocess = 9f,
         Position = new Vector3(0f, 0.6f, 0f),

@@ -117,6 +117,7 @@ public partial class PauseMenuModal : Control
     private Button? _saveBtn;
     private Button? _loadBtn;
     private Button? _muteBtn;
+    private Button? _graphicsBtn;
 
     public override void _Ready()
     {
@@ -166,6 +167,12 @@ public partial class PauseMenuModal : Control
             if (_muteBtn is not null) _muteBtn.Text = muted ? "Unmute Audio" : "Mute Audio";
         });
         box.AddChild(_muteBtn);
+        _graphicsBtn = MakeMenuBtn($"Graphics: {App.GraphicsSettings.Current}", () =>
+        {
+            var next = App.GraphicsSettings.Cycle(GetTree());
+            if (_graphicsBtn is not null) _graphicsBtn.Text = $"Graphics: {next}";
+        });
+        box.AddChild(_graphicsBtn);
         box.AddChild(MakeMenuBtn("Return to Main Menu", () =>
         {
             Close();
@@ -192,6 +199,8 @@ public partial class PauseMenuModal : Control
     {
         if (_muteBtn is not null)
             _muteBtn.Text = Audio.AudioManager.Instance?.Mixer.Muted == true ? "Unmute Audio" : "Mute Audio";
+        if (_graphicsBtn is not null)
+            _graphicsBtn.Text = $"Graphics: {App.GraphicsSettings.Current}";
         Visible = true;
         MouseFilter = MouseFilterEnum.Stop;
     }
