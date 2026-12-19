@@ -691,25 +691,65 @@ public sealed class BattleSim
             }
         }
 
-        // Soft squad-to-squad separation steering so units never stack identically
-        const float minSep = 3.2f;
-        for (int i = 0; i < Squads.Count; i++)
+        // Movement, velocity-blended steering, separation, pillbox avoidance & wire-gap bias
+        // (handled inside MoveToward / ApplyIdleSeparation so units never snap sideways)
+    }
+
+    private Vec2 ComputeSteeringForce(SquadState s, Vec2 desiredDir)
+    {
+        float sx = 0f, sz = 0f;
+        if (!s.IsInTrench)
         {
-            var a = Squads[i];
-            if (!a.IsAlive || a.IsInTrench) continue;
-            for (int j = i + 1; j < Squads.Count; j++)
+            bool sLarge = s.Def.ModelCount > 6;
+            // 1. Soft squad-to-squad separation scaled by formation footprint
+            for (int j = 0; j < Squads.Count; j++)
             {
-                var b = Squads[j];
-                if (!b.IsAlive || b.IsInTrench) continue;
-                var diff = a.Position - b.Position;
-                float d = diff.Length;
-                if (d >= minSep || d < 1e-4f) continue;
-                float push = (minSep - d) * 0.5f * Math.Min(1f, dt * 6f);
-                var n = diff * (1f / d);
-                a.Position = ClampToField(a.Position + n * push);
-                b.Position = ClampToField(b.Position - n * push);
+                var other = Squads[j];
+                if (other.Id == s.Id || !other.IsAlive || other.IsInTrench) continue;
+                float minSep = (sLarge && other.Def.ModelCount > 6) ? 4.6f : 3.5f;
+                float dx = s.Position.X - other.Position.X;
+                float dz = s.Position.Z - other.Position.Z;
+                float dSq = dx * dx + dz * dz;
+                if (dSq >= minSep * minSep || dSq < 1e-5f) continue;
+                float d = MathF.Sqrt(dSq);
+                float strength = (minSep - d) / minSep;
+                sx += (dx / d) * strength * 1.15f;
+                sz += (dz / d) * strength * 1.15f;
+            }
+
+            // 2. Gentle obstacle avoidance around reinforced concrete pillboxes
+            if (Layout?.Pillboxes is { Length: > 0 } pillboxes)
+            {
+                for (int p = 0; p < pillboxes.Length; p++)
+                {
+                    var pb = pillboxes[p];
+                    float avoidR = MathF.Max(pb.Width, pb.Depth) * 0.65f + 1.4f;
+                    float dx = s.Position.X - pb.X;
+                    float dz = s.Position.Z - pb.Z;
+                    float dSq = dx * dx + dz * dz;
+                    if (dSq >= avoidR * avoidR || dSq < 1e-5f) continue;
+                    float d = MathF.Sqrt(dSq);
+                    float strength = (avoidR - d) / avoidR;
+                    sx += (dx / d) * strength * 1.4f;
+                    sz += (dz / d) * strength * 1.4f;
+                }
+            }
+
+            // 3. Subtle lateral bias toward nearest barbed-wire breach gap when approaching wire
+            bool heavyCrusher = s.Def.Has(UnitTrait.WireCrusher) || s.Def.Has(UnitTrait.ColossusTerror);
+            if (!heavyCrusher && Layout is not null && Layout.IsInWire(s.Position.X + desiredDir.X * 1.5f, s.Position.Z + desiredDir.Z * 1.5f))
+            {
+                var gap = Layout.FindNearestWireGap(s.Position.X, s.Position.Z, 6.5f);
+                if (gap is { } g)
+                {
+                    float dx = g.X - s.Position.X;
+                    float len = MathF.Abs(dx);
+                    if (len > 0.35f)
+                        sx += MathF.Sign(dx) * Math.Clamp(len / 3.0f, 0.25f, 0.75f);
+                }
             }
         }
+        return new Vec2(sx, sz);
     }
 
     private float EffectiveSpeed(SquadState s, Vec2 moveDir)
@@ -740,7 +780,7 @@ public sealed class BattleSim
         return Math.Max(minFloor, s.Def.Speed * supMult * wireMult * terrainMult * fatigueMult * stanceMult);
     }
 
-    private static void MoveToward(SquadState s, Vec2 dest, float targetMaxSpeed, float dt)
+    private void MoveToward(SquadState s, Vec2 dest, float targetMaxSpeed, float dt)
     {
         Vec2 diff = dest - s.Position;
         float dist = diff.Length;
@@ -750,34 +790,49 @@ public sealed class BattleSim
             return;
         }
         Vec2 dir = diff * (1f / dist);
-        TurnToward(s, dir, dt);
+        Vec2 steer = ComputeSteeringForce(s, dir);
+        Vec2 combined = dir + steer;
+        Vec2 steerDir = combined.Length > 1e-4f ? combined.Normalized() : dir;
+        TurnToward(s, steerDir, dt);
 
-        float dot = s.Facing.X * dir.X + s.Facing.Z * dir.Z;
+        float dot = s.Facing.X * steerDir.X + s.Facing.Z * steerDir.Z;
         float turnFactor = Math.Clamp(0.35f + 0.65f * Math.Max(0f, dot), 0.35f, 1f);
-        float arriveFactor = dist < 1.1f ? Math.Clamp(dist / 1.1f, 0.25f, 1f) : 1f;
+        float arriveFactor = dist < 1.35f ? Math.Clamp(dist / 1.35f, 0.25f, 1f) : 1f;
         float desiredSpeed = targetMaxSpeed * turnFactor * arriveFactor;
+        Vec2 desiredVel = steerDir * desiredSpeed;
 
-        if (s.CurrentSpeed < desiredSpeed)
-        {
-            float accel = Math.Max(2.0f, s.Def.Speed * 2.4f);
-            s.CurrentSpeed = Math.Min(desiredSpeed, s.CurrentSpeed + accel * dt);
-        }
-        else
-        {
-            float decel = Math.Max(3.0f, s.Def.Speed * 3.6f);
-            s.CurrentSpeed = Math.Max(desiredSpeed, s.CurrentSpeed - decel * dt);
-        }
+        float blend = 1f - MathF.Exp(-6.5f * dt);
+        s.Velocity = new Vec2(
+            s.Velocity.X + (desiredVel.X - s.Velocity.X) * blend,
+            s.Velocity.Z + (desiredVel.Z - s.Velocity.Z) * blend);
+        s.CurrentSpeed = s.Velocity.Length;
 
-        float step = Math.Min(dist, s.CurrentSpeed * dt);
-        s.Position += dir * step;
-        s.Velocity = dir * s.CurrentSpeed;
+        float maxStep = dist + 0.15f;
+        float stepLen = s.CurrentSpeed * dt;
+        Vec2 moveVec = stepLen > maxStep && s.CurrentSpeed > 1e-4f
+            ? s.Velocity * (maxStep / s.CurrentSpeed)
+            : s.Velocity * dt;
+        s.Position = ClampToField(s.Position + moveVec);
     }
 
-    private static void Decelerate(SquadState s, float dt)
+    private void Decelerate(SquadState s, float dt)
     {
-        float decel = Math.Max(3.0f, s.Def.Speed * 3.8f);
-        s.CurrentSpeed = Math.Max(0f, s.CurrentSpeed - decel * dt);
-        s.Velocity = s.Facing * s.CurrentSpeed;
+        Vec2 steer = ComputeSteeringForce(s, s.Facing);
+        Vec2 desiredVel = steer.Length > 0.05f ? steer * 0.9f : default;
+        float blend = 1f - MathF.Exp(-6.5f * dt);
+        s.Velocity = new Vec2(
+            s.Velocity.X + (desiredVel.X - s.Velocity.X) * blend,
+            s.Velocity.Z + (desiredVel.Z - s.Velocity.Z) * blend);
+        float spd = s.Velocity.Length;
+        if (spd < 0.03f)
+        {
+            s.Velocity = default;
+            s.CurrentSpeed = 0f;
+            return;
+        }
+        s.CurrentSpeed = spd;
+        if (steer.Length > 0.05f && !s.IsInTrench)
+            s.Position = ClampToField(s.Position + s.Velocity * dt);
     }
 
     private static void TurnToward(SquadState s, Vec2 targetDir, float dt)

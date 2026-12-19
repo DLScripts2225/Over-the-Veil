@@ -123,4 +123,37 @@ public sealed class BattleBalanceTests
         }
         Assert.True(layout.IsInWire(probeX, wireZ), "Point on fire-line wire apron outside breach gaps should be flagged as wire.");
     }
+
+    [Fact]
+    public void VelocitySteering_SeparatesOverlappingInfantrySmoothly()
+    {
+        var setup = new BattleSetup(
+            "verdun",
+            "Verdun",
+            Alliance.Entente,
+            Alliance.CentralPowers,
+            new BattleRegimentSpec[] { new("fr_poilu", 28), new("fr_poilu", 28) },
+            new BattleRegimentSpec[] { new("de_infanterie", 28) },
+            null,
+            PlayerSide: Alliance.Entente,
+            TerrainType: "plains",
+            BattleSeed: 1916);
+        var sim = new BattleSim(setup);
+        sim.AiOverride = (_, _) => { };
+
+        var a = sim.Squads[0];
+        var b = sim.Squads[1];
+        var enemy = sim.Squads[2];
+        enemy.Position = new Vec2(0f, 40f);
+        a.Position = new Vec2(-0.4f, 0f);
+        b.Position = new Vec2(0.4f, 0f);
+        a.Order = OrderKind.Hold;
+        b.Order = OrderKind.Hold;
+
+        for (int i = 0; i < 40; i++)
+            sim.Step(0.05f);
+
+        float dist = a.Position.DistanceTo(b.Position);
+        Assert.True(dist > 2.2f, $"Expected velocity steering to separate overlapping squads smoothly, got {dist:F2}m");
+    }
 }

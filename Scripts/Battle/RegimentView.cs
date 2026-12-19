@@ -29,6 +29,10 @@ public partial class RegimentView : Node3D
     private SoldierSlot[] _slots = Array.Empty<SoldierSlot>();
     private SoldierSlot[] _openSlots = Array.Empty<SoldierSlot>();
     private SoldierSlot[] _trenchSlots = Array.Empty<SoldierSlot>();
+    private float[] _interpSlotX = Array.Empty<float>();
+    private float[] _interpSlotZ = Array.Empty<float>();
+    private Vector2 _visualPos;
+    private bool _visualPosInit;
     private string _lastBannerText = "";
     private bool[] _fallen = Array.Empty<bool>();
     private float[] _fallAnim = Array.Empty<float>();
@@ -71,6 +75,15 @@ public partial class RegimentView : Node3D
         _slots = (Squad.CurrentCover == CoverState.Trench && !Squad.Def.Has(UnitTrait.Armored) && !Squad.Def.Has(UnitTrait.Artillery))
             ? _trenchSlots
             : _openSlots;
+        _interpSlotX = new float[_slots.Length];
+        _interpSlotZ = new float[_slots.Length];
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            _interpSlotX[i] = _slots[i].X;
+            _interpSlotZ[i] = _slots[i].Z;
+        }
+        _visualPos = new Vector2(Squad.Position.X, Squad.Position.Z);
+        _visualPosInit = true;
 
         if (_isRigged)
         {
@@ -166,8 +179,16 @@ public partial class RegimentView : Node3D
         float supp = Math.Clamp(Squad.Suppression / 100f, 0f, 1f);
         if (Squad.Def.Has(UnitTrait.Unbreakable)) supp = 0f; // golems and revenants do not cower
 
-        float centerY = TerrainTextures.SampleHeight(Squad.Position.X, Squad.Position.Z);
-        var center = new Vector3(Squad.Position.X, centerY, Squad.Position.Z);
+        if (!_visualPosInit) { _visualPos = new Vector2(Squad.Position.X, Squad.Position.Z); _visualPosInit = true; }
+        else
+        {
+            float posLerp = Math.Clamp(dt * 18f, 0f, 1f);
+            _visualPos = new Vector2(
+                Mathf.Lerp(_visualPos.X, Squad.Position.X, posLerp),
+                Mathf.Lerp(_visualPos.Y, Squad.Position.Z, posLerp));
+        }
+        float centerY = TerrainTextures.SampleHeight(_visualPos.X, _visualPos.Y);
+        var center = new Vector3(_visualPos.X, centerY, _visualPos.Y);
         float targetYaw = Mathf.Atan2(Squad.Facing.X, Squad.Facing.Z);
         if (!_yawInit) { _visualYaw = targetYaw; _yawInit = true; }
         else _visualYaw = Mathf.LerpAngle(_visualYaw, targetYaw, Math.Clamp(dt * 10f, 0f, 1f));
@@ -180,9 +201,9 @@ public partial class RegimentView : Node3D
             for (int i = alive; i < _prevAlive; i++)
             {
                 ref readonly var s = ref _slots[i];
-                Vector3 offset = baseRot * new Vector3(s.X, 0f, s.Z);
-                float wx = Squad.Position.X + offset.X;
-                float wz = Squad.Position.Z + offset.Z;
+                Vector3 offset = baseRot * new Vector3(_interpSlotX[i], 0f, _interpSlotZ[i]);
+                float wx = _visualPos.X + offset.X;
+                float wz = _visualPos.Y + offset.Z;
                 float wy = TerrainTextures.SampleHeight(wx, wz);
                 _fallen[i] = true;
                 _fallAnim[i] = 0f;
@@ -200,6 +221,12 @@ public partial class RegimentView : Node3D
         _slots = (Squad.CurrentCover == CoverState.Trench && !Squad.Def.Has(UnitTrait.Armored) && !Squad.Def.Has(UnitTrait.Artillery))
             ? _trenchSlots
             : _openSlots;
+        float slotLerp = Math.Clamp(dt * 4.5f, 0f, 1f);
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            _interpSlotX[i] = Mathf.Lerp(_interpSlotX[i], _slots[i].X, slotLerp);
+            _interpSlotZ[i] = Mathf.Lerp(_interpSlotZ[i], _slots[i].Z, slotLerp);
+        }
 
         if (Squad.FireFlashTimer > 0f && _recoilTimer <= 0.02f) _recoilTimer = 0.22f;
         if (Squad.TotalHp < _prevTotalHp - 0.1f) _flinchTimer = 0.24f;
@@ -225,9 +252,9 @@ public partial class RegimentView : Node3D
                 ref readonly var s = ref _slots[i];
                 if (i < alive)
                 {
-                    Vector3 offset = baseRot * new Vector3(s.X, 0f, s.Z);
-                    float wx = Squad.Position.X + offset.X;
-                    float wz = Squad.Position.Z + offset.Z;
+                    Vector3 offset = baseRot * new Vector3(_interpSlotX[i], 0f, _interpSlotZ[i]);
+                    float wx = _visualPos.X + offset.X;
+                    float wz = _visualPos.Y + offset.Z;
                     float wy = TerrainTextures.SampleHeight(wx, wz);
 
                     Transform3D xf;
@@ -328,9 +355,9 @@ public partial class RegimentView : Node3D
 
             if (i < alive)
             {
-                Vector3 offset = baseRot * new Vector3(s.X, 0f, s.Z);
-                float wx = Squad.Position.X + offset.X;
-                float wz = Squad.Position.Z + offset.Z;
+                Vector3 offset = baseRot * new Vector3(_interpSlotX[i], 0f, _interpSlotZ[i]);
+                float wx = _visualPos.X + offset.X;
+                float wz = _visualPos.Y + offset.Z;
                 float wy = TerrainTextures.SampleHeight(wx, wz);
                 var rot = Basis.FromEuler(new Vector3(0f, yaw + s.Yaw, 0f)).Scaled(Vector3.One * s.HeightScale);
                 var xf = new Transform3D(rot, new Vector3(wx, wy, wz));
