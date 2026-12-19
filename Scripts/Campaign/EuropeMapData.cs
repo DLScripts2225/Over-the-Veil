@@ -6,6 +6,8 @@ public enum EuropeTerrainKind { Sea, Plains, Forest, Hills, Mountain, River }
 
 public enum CityRole { Capital, Industrial, Fortress, Port, Farm }
 
+public enum SettlementTier { Capital, MajorCity, Town }
+
 public sealed record ProvinceDef(string Id, string Name, CampaignFaction DefaultFaction, string CapitalCityId);
 
 public sealed record CityDef(
@@ -18,13 +20,14 @@ public sealed record CityDef(
     float Z,
     bool IsCapital = false,
     bool IsFortified = false,
-    bool IsPort = false);
+    bool IsPort = false,
+    SettlementTier Tier = SettlementTier.MajorCity);
 
 public sealed record SeaLaneDef(string CityA, string CityB);
 
 /// <summary>
-/// Polygon-backed 1914 WWI European geography using a precomputed 2D Signed Distance Field (SDF),
-/// 9 provinces, 29 historical cities, major river corridors, and sculpted mountain ranges.
+/// Polygon-backed 1914 European geography using a precomputed 2D Signed Distance Field (SDF),
+/// 9 provinces, 38 historical cities & strategic towns, major river corridors, and sculpted mountain ranges.
 /// </summary>
 public static class EuropeMapData
 {
@@ -53,55 +56,72 @@ public static class EuropeMapData
     public static readonly IReadOnlyList<CityDef> Cities = new CityDef[]
     {
         // United Kingdom
-        new("london",     "London",             "uk_south", CampaignFaction.UnitedKingdom, CityRole.Capital,    -19.0f,  -9.2f, IsCapital: true, IsPort: true),
-        new("cardiff",    "Cardiff",            "uk_south", CampaignFaction.UnitedKingdom, CityRole.Industrial, -27.2f, -10.2f, IsPort: true),
-        new("birmingham", "Birmingham",         "uk_north", CampaignFaction.UnitedKingdom, CityRole.Industrial, -23.0f, -12.5f, IsCapital: true),
-        new("manchester", "Manchester",         "uk_north", CampaignFaction.UnitedKingdom, CityRole.Port,       -24.0f, -16.2f, IsPort: true),
-        new("glasgow",    "Glasgow",            "uk_north", CampaignFaction.UnitedKingdom, CityRole.Port,       -26.2f, -23.8f, IsPort: true),
-        new("dublin",     "Dublin",             "uk_north", CampaignFaction.UnitedKingdom, CityRole.Farm,       -33.2f, -15.2f, IsPort: true),
+        new("london",     "London",             "uk_south", CampaignFaction.UnitedKingdom, CityRole.Capital,    -19.0f,  -9.2f, IsCapital: true, IsPort: true, Tier: SettlementTier.Capital),
+        new("dover",      "Dover",              "uk_south", CampaignFaction.UnitedKingdom, CityRole.Port,       -17.0f,  -9.6f, IsFortified: true, IsPort: true, Tier: SettlementTier.Town),
+        new("cardiff",    "Cardiff",            "uk_south", CampaignFaction.UnitedKingdom, CityRole.Industrial, -27.2f, -10.2f, IsPort: true, Tier: SettlementTier.MajorCity),
+        new("birmingham", "Birmingham",         "uk_north", CampaignFaction.UnitedKingdom, CityRole.Industrial, -23.0f, -12.5f, IsCapital: true, Tier: SettlementTier.Capital),
+        new("manchester", "Manchester",         "uk_north", CampaignFaction.UnitedKingdom, CityRole.Port,       -24.0f, -16.2f, IsPort: true, Tier: SettlementTier.MajorCity),
+        new("edinburgh",  "Edinburgh",          "uk_north", CampaignFaction.UnitedKingdom, CityRole.Port,       -23.2f, -23.4f, IsPort: true, Tier: SettlementTier.MajorCity),
+        new("glasgow",    "Glasgow",            "uk_north", CampaignFaction.UnitedKingdom, CityRole.Port,       -26.2f, -23.8f, IsPort: true, Tier: SettlementTier.MajorCity),
+        new("dublin",     "Dublin",             "uk_north", CampaignFaction.UnitedKingdom, CityRole.Farm,       -33.2f, -15.2f, IsPort: true, Tier: SettlementTier.MajorCity),
 
         // France
-        new("paris",      "Paris",              "fr_north", CampaignFaction.France,        CityRole.Capital,    -14.2f,   1.2f, IsCapital: true),
-        new("lille",      "Lille",              "fr_north", CampaignFaction.France,        CityRole.Industrial, -11.5f,  -4.8f),
-        new("verdun",     "Verdun",             "fr_north", CampaignFaction.France,        CityRole.Fortress,    -6.2f,   0.4f, IsFortified: true),
-        new("lyon",       "Lyon",               "fr_south", CampaignFaction.France,        CityRole.Industrial,  -9.8f,  11.5f, IsCapital: true),
-        new("marseille",  "Marseille",          "fr_south", CampaignFaction.France,        CityRole.Port,        -9.8f,  19.0f, IsPort: true),
-        new("bordeaux",   "Bordeaux",           "fr_south", CampaignFaction.France,        CityRole.Farm,       -22.8f,  13.2f, IsPort: true),
+        new("paris",      "Paris",              "fr_north", CampaignFaction.France,        CityRole.Capital,    -14.2f,   1.2f, IsCapital: true, Tier: SettlementTier.Capital),
+        new("lille",      "Lille",              "fr_north", CampaignFaction.France,        CityRole.Industrial, -11.5f,  -4.8f, Tier: SettlementTier.MajorCity),
+        new("amiens",     "Amiens",             "fr_north", CampaignFaction.France,        CityRole.Industrial, -13.4f,  -2.4f, Tier: SettlementTier.MajorCity),
+        new("reims",      "Reims",              "fr_north", CampaignFaction.France,        CityRole.Fortress,    -9.8f,  -0.6f, IsFortified: true, Tier: SettlementTier.Town),
+        new("verdun",     "Verdun",             "fr_north", CampaignFaction.France,        CityRole.Fortress,    -6.2f,   0.4f, IsFortified: true, Tier: SettlementTier.MajorCity),
+        new("lyon",       "Lyon",               "fr_south", CampaignFaction.France,        CityRole.Industrial,  -9.8f,  11.5f, IsCapital: true, Tier: SettlementTier.Capital),
+        new("marseille",  "Marseille",          "fr_south", CampaignFaction.France,        CityRole.Port,        -9.8f,  19.0f, IsPort: true, Tier: SettlementTier.MajorCity),
+        new("bordeaux",   "Bordeaux",           "fr_south", CampaignFaction.France,        CityRole.Farm,       -22.8f,  13.2f, IsPort: true, Tier: SettlementTier.MajorCity),
 
         // Belgium
-        new("brussels",   "Brussels",           "belgium",  CampaignFaction.Belgium,       CityRole.Capital,     -8.0f,  -6.8f, IsCapital: true),
-        new("antwerp",    "Antwerp",            "belgium",  CampaignFaction.Belgium,       CityRole.Port,        -8.6f,  -9.0f, IsFortified: true, IsPort: true),
-        new("liege",      "Liège",              "belgium",  CampaignFaction.Belgium,       CityRole.Fortress,    -5.0f,  -6.2f, IsFortified: true),
-        new("ypres",      "Ypres",              "belgium",  CampaignFaction.Belgium,       CityRole.Fortress,   -11.0f,  -6.8f, IsFortified: true),
+        new("brussels",   "Brussels",           "belgium",  CampaignFaction.Belgium,       CityRole.Capital,     -8.0f,  -6.8f, IsCapital: true, Tier: SettlementTier.Capital),
+        new("antwerp",    "Antwerp",            "belgium",  CampaignFaction.Belgium,       CityRole.Port,        -8.6f,  -9.0f, IsFortified: true, IsPort: true, Tier: SettlementTier.MajorCity),
+        new("liege",      "Liège",              "belgium",  CampaignFaction.Belgium,       CityRole.Fortress,    -5.0f,  -6.2f, IsFortified: true, Tier: SettlementTier.MajorCity),
+        new("namur",      "Namur",              "belgium",  CampaignFaction.Belgium,       CityRole.Fortress,    -6.8f,  -4.2f, IsFortified: true, Tier: SettlementTier.Town),
+        new("ypres",      "Ypres",              "belgium",  CampaignFaction.Belgium,       CityRole.Fortress,   -11.0f,  -6.8f, IsFortified: true, Tier: SettlementTier.MajorCity),
 
         // German Empire
-        new("berlin",     "Berlin",             "de_prussia",CampaignFaction.Germany,      CityRole.Capital,      9.2f, -10.2f, IsCapital: true),
-        new("hamburg",    "Hamburg",            "de_prussia",CampaignFaction.Germany,      CityRole.Port,         1.2f, -14.0f, IsPort: true),
-        new("breslau",    "Breslau",            "de_prussia",CampaignFaction.Germany,      CityRole.Industrial,  16.2f,  -4.0f),
-        new("konigsberg", "Königsberg",         "de_prussia",CampaignFaction.Germany,      CityRole.Fortress,    23.0f, -16.0f, IsFortified: true, IsPort: true),
-        new("essen",      "Essen (Ruhr)",       "de_west",  CampaignFaction.Germany,       CityRole.Industrial,  -2.8f,  -7.2f, IsCapital: true),
-        new("metz",       "Metz / Strasbourg",  "de_west",  CampaignFaction.Germany,       CityRole.Fortress,    -2.2f,   1.2f, IsFortified: true),
-        new("munich",     "Munich",             "de_west",  CampaignFaction.Germany,       CityRole.Industrial,   5.2f,   6.0f),
+        new("berlin",     "Berlin",             "de_prussia",CampaignFaction.Germany,      CityRole.Capital,      9.2f, -10.2f, IsCapital: true, Tier: SettlementTier.Capital),
+        new("hamburg",    "Hamburg",            "de_prussia",CampaignFaction.Germany,      CityRole.Port,         1.2f, -14.0f, IsPort: true, Tier: SettlementTier.MajorCity),
+        new("dresden",    "Dresden",            "de_prussia",CampaignFaction.Germany,      CityRole.Industrial,  11.8f,  -4.8f, Tier: SettlementTier.MajorCity),
+        new("breslau",    "Breslau",            "de_prussia",CampaignFaction.Germany,      CityRole.Industrial,  16.2f,  -4.0f, Tier: SettlementTier.MajorCity),
+        new("konigsberg", "Königsberg",         "de_prussia",CampaignFaction.Germany,      CityRole.Fortress,    23.0f, -16.0f, IsFortified: true, IsPort: true, Tier: SettlementTier.MajorCity),
+        new("essen",      "Essen (Ruhr)",       "de_west",  CampaignFaction.Germany,       CityRole.Industrial,  -2.8f,  -7.2f, IsCapital: true, Tier: SettlementTier.Capital),
+        new("cologne",    "Cologne",            "de_west",  CampaignFaction.Germany,       CityRole.Fortress,    -2.4f,  -3.4f, IsFortified: true, Tier: SettlementTier.MajorCity),
+        new("metz",       "Metz / Strasbourg",  "de_west",  CampaignFaction.Germany,       CityRole.Fortress,    -2.2f,   1.2f, IsFortified: true, Tier: SettlementTier.MajorCity),
+        new("munich",     "Munich",             "de_west",  CampaignFaction.Germany,       CityRole.Industrial,   5.2f,   6.0f, Tier: SettlementTier.MajorCity),
 
         // Austria-Hungary
-        new("vienna",     "Vienna",             "ah_west",  CampaignFaction.AustriaHungary,CityRole.Capital,     16.0f,   6.2f, IsCapital: true),
-        new("prague",     "Prague",             "ah_west",  CampaignFaction.AustriaHungary,CityRole.Industrial,  11.8f,   0.0f),
-        new("trieste",    "Trieste",            "ah_west",  CampaignFaction.AustriaHungary,CityRole.Port,        11.8f,  14.2f, IsPort: true),
-        new("budapest",   "Budapest",           "ah_east",  CampaignFaction.AustriaHungary,CityRole.Farm,        22.2f,   9.0f, IsCapital: true),
-        new("lemberg",    "Lemberg (Lviv)",     "ah_east",  CampaignFaction.AustriaHungary,CityRole.Fortress,    29.0f,   2.2f, IsFortified: true),
-        new("sarajevo",   "Sarajevo",           "ah_east",  CampaignFaction.AustriaHungary,CityRole.Fortress,    22.0f,  20.0f, IsFortified: true),
+        new("vienna",     "Vienna",             "ah_west",  CampaignFaction.AustriaHungary,CityRole.Capital,     16.0f,   6.2f, IsCapital: true, Tier: SettlementTier.Capital),
+        new("prague",     "Prague",             "ah_west",  CampaignFaction.AustriaHungary,CityRole.Industrial,  11.8f,   0.0f, Tier: SettlementTier.MajorCity),
+        new("graz",       "Graz",               "ah_west",  CampaignFaction.AustriaHungary,CityRole.Farm,        15.2f,  11.4f, Tier: SettlementTier.Town),
+        new("trieste",    "Trieste",            "ah_west",  CampaignFaction.AustriaHungary,CityRole.Port,        11.8f,  14.2f, IsPort: true, Tier: SettlementTier.MajorCity),
+        new("budapest",   "Budapest",           "ah_east",  CampaignFaction.AustriaHungary,CityRole.Farm,        22.2f,   9.0f, IsCapital: true, Tier: SettlementTier.Capital),
+        new("krakow",     "Kraków",             "ah_east",  CampaignFaction.AustriaHungary,CityRole.Fortress,    21.5f,   0.6f, IsFortified: true, Tier: SettlementTier.MajorCity),
+        new("lemberg",    "Lemberg (Lviv)",     "ah_east",  CampaignFaction.AustriaHungary,CityRole.Fortress,    29.0f,   2.2f, IsFortified: true, Tier: SettlementTier.MajorCity),
+        new("sarajevo",   "Sarajevo",           "ah_east",  CampaignFaction.AustriaHungary,CityRole.Fortress,    22.0f,  20.0f, IsFortified: true, Tier: SettlementTier.MajorCity),
     };
 
     public static readonly IReadOnlyList<(string A, string B)> RoadLinks = new[]
     {
-        ("glasgow", "manchester"), ("manchester", "birmingham"), ("birmingham", "cardiff"), ("birmingham", "london"),
+        ("glasgow", "edinburgh"), ("glasgow", "manchester"), ("edinburgh", "manchester"),
+        ("manchester", "birmingham"), ("birmingham", "cardiff"), ("birmingham", "london"),
+        ("london", "dover"), ("dover", "lille"), ("dover", "ypres"),
         ("london", "lille"), ("london", "ypres"), ("london", "antwerp"), ("manchester", "dublin"),
         ("ypres", "lille"), ("ypres", "brussels"), ("antwerp", "brussels"), ("brussels", "liege"),
-        ("lille", "paris"), ("paris", "verdun"), ("paris", "bordeaux"), ("paris", "lyon"),
+        ("brussels", "namur"), ("liege", "namur"), ("namur", "verdun"), ("namur", "reims"),
+        ("lille", "amiens"), ("amiens", "paris"), ("amiens", "reims"),
+        ("paris", "reims"), ("reims", "verdun"), ("paris", "bordeaux"), ("paris", "lyon"),
         ("lyon", "marseille"), ("bordeaux", "marseille"), ("verdun", "metz"), ("verdun", "liege"),
-        ("liege", "essen"), ("essen", "hamburg"), ("essen", "metz"), ("metz", "munich"),
-        ("hamburg", "berlin"), ("berlin", "breslau"), ("berlin", "konigsberg"), ("berlin", "prague"),
+        ("liege", "essen"), ("liege", "cologne"), ("essen", "cologne"), ("cologne", "metz"),
+        ("essen", "hamburg"), ("metz", "munich"),
+        ("hamburg", "berlin"), ("berlin", "dresden"), ("dresden", "breslau"), ("dresden", "prague"),
+        ("berlin", "breslau"), ("berlin", "konigsberg"), ("berlin", "prague"),
         ("munich", "vienna"), ("munich", "prague"), ("prague", "vienna"), ("prague", "breslau"),
+        ("breslau", "krakow"), ("krakow", "vienna"), ("krakow", "lemberg"),
+        ("vienna", "graz"), ("graz", "trieste"), ("graz", "budapest"),
         ("vienna", "trieste"), ("vienna", "budapest"), ("budapest", "lemberg"), ("budapest", "sarajevo"),
         ("breslau", "lemberg"), ("trieste", "sarajevo"),
     };
@@ -111,6 +131,7 @@ public static class EuropeMapData
         new SeaLaneDef("london", "ypres"),
         new SeaLaneDef("london", "antwerp"),
         new SeaLaneDef("london", "lille"),
+        new SeaLaneDef("dover", "ypres"),
         new SeaLaneDef("manchester", "dublin"),
     };
 

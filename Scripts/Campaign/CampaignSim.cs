@@ -14,7 +14,7 @@ public sealed record PendingClash(
 /// <summary>Pure C# turn-based campaign simulation over 1914 Europe.</summary>
 public sealed class CampaignSim
 {
-    public const int CitiesToWin = 20;
+    public const int CitiesToWin = 25;
     public const int MaxTurns = 40;
     public const float ZoneOfControlRadius = 2.6f;
     public const float CitySnapRadius = 1.75f;

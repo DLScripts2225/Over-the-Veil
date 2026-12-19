@@ -78,8 +78,16 @@ public partial class CampaignMinimap : Control
         foreach (var city in EuropeMapData.Cities)
         {
             var p = ToMap(city.X, city.Z);
-            float r = city.IsCapital ? 3.2f : 2.1f;
-            DrawCircle(p, r, new Color(0.96f, 0.90f, 0.72f));
+            float r = city.Tier switch
+            {
+                SettlementTier.Capital => 3.4f,
+                SettlementTier.MajorCity => 2.3f,
+                _ => 1.6f,
+            };
+            var cs = _sim.Provinces.GetCity(city.Id);
+            var fc = FactionInfo.PoliticalColor(cs.OwnerFaction);
+            DrawCircle(p, r + 0.6f, new Color(0.08f, 0.06f, 0.05f, 0.9f));
+            DrawCircle(p, r, new Color(fc.R, fc.G, fc.B).Lightened(0.28f));
         }
 
         string? selId = _getSelectedArmyId();

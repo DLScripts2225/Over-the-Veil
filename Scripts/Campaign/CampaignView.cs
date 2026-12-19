@@ -20,7 +20,7 @@ public partial class CampaignView : Node3D
     private readonly Node3D _overlayRoot = new() { Name = "Overlays" };
     private CampaignRailAndFrontBuilder _railFronts = null!;
 
-    private readonly List<(string CityId, Node3D Root, Node3D Model, Label3D Label, bool IsCapital)> _cityVisuals = new();
+    private readonly List<(string CityId, Node3D Root, Node3D Model, Label3D Label, SettlementTier Tier)> _cityVisuals = new();
     private readonly List<(string ArmyId, Node3D Root, Vector3 BasePos, float Phase, bool Marching)> _armyVisuals = new();
     private readonly Dictionary<string, CampaignFaction> _lastOwners = new();
 
@@ -132,11 +132,16 @@ public partial class CampaignView : Node3D
         Terrain.SetStrategicBlend(blend);
         float clusterScale = Mathf.Lerp(1.0f, 0.66f, Mathf.SmoothStep(0.30f, 0.95f, blend));
         float labelBoost = Mathf.Lerp(1.0f, 1.22f, Mathf.SmoothStep(0.35f, 0.85f, blend));
-        foreach (var (_, _, model, label, isCapital) in _cityVisuals)
+        foreach (var (_, _, model, label, tier) in _cityVisuals)
         {
             model.Scale = Vector3.One * clusterScale;
             model.Visible = true;
-            int baseSize = isCapital ? 30 : 24;
+            int baseSize = tier switch
+            {
+                SettlementTier.Capital => 30,
+                SettlementTier.MajorCity => 23,
+                _ => 18,
+            };
             label.FontSize = (int)MathF.Round(baseSize * labelBoost);
         }
     }
@@ -210,18 +215,28 @@ public partial class CampaignView : Node3D
 
             var label = new Label3D
             {
-                Text = city.IsCapital ? $"★ {city.Name}" : city.Name,
-                Font = WarRoomTheme.Serif(city.IsCapital),
-                Position = new Vector3(0f, 1.04f, 0.94f),
+                Text = city.Tier == SettlementTier.Capital ? $"★ {city.Name}" : city.Name,
+                Font = WarRoomTheme.Serif(city.Tier == SettlementTier.Capital),
+                Position = new Vector3(0f, city.Tier == SettlementTier.Town ? 0.88f : 1.04f, 0.94f),
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-                FontSize = city.IsCapital ? 30 : 24,
+                FontSize = city.Tier switch
+                {
+                    SettlementTier.Capital => 30,
+                    SettlementTier.MajorCity => 23,
+                    _ => 18,
+                },
                 PixelSize = 0.013f,
-                Modulate = city.IsCapital ? new Color(1.0f, 0.93f, 0.74f) : new Color(0.92f, 0.88f, 0.78f),
+                Modulate = city.Tier switch
+                {
+                    SettlementTier.Capital => new Color(1.0f, 0.93f, 0.74f),
+                    SettlementTier.MajorCity => new Color(0.93f, 0.89f, 0.79f),
+                    _ => new Color(0.84f, 0.80f, 0.70f),
+                },
                 OutlineModulate = new Color(0.08f, 0.06f, 0.05f, 0.95f),
-                OutlineSize = 8,
+                OutlineSize = city.Tier == SettlementTier.Town ? 6 : 8,
             };
             root.AddChild(label);
-            _cityVisuals.Add((city.Id, root, model, label, city.IsCapital));
+            _cityVisuals.Add((city.Id, root, model, label, city.Tier));
         }
 
         var selectedArmy = selectedArmyId is not null ? sim.ArmyById(selectedArmyId) : null;

@@ -34,8 +34,13 @@ public static class CampaignCityClusters
         var root = new Node3D { Name = $"Cluster_{city.Id}" };
         var fCol = FactionInfo.PoliticalColor(faction);
 
-        // Grounded brass bezel + faction enamel plinth
-        float plinthR = city.IsCapital ? 0.72f : 0.54f;
+        // Grounded brass bezel + faction enamel plinth (scaled by SettlementTier)
+        float plinthR = city.Tier switch
+        {
+            SettlementTier.Capital => 0.72f,
+            SettlementTier.MajorCity => 0.56f,
+            _ => 0.42f,
+        };
         root.AddChild(new MeshInstance3D
         {
             Mesh = new CylinderMesh { TopRadius = plinthR, BottomRadius = plinthR + 0.08f, Height = 0.10f, RadialSegments = 24 },
@@ -54,8 +59,14 @@ public static class CampaignCityClusters
             Position = new Vector3(0f, 0.045f, 0f),
         });
 
-        // Deterministic multi-building miniature cluster
-        var clusterNode = new Node3D { Name = "Buildings", Position = new Vector3(0f, 0.09f, 0f) };
+        // Deterministic multi-building miniature cluster (compact towns scaled neatly)
+        float tierScale = city.Tier switch
+        {
+            SettlementTier.Capital => 1.0f,
+            SettlementTier.MajorCity => 0.92f,
+            _ => 0.74f,
+        };
+        var clusterNode = new Node3D { Name = "Buildings", Position = new Vector3(0f, 0.09f, 0f), Scale = Vector3.One * tierScale };
         clusterNode.AddChild(new MeshInstance3D { Mesh = GetClusterMesh(city) });
         root.AddChild(clusterNode);
 

@@ -190,8 +190,8 @@ public partial class EuropeTerrainBuilder : Node3D
 
                     if (natBorder)
                     {
-                        natLine = 1f - SmoothStep(0.08f, 0.24f, diff);
-                        innerShade = 1f - SmoothStep(0.0f, 1.65f, diff);
+                        natLine = 1f - SmoothStep(0.06f, 0.22f, diff);
+                        innerShade = 1f - SmoothStep(0.0f, 1.95f, diff);
                     }
                     else if (provBorder && diff < 0.22f)
                     {

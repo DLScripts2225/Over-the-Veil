@@ -156,17 +156,19 @@ void fragment() {
 	float hatch_mask = inner_shade * hatch_wave * land_mask * hatch_strength;
 
 	vec3 ink_col = vec3(0.10, 0.07, 0.05);
-	vec3 tac_out = mix(relief_base, mix(relief_base, pol, 0.30), inner_shade * 0.46 * land_mask);
-	tac_out = mix(tac_out, ink_col, clamp(nat_ink * 0.68 + prov_dash * 0.32 + hatch_mask * 0.28, 0.0, 1.0) * land_mask);
+	vec3 border_col = clamp(pol * 1.35 + vec3(0.05), 0.0, 1.0);
+	vec3 tac_out = mix(relief_base, border_col, inner_shade * 0.68 * land_mask);
+	tac_out = mix(tac_out, ink_col, clamp(nat_ink * 0.85 + prov_dash * 0.34 + hatch_mask * 0.24, 0.0, 1.0) * land_mask);
 
-	// Strategic view: vintage military-atlas tinting OVER physical relief + paper grain + crisp ink borders
+	// Strategic view: vintage military-atlas tinting OVER physical relief + paper grain + vivid color-coded borders
 	float lum = dot(relief_base, vec3(0.299, 0.587, 0.114));
-	vec3 tinted_land = mix(relief_base, pol * mix(0.60, 1.30, clamp(lum * 1.55, 0.0, 1.0)), 0.38 + inner_shade * 0.34);
+	vec3 tinted_land = mix(relief_base, pol * mix(0.62, 1.32, clamp(lum * 1.55, 0.0, 1.0)), 0.44 + inner_shade * 0.34);
+	tinted_land = mix(tinted_land, border_col, inner_shade * 0.78 * land_mask);
 	tinted_land = mix(tinted_land, river_col, river_mask * 0.88);
 	vec3 strategic_ocean = mix(ocean_col, pol, 0.28);
 	strategic_ocean = mix(strategic_ocean, vec3(0.76, 0.84, 0.86), clamp(foam * 0.85, 0.0, 0.72));
 	vec3 strategic_base = mix(tinted_land, strategic_ocean, ocean_mask);
-	vec3 strategic_out = mix(strategic_base, ink_col, clamp(nat_ink * 0.92 + prov_dash * 0.48 + hatch_mask * 0.36, 0.0, 1.0) * land_mask);
+	vec3 strategic_out = mix(strategic_base, ink_col, clamp(nat_ink * 0.94 + prov_dash * 0.48 + hatch_mask * 0.32, 0.0, 1.0) * land_mask);
 
 	vec3 col = mix(tac_out, strategic_out, strategic_blend);
 	col *= mix(1.0, paper_mod, 1.0 - water_any * 0.75);
