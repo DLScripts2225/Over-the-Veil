@@ -41,21 +41,36 @@ public sealed class CampaignSimTests
     }
 
     [Fact]
-    public void MoveOntoUndefendedEnemyCity_CapturesCityCleanly()
+    public void MoveOntoUndefendedEnemyCity_TriggersGarrisonClash_AndCaptureAppliesUnrest()
     {
         var state = new GameState();
         state.StartNewCampaign(Alliance.Entente);
         var sim = new CampaignSim(state);
 
-        // Essen is undefended at campaign start; place 1st French Army within 1 turn march
+        // Essen has no standing field army at start, but triggers an automatic city garrison defense!
         var essen = EuropeMapData.GetCity("essen");
         var liege = EuropeMapData.GetCity("liege");
         var fr = sim.ArmyById("ent_1")!;
         fr.WorldPos = new SectorPoint(liege.X, liege.Z);
 
         var outcome = sim.TryMoveFreeRoam("ent_1", new SectorPoint(essen.X, essen.Z));
-        Assert.Equal(MoveOutcome.Moved, outcome);
+        Assert.Equal(MoveOutcome.BattlePending, outcome);
+        Assert.NotNull(sim.PendingClash);
+        var garrison = sim.ArmyById(sim.PendingClash!.DefenderArmyId);
+        Assert.NotNull(garrison);
+        Assert.True(garrison!.IsGarrison);
+
+        // Win the siege tactically -> city flips immediately, unrest applies, ephemeral garrison removed
+        sim.ApplyBattleOutcome(new BattleOutcome(
+            AttackerWon: true,
+            AttackerSurvivingModels: fr.Regiments.Select(r => r.CurrentModels).ToList(),
+            DefenderSurvivingModels: garrison.Regiments.Select(_ => 0).ToList()));
+
         Assert.Null(sim.PendingClash);
-        Assert.Equal(Alliance.Entente, sim.Provinces.GetCity("essen").OwnerAlliance);
+        Assert.DoesNotContain(sim.Armies, a => a.IsGarrison);
+        var essenState = sim.Provinces.GetCity("essen");
+        Assert.Equal(Alliance.Entente, essenState.OwnerAlliance);
+        Assert.Equal(18, essenState.RecentConquestUnrest);
+        Assert.True(sim.Provinces.GetProvince("de_west").PublicOrder < 75);
     }
 }

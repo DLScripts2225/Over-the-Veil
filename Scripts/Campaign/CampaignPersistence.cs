@@ -25,7 +25,8 @@ public static class CampaignPersistence
         string Id, CampaignFaction OwnerFaction,
         List<BuildingDto> Buildings,
         List<BuildQueueDto>? BuildQueue = null,
-        List<RecruitQueueDto>? RecruitQueue = null);
+        List<RecruitQueueDto>? RecruitQueue = null,
+        int RecentConquestUnrest = 0);
 
     public sealed record ProvinceDto(string Id, TaxRate Tax, ProvincialEdict Edict, int PublicOrder);
 
@@ -50,7 +51,7 @@ public static class CampaignPersistence
     public static string ToJson(GameState state, CampaignSim sim)
     {
         var dto = new CampaignSaveDto(
-            Version: 3,
+            Version: 4,
             CampaignActive: state.CampaignActive,
             PlayerAlliance: state.PlayerAlliance,
             Turn: state.Turn,
@@ -68,10 +69,11 @@ public static class CampaignPersistence
                 c.OwnerFaction,
                 c.Buildings.Select(b => new BuildingDto(b.Type, b.Level)).ToList(),
                 c.BuildQueue.Select(q => new BuildQueueDto(q.Type, q.TurnsRemaining)).ToList(),
-                c.RecruitQueue.Select(q => new RecruitQueueDto(q.UnitId, q.TurnsRemaining)).ToList())).ToList(),
+                c.RecruitQueue.Select(q => new RecruitQueueDto(q.UnitId, q.TurnsRemaining)).ToList(),
+                c.RecentConquestUnrest)).ToList(),
             Provinces: sim.Provinces.Provinces.Select(p => new ProvinceDto(
                 p.Def.Id, p.Tax, p.Edict, p.PublicOrder)).ToList(),
-            Armies: sim.Armies.Select(a => new ArmyDto(
+            Armies: sim.Armies.Where(a => !a.IsGarrison).Select(a => new ArmyDto(
                 a.Id, a.Name, a.Owner, a.PrimaryNation, a.Faction,
                 a.SectorId, a.WorldPos.X, a.WorldPos.Z, a.FreeMp, a.CarriedMunitions,
                 a.Regiments.Select(r => new RegimentDto(r.UnitId, r.CurrentModels)).ToList(),
@@ -94,6 +96,7 @@ public static class CampaignPersistence
         {
             var cs = sim.Provinces.GetCity(c.Id);
             cs.OwnerFaction = c.OwnerFaction;
+            cs.RecentConquestUnrest = Math.Max(0, c.RecentConquestUnrest);
             cs.Buildings.Clear();
             if (c.Buildings is not null)
             {

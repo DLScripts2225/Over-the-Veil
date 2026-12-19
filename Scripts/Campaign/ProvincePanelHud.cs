@@ -61,10 +61,20 @@ public partial class ProvincePanelHud : PanelContainer
         header.AddThemeConstantOverride("separation", 8);
         _root.AddChild(header);
 
-        string roleTag = cs.Def.IsCapital ? "Provincial Capital" : cs.Def.Role.ToString();
+        string tierTag = cs.Def.Tier switch
+        {
+            SettlementTier.Capital => "Capital",
+            SettlementTier.MajorCity => "Major City",
+            _ => "Town",
+        };
+        bool garrisonStabilized = _sim.Armies.Any(a =>
+            !a.IsGarrison && a.Owner == cs.OwnerAlliance && a.GarrisonedCityId is not null &&
+            _sim.Provinces.CitiesInProvince(prov.Def.Id).Any(c => c.Def.Id == a.GarrisonedCityId));
+        string stabilityTag = cs.RecentConquestUnrest > 0 ? $"  •  Unrest: -{cs.RecentConquestUnrest}" : "";
+        if (garrisonStabilized) stabilityTag += "  •  Garrisoned (+5 Order)";
         var title = UiKit.MakeLabel(
-            $"{cs.Def.Name} ({prov.Def.Name})  •  {FactionInfo.DisplayName(cs.OwnerFaction)}  •  {roleTag}  •  Order: {prov.PublicOrder}/100",
-            15, UiKit.Parchment, HorizontalAlignment.Left);
+            $"{cs.Def.Name} ({prov.Def.Name})  •  {FactionInfo.DisplayName(cs.OwnerFaction)}  •  {tierTag}  •  Garrison: {cs.EstimatedGarrisonRegiments}  •  Recruit: {cs.RecruitCapacityPerTurn}/t  •  Order: {prov.PublicOrder}/100{stabilityTag}",
+            14, UiKit.Parchment, HorizontalAlignment.Left);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(title);
 
@@ -182,8 +192,7 @@ public partial class ProvincePanelHud : PanelContainer
             buildCol.AddChild(bGrid);
 
             var candidates = BuildingCatalog.All.Values
-                .Where(s => s.CapitalOnly == cs.Def.IsCapital)
-                .Where(s => s.Type != BuildingType.Port || cs.Def.IsPort)
+                .Where(s => ProvinceManager.CanConstructAt(cs, s.Type))
                 .Where(s => cs.Buildings.All(b => b.Type != s.Type) && cs.BuildQueue.All(q => q.Type != s.Type));
 
             foreach (var spec in candidates)
@@ -220,7 +229,8 @@ public partial class ProvincePanelHud : PanelContainer
             {
                 var uid = u.Id;
                 var cost = ProvinceManager.UnitCostBundle(u);
-                string tip = DescribeUnit(u, cost);
+                bool canRecruit = ProvinceManager.CanRecruitAt(cs, u);
+                string tip = canRecruit ? DescribeUnit(u, cost) : $"{u.Name}: Requires Major City, Capital, or Barracks in {cs.Def.Name}.";
                 var btn = new Button
                 {
                     Text = $"{u.Name} ({cost.Treasury}T)",
@@ -230,6 +240,7 @@ public partial class ProvincePanelHud : PanelContainer
                     TooltipText = tip,
                     ExpandIcon = true,
                     Alignment = HorizontalAlignment.Left,
+                    Disabled = !canRecruit,
                 };
                 btn.AddThemeFontSizeOverride("font_size", 11);
                 btn.AddThemeConstantOverride("icon_max_width", 26);

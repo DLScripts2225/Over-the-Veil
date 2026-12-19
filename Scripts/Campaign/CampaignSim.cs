@@ -126,16 +126,19 @@ public sealed class CampaignSim
         if (snappedCityId is not null)
         {
             var city = Provinces.GetCity(snappedCityId);
+            if (city.OwnerAlliance != army.Owner && city.OwnerAlliance.HasValue)
+            {
+                // Spawn automatic tier-based city garrison defender -> standard Fight / Auto-Resolve / Cancel modal
+                var garrison = BuildGarrisonArmy(city);
+                Armies.RemoveAll(a => a.IsGarrison && a.Id == garrison.Id);
+                Armies.Add(garrison);
+                PendingClash = new PendingClash(snappedCityId, army.Id, garrison.Id, origin, IsCityAssault: true);
+                LastLog = $"{army.Name} besieges {city.Def.Name} (defended by {garrison.Regiments.Count}-regiment garrison)!";
+                return MoveOutcome.BattlePending;
+            }
+
             army.SectorId = snappedCityId;
             army.GarrisonedCityId = snappedCityId;
-
-            if (city.OwnerAlliance != army.Owner)
-            {
-                city.OwnerFaction = army.Faction;
-                LastLog = $"{army.Name} captured {city.Def.Name}!";
-                CheckCampaignVictory();
-                return MoveOutcome.Moved;
-            }
             LastLog = $"{army.Name} arrived at {city.Def.Name}.";
             return MoveOutcome.Moved;
         }
@@ -182,6 +185,47 @@ public sealed class CampaignSim
         return AutoResolve.EstimateOdds(attacker, defender, fortLevel, terrain, defender.IsEntrenched);
     }
 
+    private static Army BuildGarrisonArmy(CityState city)
+    {
+        var alliance = city.OwnerAlliance ?? Alliance.CentralPowers;
+        var nation = FactionInfo.UnitNationOf(city.OwnerFaction);
+        var garrison = new Army($"garrison_{city.Def.Id}", $"{city.Def.Name} Garrison", alliance, nation, city.Def.Id)
+        {
+            Faction = city.OwnerFaction,
+            IsGarrison = true,
+            CarriedMunitions = city.Def.Tier == SettlementTier.Capital ? 140 : (city.Def.Tier == SettlementTier.MajorCity ? 100 : 60),
+        };
+        if (city.FortLevel > 0) garrison.IsEntrenched = true;
+
+        var roster = UnitRoster.ForNation(nation).ToList();
+        var lineInf = roster.First(u => !u.IsSupernatural && !u.Has(UnitTrait.Artillery) && !u.Has(UnitTrait.Armored));
+        var second = roster.Skip(1).FirstOrDefault(u => !u.IsSupernatural && !u.Has(UnitTrait.Artillery)) ?? lineInf;
+        var art = roster.FirstOrDefault(u => u.Has(UnitTrait.Artillery));
+        var elite = roster.FirstOrDefault(u => u.IsSupernatural);
+
+        switch (city.Def.Tier)
+        {
+            case SettlementTier.Capital:
+                garrison.Regiments.Add(new Regiment(lineInf.Id));
+                garrison.Regiments.Add(new Regiment(lineInf.Id));
+                garrison.Regiments.Add(new Regiment((elite ?? second).Id));
+                garrison.Regiments.Add(new Regiment((art ?? second).Id));
+                break;
+            case SettlementTier.MajorCity:
+                garrison.Regiments.Add(new Regiment(lineInf.Id));
+                garrison.Regiments.Add(new Regiment(lineInf.Id));
+                garrison.Regiments.Add(new Regiment(second.Id));
+                if (city.FortLevel >= 2) garrison.Regiments.Add(new Regiment((art ?? second).Id));
+                break;
+            default:
+                garrison.Regiments.Add(new Regiment(lineInf.Id));
+                garrison.Regiments.Add(new Regiment(second.Id));
+                if (city.FortLevel >= 2) garrison.Regiments.Add(new Regiment(lineInf.Id));
+                break;
+        }
+        return garrison;
+    }
+
     public void RetreatPendingClash()
     {
         if (PendingClash is null) return;
@@ -196,6 +240,7 @@ public sealed class CampaignSim
                 && Provinces.GetCity(nearest.Id).OwnerAlliance == atk.Owner;
             atk.GarrisonedCityId = snappedFriendly ? nearest.Id : null;
         }
+        Armies.RemoveAll(a => a.IsGarrison && (a.Id == clash.DefenderArmyId || a.Id == clash.AttackerArmyId));
         PendingClash = null;
         LastLog = $"{atk?.Name ?? "Attacker"} called off the attack and held position.";
     }
@@ -404,10 +449,17 @@ public sealed class CampaignSim
                 if (isCityAssault)
                 {
                     var c = EuropeMapData.GetCity(cityId);
+                    var cs = Provinces.GetCity(cityId);
                     atk.SectorId = cityId;
                     atk.WorldPos = new SectorPoint(c.X, c.Z);
                     atk.GarrisonedCityId = cityId;
-                    Provinces.GetCity(cityId).OwnerFaction = atk.Faction;
+                    if (cs.OwnerAlliance != atk.Owner)
+                    {
+                        cs.OwnerFaction = atk.Faction;
+                        cs.RecentConquestUnrest = 18;
+                        var prov = Provinces.GetProvince(c.ProvinceId);
+                        prov.PublicOrder = Math.Max(0, prov.PublicOrder - 18);
+                    }
                 }
                 else
                 {
@@ -417,19 +469,24 @@ public sealed class CampaignSim
                 }
             }
 
-            if (def.IsDefeated) Armies.Remove(def);
+            if (def.IsDefeated || def.IsGarrison) Armies.Remove(def);
             else RetreatArmy(def, clashPos);
         }
-        else if (atk.IsDefeated)
+        else
         {
-            Armies.Remove(atk);
-        }
-        else if (PendingClash?.AttackerOrigin is { } orig)
-        {
-            atk.WorldPos = orig;
-            atk.SectorId = EuropeMapData.NearestCity(orig.X, orig.Z).Id;
+            if (def.IsGarrison) Armies.Remove(def);
+            if (atk.IsDefeated)
+            {
+                Armies.Remove(atk);
+            }
+            else if (PendingClash?.AttackerOrigin is { } orig)
+            {
+                atk.WorldPos = orig;
+                atk.SectorId = EuropeMapData.NearestCity(orig.X, orig.Z).Id;
+            }
         }
 
+        Armies.RemoveAll(a => a.IsGarrison && (a.Id == def.Id || a.Id == atk.Id));
         PendingClash = null;
         CheckCampaignVictory();
     }
@@ -487,7 +544,7 @@ public sealed class CampaignSim
         bool cpDeficit = Economy.ProcessTurn(Alliance.CentralPowers, _state, Provinces, Armies);
 
         var recruits = Provinces.AdvanceTurnQueues((_, alliance) =>
-            alliance == Alliance.Entente ? entDeficit : cpDeficit);
+            alliance == Alliance.Entente ? entDeficit : cpDeficit, Armies);
 
         foreach (var (cityId, unitId) in recruits)
             SpawnRecruitedUnit(cityId, unitId);

@@ -55,7 +55,8 @@ public sealed class Army
     public float RemainingMovementPoints => FreeMp;
     public ArmyFatigue Fatigue { get; private set; } = ArmyFatigue.Fresh;
     public bool IsEntrenched { get; set; }
-    public bool CanMove => Fatigue != ArmyFatigue.Exhausted && FreeMp >= MinMoveThreshold;
+    public bool IsGarrison { get; set; }
+    public bool CanMove => !IsGarrison && Fatigue != ArmyFatigue.Exhausted && FreeMp >= MinMoveThreshold;
     public int CarriedMunitions { get; set; } = 120;
     public List<Regiment> Regiments { get; } = new();
 

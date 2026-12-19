@@ -65,13 +65,29 @@ public sealed class ProvinceManager
     public bool ControlsEntireProvince(string provinceId, Alliance alliance) =>
         CitiesInProvince(provinceId).All(c => c.OwnerAlliance == alliance);
 
+    public static bool CanConstructAt(CityState cs, BuildingType type)
+    {
+        var spec = BuildingCatalog.Get(type);
+        if (type == BuildingType.Port && !cs.Def.IsPort) return false;
+        if (!spec.CapitalOnly) return true;
+        if (cs.Def.Tier == SettlementTier.Capital) return true;
+        if (cs.Def.Tier == SettlementTier.MajorCity && type is BuildingType.Barracks or BuildingType.Fortifications or BuildingType.FieldHospital)
+            return true;
+        return false;
+    }
+
+    public static bool CanRecruitAt(CityState cs, UnitDefinition def)
+    {
+        if (cs.Def.Tier != SettlementTier.Town || cs.HasBarracks) return true;
+        return !def.IsSupernatural && !def.Has(UnitTrait.Artillery) && !def.Has(UnitTrait.Armored);
+    }
+
     public bool TryQueueBuilding(string cityId, BuildingType type, GameState state, Alliance actor)
     {
         var cs = GetCity(cityId);
         if (cs.OwnerAlliance != actor) return false;
         var spec = BuildingCatalog.Get(type);
-        if (spec.CapitalOnly && !cs.Def.IsCapital) return false;
-        if (type == BuildingType.Port && !cs.Def.IsPort) return false;
+        if (!CanConstructAt(cs, type)) return false;
 
         int costMult = 1;
         var existing = cs.Buildings.FirstOrDefault(b => b.Type == type);
@@ -105,6 +121,7 @@ public sealed class ProvinceManager
         if (cs.OwnerAlliance != actor) return false;
         var def = UnitRoster.Get(unitId);
         if (def.Alliance != actor) return false;
+        if (!CanRecruitAt(cs, def)) return false;
 
         var cost = UnitCostBundle(def);
         if (!state.TrySpendBundle(actor, cost)) return false;
@@ -135,12 +152,17 @@ public sealed class ProvinceManager
         return true;
     }
 
-    public List<(string CityId, string UnitId)> AdvanceTurnQueues(Func<string, Alliance, bool> hasFoodDeficit)
+    public List<(string CityId, string UnitId)> AdvanceTurnQueues(
+        Func<string, Alliance, bool> hasFoodDeficit,
+        IReadOnlyCollection<Army>? armies = null)
     {
         var completedRecruits = new List<(string, string)>();
 
         foreach (var cs in _cities.Values)
         {
+            if (cs.RecentConquestUnrest > 0)
+                cs.RecentConquestUnrest = Math.Max(0, cs.RecentConquestUnrest - 4);
+
             if (cs.BuildQueue.Count > 0)
             {
                 var item = cs.BuildQueue[0];
@@ -154,14 +176,20 @@ public sealed class ProvinceManager
                 }
             }
 
-            if (cs.RecruitQueue.Count > 0)
+            int recruitCap = cs.RecruitCapacityPerTurn;
+            for (int ri = 0; ri < Math.Min(recruitCap, cs.RecruitQueue.Count);)
             {
-                var r = cs.RecruitQueue[0];
+                var r = cs.RecruitQueue[ri];
                 r.TurnsRemaining--;
                 if (r.TurnsRemaining <= 0)
                 {
-                    cs.RecruitQueue.RemoveAt(0);
+                    cs.RecruitQueue.RemoveAt(ri);
                     completedRecruits.Add((cs.Def.Id, r.UnitId));
+                    recruitCap--;
+                }
+                else
+                {
+                    ri++;
                 }
             }
         }
@@ -174,13 +202,24 @@ public sealed class ProvinceManager
                 TaxRate.High => -6,
                 _ => 1,
             };
-            foreach (var cs in CitiesInProvince(prov.Def.Id))
+            var provCities = CitiesInProvince(prov.Def.Id).ToList();
+            var mainOwner = provCities[0].OwnerAlliance;
+            foreach (var cs in provCities)
             {
                 foreach (var b in cs.Buildings)
                     delta += BuildingCatalog.Get(b.Type).PublicOrderBonus * b.Level;
+                if (cs.RecentConquestUnrest > 0)
+                    delta -= Math.Max(1, cs.RecentConquestUnrest / 3);
+            }
+            if (armies is not null && mainOwner.HasValue)
+            {
+                bool garrisonStabilized = armies.Any(a =>
+                    !a.IsGarrison && a.Owner == mainOwner.Value &&
+                    a.GarrisonedCityId is not null &&
+                    provCities.Any(c => c.Def.Id == a.GarrisonedCityId && c.OwnerAlliance == mainOwner.Value));
+                if (garrisonStabilized) delta += 5;
             }
             if (prov.Edict == ProvincialEdict.RationingAndHarvest) delta += 4;
-            var mainOwner = CitiesInProvince(prov.Def.Id).First().OwnerAlliance;
             if (mainOwner.HasValue && hasFoodDeficit(prov.Def.Id, mainOwner.Value)) delta -= 10;
 
             prov.PublicOrder = Math.Clamp(prov.PublicOrder + delta, 0, 100);

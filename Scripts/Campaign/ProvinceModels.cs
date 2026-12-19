@@ -68,11 +68,25 @@ public sealed class CityState
     public CityDef Def { get; }
     public CampaignFaction OwnerFaction { get; set; }
     public Alliance? OwnerAlliance => FactionInfo.AllianceOf(OwnerFaction);
-    public int MaxSlots => Def.IsCapital ? 6 : 2;
+    public int MaxSlots => Def.Tier switch
+    {
+        SettlementTier.Capital => 6,
+        SettlementTier.MajorCity => 4,
+        _ => 2,
+    };
+    public int RecruitCapacityPerTurn => Def.Tier == SettlementTier.Capital ? 2 : 1;
+    public int RecentConquestUnrest { get; set; }
     public List<BuildingInstance> Buildings { get; } = new();
     public List<BuildQueueItem> BuildQueue { get; } = new();
     public List<RecruitQueueItem> RecruitQueue { get; } = new();
     public int FortLevel => Buildings.FirstOrDefault(b => b.Type == BuildingType.Fortifications)?.Level ?? (Def.IsFortified ? 1 : 0);
+    public bool HasBarracks => Buildings.Any(b => b.Type == BuildingType.Barracks);
+    public int EstimatedGarrisonRegiments => Def.Tier switch
+    {
+        SettlementTier.Capital => 4,
+        SettlementTier.MajorCity => 3 + (FortLevel >= 2 ? 1 : 0),
+        _ => 2 + (FortLevel >= 2 ? 1 : 0),
+    };
 
     public CityState(CityDef def)
     {

@@ -44,9 +44,19 @@ public sealed class EconomyManager
 
             foreach (var cs in ownedCities)
             {
-                int baseTax = cs.Def.IsCapital ? 60 : 28;
-                int baseFood = cs.Def.Role == CityRole.Farm ? 34 : 13;
-                int baseMan = cs.Def.IsCapital ? 28 : 13;
+                int baseTax = cs.Def.Tier switch
+                {
+                    SettlementTier.Capital => 65,
+                    SettlementTier.MajorCity => 36,
+                    _ => 18,
+                };
+                int baseFood = cs.Def.Role == CityRole.Farm ? 34 : (cs.Def.Tier == SettlementTier.Town ? 10 : 14);
+                int baseMan = cs.Def.Tier switch
+                {
+                    SettlementTier.Capital => 30,
+                    SettlementTier.MajorCity => 18,
+                    _ => 10,
+                };
                 treasury += (int)(baseTax * taxMult * orderMult);
                 food += (int)(baseFood * orderMult);
                 manpower += (int)(baseMan * orderMult);
@@ -101,11 +111,14 @@ public sealed class EconomyManager
             munitions += munProduced;
         }
 
-        // Army upkeep
-        foreach (var army in armies.Where(a => a.Owner == alliance))
+        // Army upkeep (+25% logistics cost when operating in hostile territory; ephemeral garrisons excluded)
+        foreach (var army in armies.Where(a => a.Owner == alliance && !a.IsGarrison))
         {
-            treasury -= army.Regiments.Count * 14;
-            food -= army.Regiments.Count * 12;
+            var nearest = EuropeMapData.NearestCity(army.WorldPos.X, army.WorldPos.Z);
+            bool inHostile = provinces.GetCity(nearest.Id).OwnerAlliance != alliance;
+            float upkeepMult = inHostile ? 1.25f : 1.0f;
+            treasury -= (int)MathF.Round(army.Regiments.Count * 14 * upkeepMult);
+            food -= (int)MathF.Round(army.Regiments.Count * 12 * upkeepMult);
         }
 
         return new ResourceBundle(treasury, food, coal, munitions, manpower, aether);
