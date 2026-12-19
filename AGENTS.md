@@ -20,3 +20,12 @@ Godot 4.8 .NET (C#, `net10.0`). Procedural visuals; pure C# simulation in `Scrip
 - Run `dotnet build` after every C# change and resolve all compiler errors before finishing.
 - Use `res://` paths exclusively, preload shared materials/textures, and batch repeated props (barbed wire, sandbags, splintered trees, debris) with `MultiMeshInstance3D`.
 - Never mark a phase complete until `dotnet build` passes, `--capture-shots` succeeds, and `docs/VISUAL_OVERHAUL_PLAN.md` is updated with checked boxes and a Handoff Log entry.
+
+## Live Implementation Status
+| Area | Implemented (Active) | Active Roadmap |
+|---|---|---|
+| **Core & Data** | `Enums`, `Resources` (6 resources), `UnitDefinition`, `UnitRoster` (20 units, 4 nations), `GameState`, `BattleHandoff`, `GraphicsQuality` | `SettlementTier` (`Capital`/`MajorCity`/`Town`) & garrison templates |
+| **Campaign Map** | `EuropeMapData` (SDF coastlines, 9 provinces, rivers, relief), `EuropeTerrainBuilder` (Voronoi political/border masks), `europe_campaign_map.gdshader`, `CampaignView`, `CampaignCityClusters`, `CampaignRailAndFrontBuilder`, `CampaignMinimap` | 9 strategic cities/towns (29 → 38), vivid color-coded border ribbons at tactical & strategic zoom |
+| **Campaign Sim & Economy** | `CampaignSim`, `FreeRoamNav` (A*), `FreeRoamStepper`, `CampaignArmyController`, `CampaignAIManager`, `ProvinceManager`, `EconomyManager`, `AutoResolve`, `CampaignPersistence` (v3 JSON) | Tiered settlement economy/slots/recruitment, automatic city garrisons, conquest unrest & garrison stabilization, hostile-territory upkeep |
+| **Trench Battle Sim & AI** | `BattleSim`, `BattleModels`, `BattlefieldLayout` (procedural trenches/pillboxes/wire/craters), `TerrainField`, `TerrainMovement`, `ArtillerySystem`, `BattleAi`, `AetherPool`, `SpellBook` (8 spells) | Rebalanced suppression & braced trench fire, wire-band traversal, wave-paced cover/fallback AI, velocity-blended steering |
+| **Battle View & UI** | `BattleScreen`, `RegimentView`, `FormationLayout`, `UnitController`, `BattleSelectionManager`, `ArtilleryController`, `CombatVfx`, `SpellVfx`, `AetherRiftSceneBuilder`, `WarRoomTheme`, `ProvincePanelHud`, `FieldManualModal`, `UnitBadgeOverlay` | Smooth per-soldier trench-formation lerping, damped root positions, settlement tier/garrison/unrest HUD |
