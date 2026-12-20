@@ -5,7 +5,7 @@ Godot 4.8 .NET (C#, `net10.0`). Procedural visuals; pure C# simulation in `Scrip
 ## Context & Read Discipline
 - Read `docs/PROGRESS.md` first; update it and commit at the end of each phase/task.
 - Read `docs/DESIGN.md`, `docs/ROSTER.md`, and `docs/prompts/phaseN.md` only for the specific section/task needed.
-- NEVER read or search `.godot/`, `bin/`, `obj/`, `*.uid`, or `*.import`.
+- NEVER read or search `.godot/`, `bin/`, `obj/`, `artifacts/`, `Playtests/`, `verify_shots/`, `*.uid`, or `*.import`.
 - Keep new C# files small and single-purpose (~100–250 lines) so edits don't require reading large files.
 - Don't re-read files just written; use line-range reads or grep on larger files.
 
