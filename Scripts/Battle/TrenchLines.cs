@@ -244,7 +244,7 @@ public sealed class TrenchLine
     {
         foreach (var c in Crossings)
             if (MathF.Abs(x - c.X) <= c.HalfWidth && (c.Side == 0 || c.Side == (int)side)) return true;
-        return false;
+        return _hasBreak && x > MinX && x < MaxX && !HasFloorAt(x);
     }
 
     /// <summary>

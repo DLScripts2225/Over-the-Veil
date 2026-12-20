@@ -34,6 +34,8 @@ public sealed class SquadMarch
     public float ToEntry => HasPassage ? _left - Passage.EntryLeft : float.MaxValue;
     /// <summary>The squad is walking somewhere this tick, rather than holding or shooting.</summary>
     public bool IsTravelling { get; set; }
+    /// <summary>Halted on a trench floor, so the men stand in a thin row along it.</summary>
+    public bool HoldsFloor { get; private set; }
     /// <summary>Seconds the squad has barely moved while trying to get somewhere.</summary>
     public float StuckTime { get; set; }
 
@@ -109,6 +111,7 @@ public sealed class SquadMarch
             _trail.Add(s.Position);
         }
 
+        HoldsFloor = !IsTravelling && !s.IsInTrench && OnAnyFloor(s.Position);
         InColumn = false;
         if (IsTravelling && s.Def.ModelCount > 1)
         {
@@ -162,6 +165,19 @@ public sealed class SquadMarch
         }
         int to = nearest + (int)(ahead / TrailSpacing);
         return nearest < 0 || to >= _trail.Count ? null : _trail[to];
+    }
+
+    /// <summary>Half the depth of ground a squad fills when it holds a trench floor.</summary>
+    public const float FloorHalfDepth = 1f;
+
+    /// <summary>Half the stretch of floor it takes up: close enough together for three squads to share a sector.</summary>
+    public static float FloorHalfWidth(float footprintHalfWidth) => Math.Clamp(footprintHalfWidth + 0.6f, 2f, 3.7f);
+
+    public static bool OnAnyFloor(Vec2 p)
+    {
+        foreach (var line in TrenchLines.All)
+            if (line.IsOnFloor(p.X, p.Z, 0.95f)) return true;
+        return false;
     }
 
     /// <summary>Distance still to walk along the planned route.</summary>

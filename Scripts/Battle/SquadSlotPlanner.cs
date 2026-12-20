@@ -71,6 +71,22 @@ public sealed class SquadSlotPlanner
         var fwd = facing.LengthSq > 1e-4f ? facing.Normalized() : new Vec2(0f, 1f);
         var right = new Vec2(fwd.Z, -fwd.X);
 
+        // At an objective, what counts is who stands inside the capture radius.
+        if (SectorSpots.ObjectiveAt(sim, anchor) is { } objective)
+        {
+            var taken = new List<SectorSpots.Taken>();
+            foreach (var r in _bySquad.Values)
+                if (sim.GetSquad(r.SquadId) is { IsCombatEffective: true }) taken.Add(SectorSpots.GroundAt(r.Spot, r.HalfWidth, r.HalfDepth));
+            if (SectorSpots.Find(objective, fwd, halfWidth, halfDepth, taken, sim) is { } spot)
+            {
+                _bySquad[squadId] = new Reservation
+                {
+                    SquadId = squadId, GroupKey = groupKey, Anchor = anchor, Spot = spot, HalfWidth = halfWidth, HalfDepth = halfDepth,
+                };
+                return spot;
+            }
+        }
+
         // Compute cell spacing large enough for this squad and typical active neighbors.
         float maxNeighborW = halfWidth;
         float maxNeighborD = halfDepth;

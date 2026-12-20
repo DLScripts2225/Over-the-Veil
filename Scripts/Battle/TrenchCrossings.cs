@@ -26,7 +26,7 @@ public static class TrenchCrossings
         {
             float from = segs[i].BX, to = segs[i + 1].AX;
             float half = (to - from) * 0.5f - 1.8f;
-            if (half >= 1f)
+            if (half >= 0.8f)
                 found.Add(new TrenchCrossing((from + to) * 0.5f, (segs[i].BZ + segs[i + 1].AZ) * 0.5f, half, IsRamp: false));
         }
         for (float x = Spacing * -4.5f; x < Spacing * 5f; x += Spacing)

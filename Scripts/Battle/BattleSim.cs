@@ -1150,7 +1150,8 @@ public sealed class BattleSim
     /// <summary>Keeps the squad's line or column up to date with its march.</summary>
     private static void UpdateFormation(SquadState s, float dt)
     {
-        bool travelling = s.March.IsTravelling;
+        // Over the last steps the squad already turns to the front: the direction of a short step means little.
+        bool travelling = s.March.IsTravelling && (s.Waypoints.Count == 0 || SquadMarch.RouteLeft(s) > 2.5f);
         s.March.Update(s, dt);
         if (s.March.InColumn && s.March.Blend < 1f) return; // the old line files straight off into column
 
@@ -1160,7 +1161,8 @@ public sealed class BattleSim
         float delta = MathF.Atan2(wanted.X, wanted.Z) - now;
         delta = MathF.Atan2(MathF.Sin(delta), MathF.Cos(delta));
         // Wheel gently for small turns; for a sharp one the men simply take new places.
-        float turn = MathF.Abs(delta) > 1.3f || s.March.Blend >= 1f ? delta : Math.Clamp(delta, -1.0f * dt, 1.0f * dt);
+        bool atOnce = s.March.Blend >= 1f || (MathF.Abs(delta) > 1.3f && s.March.Blend <= 0f);
+        float turn = atOnce ? delta : Math.Clamp(delta, -1.0f * dt, 1.0f * dt);
         s.FormationFacing = new Vec2(MathF.Sin(now + turn), MathF.Cos(now + turn));
     }
 

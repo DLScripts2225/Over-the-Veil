@@ -15,6 +15,7 @@ public static class SquadSpacing
     /// <summary>The ground a squad takes up right now: its line, its column, or something in between.</summary>
     public static (float HalfWidth, float HalfDepth, Vec2 Forward) Ground(SquadState s)
     {
+        if (s.March.HoldsFloor) return (SquadMarch.FloorHalfWidth(s.FootprintHalfWidth), SquadMarch.FloorHalfDepth, new Vec2(0f, 1f));
         float b = s.March.Blend;
         return (s.FootprintHalfWidth + (ColumnHalfWidth - s.FootprintHalfWidth) * b,
             s.FootprintHalfDepth + (s.March.HalfLength + 0.5f - s.FootprintHalfDepth) * b,

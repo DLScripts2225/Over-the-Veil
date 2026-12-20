@@ -130,7 +130,7 @@ public sealed class SquadSoldiers
         foreach (var line in TrenchLines.All)
             if (line.IsOnFloor(Squad.Position.X, Squad.Position.Z, 0.95f)) on = line;
         if (on is null) return false;
-        float half = Math.Clamp(Squad.FootprintHalfWidth + 0.6f, 2f, 6f);
+        float half = SquadMarch.FloorHalfWidth(Squad.FootprintHalfWidth);
         foreach (var other in sim.Squads)
             if (other.Id != Squad.Id && other.IsAlive && other.IsInTrench && MathF.Abs(other.Position.Z - Squad.Position.Z) < 4f
                 && MathF.Abs(other.Position.X - Squad.Position.X) < half + 6f) return false;

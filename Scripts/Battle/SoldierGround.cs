@@ -56,7 +56,8 @@ public static class SoldierGround
             float lane = gate.X + Math.Clamp(x - gate.X, -inside, inside);
             if (here == 0)
                 return MathF.Abs(x - gate.X) > inside + 0.1f ? AlongFloor(line, x, gate.X) : (lane, gate.Z + there * 2.3f);
-            return MathF.Abs(x - gate.X) > inside + 0.1f ? (lane, gate.Z + here * 2.3f) : (lane, gate.Z + (there == 0 ? 0f : there * 2.3f));
+            bool inMouth = MathF.Abs(x - gate.X) <= inside + 0.1f || (line.IsOpenAt(x, here) && MathF.Abs(x - gate.X) < gate.HalfWidth + 1f);
+            return !inMouth ? (lane, gate.Z + here * 2.3f) : (lane, gate.Z + (there == 0 ? 0f : there * 2.3f));
         }
         return AroundPillboxes(x, z, toX, toZ);
     }
