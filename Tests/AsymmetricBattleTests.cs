@@ -231,4 +231,110 @@ public sealed class AsymmetricBattleTests
         Assert.Equal(Alliance.Entente, camp.Provinces.GetCity("reims").OwnerAlliance);
         Assert.True(cpAtk.WorldPos.DistanceTo(cpOrigin) < 0.1f);
     }
+
+    [Fact]
+    public void HastyTrench_DigCompletion_SpawnsLighterCoverTrenchAndConsumesCharge()
+    {
+        var rules = new BattleRulesConfig(HastyTrenchMaxUses: 3, HastyTrenchDigSeconds: 12f);
+        var sim = MakeSim(attacker: Alliance.Entente, defender: Alliance.CentralPowers, player: Alliance.Entente, rules: rules);
+        sim.AiOverride = (_, _) => { };
+
+        var atkSq = sim.Squads.First(s => s.Side == Alliance.Entente && s.CanDigHastyTrench);
+        Assert.True(sim.TryResolveHastyTrenchSpot(new Vec2(0f, -2f), out var digSpot, out var spotErr), spotErr);
+        atkSq.Position = digSpot;
+
+        TrenchSegment? built = null;
+        sim.HastyTrenchConstructed += tr => built = tr;
+
+        Assert.True(sim.TryOrderDigHastyTrench(atkSq.Id, digSpot, out var digErr), digErr);
+        Assert.True(atkSq.IsDiggingHastyTrench);
+        Assert.Equal(2, sim.HastyTrenchesAvailableToOrder);
+        Assert.Equal(3, sim.HastyTrenchesRemaining); // only consumed on completion
+        Assert.Equal(CoverState.Open, sim.EvaluateCoverFor(atkSq));
+
+        // Ensure digging squad does not fire ranged shots while digging
+        var defTarget = sim.Squads.First(s => s.Side == Alliance.CentralPowers && !s.Def.Has(UnitTrait.Artillery));
+        defTarget.Position = digSpot + new Vec2(0f, 12f);
+        atkSq.TargetSquadId = defTarget.Id;
+        sim.Step(0.1f);
+        Assert.Equal(0f, atkSq.FireFlashTimer);
+
+        // Step to completion
+        for (int i = 0; i < 250 && atkSq.IsDiggingHastyTrench; i++)
+            sim.Step(0.05f);
+
+        Assert.False(atkSq.IsDiggingHastyTrench);
+        Assert.NotNull(built);
+        Assert.True(built!.IsHasty);
+        Assert.Equal(CoverState.HastyTrench, sim.EvaluateCoverFor(atkSq));
+        Assert.Equal(2, sim.HastyTrenchesRemaining);
+        Assert.Equal(1, sim.HastyTrenchesUsed);
+    }
+
+    [Fact]
+    public void HastyTrench_CancelOnMoveAndMaxUsesCap()
+    {
+        var rules = new BattleRulesConfig(HastyTrenchMaxUses: 2, HastyTrenchDigSeconds: 12f);
+        var sim = MakeSim(attacker: Alliance.Entente, defender: Alliance.CentralPowers, player: Alliance.Entente, rules: rules);
+        sim.AiOverride = (_, _) => { };
+
+        var atkSquads = sim.Squads.Where(s => s.Side == Alliance.Entente && s.CanDigHastyTrench).ToList();
+        var defSq = sim.Squads.First(s => s.Side == Alliance.CentralPowers && s.CanDigHastyTrench);
+
+        // Defender cannot dig hasty trenches
+        Assert.False(sim.TryOrderDigHastyTrench(defSq.Id, new Vec2(0f, 0f), out _));
+
+        // Cancel on move frees the reserved charge
+        Assert.True(sim.TryOrderDigHastyTrench(atkSquads[0].Id, new Vec2(-16f, -2f), out _));
+        Assert.Equal(1, sim.HastyTrenchesAvailableToOrder);
+        sim.IssueMove(atkSquads[0].Id, new Vec2(-16f, -10f));
+        Assert.False(atkSquads[0].IsDiggingHastyTrench);
+        Assert.Equal(2, sim.HastyTrenchesAvailableToOrder);
+
+        // Cap at HastyTrenchMaxUses
+        Assert.True(sim.TryOrderDigHastyTrench(atkSquads[0].Id, new Vec2(-18f, -2f), out _));
+        Assert.True(sim.TryOrderDigHastyTrench(atkSquads[1].Id, new Vec2(18f, -2f), out _));
+        Assert.Equal(0, sim.HastyTrenchesAvailableToOrder);
+        Assert.False(sim.TryOrderDigHastyTrench(atkSquads[2].Id, new Vec2(0f, -2f), out _));
+    }
+
+    [Fact]
+    public void HastyTrench_CoverBalance_StrongVsRiflesWeakVsArtillery()
+    {
+        var rules = new BattleRulesConfig(HastyTrenchRifleDamageMult: 0.50f, HastyTrenchArtilleryDamageMult: 0.80f);
+        var (permDmg, _) = BattleSim.ArtilleryCoverMultipliers(CoverState.Trench, directHit: false, rules);
+        var (hastyDmg, _) = BattleSim.ArtilleryCoverMultipliers(CoverState.HastyTrench, directHit: false, rules);
+        var (craterDmg, _) = BattleSim.ArtilleryCoverMultipliers(CoverState.Crater, directHit: false, rules);
+        var (hastyDirect, _) = BattleSim.ArtilleryCoverMultipliers(CoverState.HastyTrench, directHit: true, rules);
+
+        // Artillery hits hasty trenches far harder than permanent trenches
+        Assert.Equal(0.30f, permDmg, 2);
+        Assert.Equal(0.80f, hastyDmg, 2);
+        Assert.Equal(0.50f, craterDmg, 2);
+        Assert.True(hastyDirect > 0.90f);
+
+        // Rifle cover sits between permanent trench (0.35x) and crater (0.68x)
+        Assert.InRange(rules.HastyTrenchRifleDamageMult, 0.40f, 0.60f);
+    }
+
+    [Fact]
+    public void HastyTrench_AttackingAiUsesHastyTrenchesInNoMansLand()
+    {
+        var rules = new BattleRulesConfig(HastyTrenchMaxUses: 3, HastyTrenchDigSeconds: 12f);
+        var sim = MakeSim(attacker: Alliance.CentralPowers, defender: Alliance.Entente, player: Alliance.Entente, rules: rules);
+
+        // Position an attacking infantry squad inside No Man's Land under moderate suppression
+        var atkSq = sim.Squads.First(s => s.Side == Alliance.CentralPowers && s.CanDigHastyTrench);
+        Assert.True(sim.TryResolveHastyTrenchSpot(new Vec2(0f, 3f), out var spot, out var err), err);
+        atkSq.Position = spot;
+        atkSq.Suppression = 38f;
+
+        // Advance past 10s so Attacking AI is allowed to dig hasty forward trenches
+        for (int i = 0; i < 220 && sim.ActiveHastyDigsCount == 0 && sim.HastyTrenchesUsed == 0; i++)
+            sim.Step(0.05f);
+
+        Assert.True(sim.ActiveHastyDigsCount > 0 || sim.HastyTrenchesUsed > 0,
+            "Expected Attacking AI to initiate a hasty forward trench under fire in No Man's Land.");
+        Assert.True(sim.HastyTrenchesUsed + sim.ActiveHastyDigsCount <= rules.HastyTrenchMaxUses);
+    }
 }
