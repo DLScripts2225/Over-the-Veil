@@ -526,14 +526,16 @@ public sealed class ArtillerySystem
             float falloff = 1f - 0.55f * (d / p.Spec.ExplosionRadius);
             var cover = sim.EvaluateCoverFor(sq);
             bool directHit = d < p.Spec.ExplosionRadius * 0.25f;
-            var (dmgMult, supMult) = BattleSim.ArtilleryCoverMultipliers(cover, directHit);
+            var (dmgMult, supMult) = BattleSim.ArtilleryCoverMultipliers(cover, directHit, sim.Rules);
             int lost = sq.ApplyDamage(p.Spec.Damage * falloff * dmgMult);
             sim.OnModelsLost(sq, lost);
 
             if (sq.HexSurgeTimer <= 0f)
                 sq.Suppression = Math.Min(100f, sq.Suppression + p.Spec.Suppression * falloff * supMult);
 
-            if (p.Spec.CanDestroyTrench && sq.IsInTrench && d < p.Spec.ExplosionRadius * 0.7f)
+            if (cover == CoverState.HastyTrench && directHit && p.Spec.Damage >= 40f && sq.IsInTrench)
+                sim.DestroyTrench(sq.GarrisonTrenchId);
+            else if (p.Spec.CanDestroyTrench && sq.IsInTrench && d < p.Spec.ExplosionRadius * 0.7f)
                 sim.DestroyTrench(sq.GarrisonTrenchId);
         }
     }

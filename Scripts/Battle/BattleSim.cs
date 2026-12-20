@@ -28,6 +28,10 @@ public sealed class BattleSim
 
     public float StartingAssaultMomentum { get; private set; }
     public float AssaultMomentum { get; private set; }
+    public int HastyTrenchesUsed { get; private set; }
+    public int HastyTrenchesRemaining => Math.Max(0, Rules.HastyTrenchMaxUses - HastyTrenchesUsed);
+    public int ActiveHastyDigsCount => Squads.Count(s => s.IsCombatEffective && s.IsDiggingHastyTrench);
+    public int HastyTrenchesAvailableToOrder => Math.Max(0, Rules.HastyTrenchMaxUses - HastyTrenchesUsed - ActiveHastyDigsCount);
     public float TimeRemaining => Math.Max(0f, Rules.StalemateTimerSeconds - ElapsedTime);
     public string WinReason { get; private set; } = "Defenders Broken";
 
@@ -47,6 +51,7 @@ public sealed class BattleSim
     public event Action<float, float, float, float>? CraterSpawned;
     public event Action<SquadState>? ReinforcementDeployed;
     public event Action<BattleObjective, float>? BreakthroughRefundTriggered;
+    public event Action<TrenchSegment>? HastyTrenchConstructed;
 
     public const float FrontlineMortarRange = 46f;
     public const float FrontlineMortarCooldown = 8f;
@@ -123,22 +128,32 @@ public sealed class BattleSim
 
     public CoverState EvaluateCoverFor(SquadState sq)
     {
-        if (sq.IsInTrench && sq.Position.DistanceTo(sq.TargetPos) <= 2.2f) return CoverState.Trench;
+        if (sq.IsDiggingHastyTrench) return CoverState.Open;
+        if (sq.IsInTrench && sq.Position.DistanceTo(sq.TargetPos) <= 2.2f)
+        {
+            var tr = Trenches.FirstOrDefault(t => t.Id == sq.GarrisonTrenchId && !t.IsDestroyed);
+            if (tr is not null)
+                return tr.IsHasty ? CoverState.HastyTrench : CoverState.Trench;
+        }
         if (IsInAnyCrater(sq.Position.X, sq.Position.Z)) return CoverState.Crater;
         return CoverState.Open;
     }
 
     public static CoverState EvaluateCover(SquadState sq)
     {
+        if (sq.IsDiggingHastyTrench) return CoverState.Open;
         if (sq.IsInTrench && sq.Position.DistanceTo(sq.TargetPos) <= 2.2f) return CoverState.Trench;
         if (TerrainField.IsInCrater(sq.Position.X, sq.Position.Z)) return CoverState.Crater;
         return CoverState.Open;
     }
 
-    public static (float DamageMult, float SuppressionMult) ArtilleryCoverMultipliers(CoverState cover, bool directHit = false) =>
+    public static (float DamageMult, float SuppressionMult) ArtilleryCoverMultipliers(CoverState cover, bool directHit = false, BattleRulesConfig? rules = null) =>
         cover switch
         {
             CoverState.Trench => directHit ? (0.45f, 0.60f) : (0.30f, 0.50f), // -70% dmg, -50% sup (direct still reduced)
+            CoverState.HastyTrench => directHit
+                ? (0.95f, 0.95f)
+                : (rules?.HastyTrenchArtilleryDamageMult ?? 0.80f, rules?.HastyTrenchArtillerySuppressionMult ?? 0.85f),
             CoverState.Crater => (0.50f, 0.65f), // -50% dmg, -35% sup
             _ => (1.0f, 1.0f),
         };
@@ -157,6 +172,7 @@ public sealed class BattleSim
         if (sq.Morale <= 0f)
         {
             sq.IsRouted = true;
+            CancelDigHastyTrench(sq);
             LeaveTrench(sq);
         }
     }
@@ -375,6 +391,7 @@ public sealed class BattleSim
     {
         var s = GetSquad(squadId);
         if (s is null || !s.IsCombatEffective) return;
+        CancelDigHastyTrench(s);
         LeaveTrench(s);
         s.Order = OrderKind.Move;
         s.TargetSquadId = null;
@@ -387,6 +404,7 @@ public sealed class BattleSim
         var s = GetSquad(squadId);
         var t = GetSquad(targetId);
         if (s is null || t is null || !s.IsCombatEffective || s.Side == t.Side) return;
+        CancelDigHastyTrench(s);
         // Keep garrisoned ranged squads in cover if target is already within firing range
         bool keepCover = s.IsInTrench && s.Def.HasRanged && s.Position.DistanceTo(t.Position) <= s.Def.Range;
         if (!keepCover)
@@ -403,12 +421,13 @@ public sealed class BattleSim
         var tr = Trenches.FirstOrDefault(x => x.Id == trenchId);
         if (s is null || tr is null || tr.IsDestroyed || !s.IsCombatEffective) return;
         if (tr.OccupantSquadId is not null && tr.OccupantSquadId != s.Id) return;
+        CancelDigHastyTrench(s);
         LeaveTrench(s);
         s.Order = OrderKind.Garrison;
         s.GarrisonTrenchId = trenchId;
         s.TargetPos = tr.Center;
         tr.OccupantSquadId = s.Id;
-        s.CurrentCover = EvaluateCover(s);
+        s.CurrentCover = EvaluateCoverFor(s);
     }
 
     public void IssueGarrisonGroup(IEnumerable<string> squadIds, TrenchSegment primaryTrench)
@@ -435,6 +454,7 @@ public sealed class BattleSim
     {
         var s = GetSquad(squadId);
         if (s is null || !s.IsCombatEffective) return;
+        CancelDigHastyTrench(s);
         LeaveTrench(s);
         s.Stance = UnitStance.Charge;
         s.Order = OrderKind.Assault;
@@ -451,10 +471,151 @@ public sealed class BattleSim
         s.Stance = stance;
         if (stance == UnitStance.FallBack)
         {
+            CancelDigHastyTrench(s);
             LeaveTrench(s);
             s.Order = OrderKind.Move;
             s.TargetSquadId = null;
             s.TargetPos = new Vec2(s.Position.X, s.Side == Alliance.Entente ? -FieldHalfDepth + 6f : FieldHalfDepth - 6f);
+        }
+    }
+
+    public bool TryResolveHastyTrenchSpot(Vec2 requested, out Vec2 resolved, out string reason)
+    {
+        float x = Math.Clamp(requested.X, -40f, 40f);
+        float zMin = Setup.AttackerAlliance == Alliance.Entente ? -13.5f : -8.5f;
+        float zMax = Setup.AttackerAlliance == Alliance.Entente ? 8.5f : 13.5f;
+        if (requested.Z < zMin || requested.Z > zMax)
+        {
+            resolved = new Vec2(x, Math.Clamp(requested.Z, zMin, zMax));
+            reason = "Must dig in No Man's Land";
+            return false;
+        }
+
+        Vec2 candidate = new(x, requested.Z);
+        var crater = TerrainField.FindNearestCrater(candidate.X, candidate.Z, 3.5f);
+        if (crater is { } c && c.Z >= zMin && c.Z <= zMax)
+            candidate = new Vec2(Math.Clamp(c.X, -40f, 40f), c.Z);
+
+        if (Layout.IsInWire(candidate.X, candidate.Z, 2.2f))
+        {
+            resolved = candidate;
+            reason = "Blocked by barbed wire";
+            return false;
+        }
+        foreach (var pb in Layout.Pillboxes)
+        {
+            if (candidate.DistanceTo(new Vec2(pb.X, pb.Z)) < 4.5f)
+            {
+                resolved = candidate;
+                reason = "Too close to pillbox";
+                return false;
+            }
+        }
+        foreach (var tr in Trenches)
+        {
+            if (tr.IsDestroyed) continue;
+            if (candidate.DistanceTo(tr.Center) < 6.5f)
+            {
+                resolved = candidate;
+                reason = "Too close to existing trench";
+                return false;
+            }
+        }
+        foreach (var sq in Squads)
+        {
+            if (!sq.IsCombatEffective || !sq.IsDiggingHastyTrench) continue;
+            if (candidate.DistanceTo(sq.DigTargetPos) < 6.5f)
+            {
+                resolved = candidate;
+                reason = "Another squad is digging nearby";
+                return false;
+            }
+        }
+        foreach (var obj in Objectives)
+        {
+            if (candidate.DistanceTo(obj.Position) < 5.5f)
+            {
+                resolved = candidate;
+                reason = "Too close to capture objective";
+                return false;
+            }
+        }
+
+        resolved = candidate;
+        reason = "";
+        return true;
+    }
+
+    public bool TryOrderDigHastyTrench(string squadId, Vec2 requestedPos, out string reason)
+    {
+        if (IsFinished) { reason = "Battle is finished"; return false; }
+        var sq = GetSquad(squadId);
+        if (sq is null || !sq.IsCombatEffective) { reason = "Squad unavailable"; return false; }
+        if (sq.Side != Setup.AttackerAlliance) { reason = "Only attackers can dig hasty trenches"; return false; }
+        if (!sq.CanDigHastyTrench) { reason = "Unit cannot dig trenches"; return false; }
+        if (sq.IsDiggingHastyTrench) { reason = "Already digging"; return false; }
+        if (HastyTrenchesAvailableToOrder <= 0) { reason = "No hasty trench charges left"; return false; }
+        if (!TryResolveHastyTrenchSpot(requestedPos, out var spot, out reason)) return false;
+
+        LeaveTrench(sq);
+        sq.IsDiggingHastyTrench = true;
+        sq.DigTargetPos = spot;
+        sq.DigElapsed = 0f;
+        sq.DigDuration = Math.Max(1f, Rules.HastyTrenchDigSeconds);
+        sq.Order = OrderKind.Move;
+        sq.TargetPos = spot;
+        sq.TargetSquadId = null;
+        sq.Stance = UnitStance.Standard;
+        sq.CurrentCover = EvaluateCoverFor(sq);
+        return true;
+    }
+
+    public void CancelDigHastyTrench(SquadState sq)
+    {
+        if (!sq.IsDiggingHastyTrench) return;
+        sq.IsDiggingHastyTrench = false;
+        sq.DigElapsed = 0f;
+        sq.DigDuration = 0f;
+    }
+
+    private void UpdateHastyDigging(float dt)
+    {
+        foreach (var sq in Squads)
+        {
+            if (!sq.IsDiggingHastyTrench) continue;
+            if (!sq.IsCombatEffective)
+            {
+                CancelDigHastyTrench(sq);
+                continue;
+            }
+            if (sq.Position.DistanceTo(sq.DigTargetPos) > 1.6f) continue;
+
+            sq.Order = OrderKind.Hold;
+            sq.TargetPos = sq.DigTargetPos;
+            sq.Velocity = default;
+            sq.CurrentSpeed = 0f;
+            sq.DigElapsed += dt;
+            if (sq.DigElapsed >= sq.DigDuration)
+            {
+                Vec2 digPos = sq.DigTargetPos;
+                sq.IsDiggingHastyTrench = false;
+                sq.DigElapsed = 0f;
+                sq.DigDuration = 0f;
+                HastyTrenchesUsed++;
+
+                var tr = new TrenchSegment($"tr_hasty_{HastyTrenchesUsed}", Setup.AttackerAlliance, digPos, halfWidth: 4.5f, isHasty: true)
+                {
+                    OccupantSquadId = sq.Id,
+                };
+                Trenches.Add(tr);
+                sq.GarrisonTrenchId = tr.Id;
+                sq.Order = OrderKind.Garrison;
+                sq.TargetPos = tr.Center;
+                sq.Position = tr.Center;
+                sq.Facing = Setup.AttackerAlliance == Alliance.Entente ? new Vec2(0f, 1f) : new Vec2(0f, -1f);
+                sq.CurrentCover = CoverState.HastyTrench;
+                HastyTrenchConstructed?.Invoke(tr);
+            }
         }
     }
 
@@ -482,7 +643,7 @@ public sealed class BattleSim
         var tr = Trenches.FirstOrDefault(x => x.Id == s.GarrisonTrenchId);
         if (tr is not null && tr.OccupantSquadId == s.Id) tr.OccupantSquadId = null;
         s.GarrisonTrenchId = null;
-        s.CurrentCover = EvaluateCover(s);
+        s.CurrentCover = EvaluateCoverFor(s);
     }
 
     public bool TryOrderSquadMortar(string squadId, SquadMortarKind kind, Vec2 targetPos)
@@ -548,11 +709,13 @@ public sealed class BattleSim
                     float falloff = 1f - 0.55f * (d / m.Radius);
                     var cover = EvaluateCoverFor(enemy);
                     bool directHit = d < m.Radius * 0.25f;
-                    var (dmgMult, supMult) = ArtilleryCoverMultipliers(cover, directHit);
+                    var (dmgMult, supMult) = ArtilleryCoverMultipliers(cover, directHit, Rules);
                     int lost = enemy.ApplyDamage(125f * falloff * dmgMult);
                     OnModelsLost(enemy, lost);
                     if (enemy.HexSurgeTimer <= 0f)
                         enemy.Suppression = Math.Min(100f, enemy.Suppression + 45f * falloff * supMult);
+                    if (cover == CoverState.HastyTrench && directHit && enemy.IsInTrench)
+                        DestroyTrench(enemy.GarrisonTrenchId);
                 }
             }
             else
@@ -676,6 +839,7 @@ public sealed class BattleSim
         }
         UpdateCoverStates();
         UpdateMovement(dt);
+        UpdateHastyDigging(dt);
         UpdateCoverStates();
         UpdateCombat(dt);
         UpdateMoraleAndSuppression(dt);
@@ -987,7 +1151,12 @@ public sealed class BattleSim
                 float colossusMult = (atk.Def.Has(UnitTrait.ColossusTerror) && target.Def.Has(UnitTrait.Armored)) ? 1.60f : 1f;
                 if (atk.Def.Has(UnitTrait.ColossusTerror) && target.IsInTrench) DestroyTrench(target.GarrisonTrenchId);
 
-                float parapetMult = target.CurrentCover == CoverState.Trench ? 0.65f : 1f;
+                float parapetMult = target.CurrentCover switch
+                {
+                    CoverState.Trench => 0.65f,
+                    CoverState.HastyTrench => 0.85f,
+                    _ => 1f,
+                };
                 float meleeDps = atk.Def.MeleeDps * scale * supPenalty * wardMult * elanMult * chargeMult * colossusMult * flankDmgMult * parapetMult;
                 int lost = target.ApplyDamage(meleeDps * dt);
                 OnModelsLost(target, lost);
@@ -997,7 +1166,7 @@ public sealed class BattleSim
                 atk.LastFireTargetId = target.Id;
                 atk.LastFireWasMelee = true;
             }
-            else if (atk.Def.HasRanged && !atk.Def.Has(UnitTrait.Artillery) && dist <= atk.Def.Range && atk.Stance != UnitStance.HoldFire)
+            else if (atk.Def.HasRanged && !atk.Def.Has(UnitTrait.Artillery) && dist <= atk.Def.Range && atk.Stance != UnitStance.HoldFire && !(atk.IsDiggingHastyTrench && atk.Position.DistanceTo(atk.DigTargetPos) <= 1.8f))
             {
                 bool ap = atk.Def.Has(UnitTrait.ArmorPiercing) || target.CorrodedTimer > 0f;
                 float armorMult = ap ? 1f : 1f - target.Def.Armor / 100f;
@@ -1009,6 +1178,7 @@ public sealed class BattleSim
                 if (!ignoresCover)
                 {
                     if (target.CurrentCover == CoverState.Trench) coverMult = 0.35f;
+                    else if (target.CurrentCover == CoverState.HastyTrench) coverMult = Rules.HastyTrenchRifleDamageMult;
                     else if (target.CurrentCover == CoverState.Crater) coverMult = 0.68f;
                 }
                 if (target.Stance == UnitStance.DugIn) coverMult *= 0.65f;
@@ -1033,7 +1203,7 @@ public sealed class BattleSim
                 {
                     float flankShock = (isRear ? 15f : 8f) * (target.Def.Has(UnitTrait.FierceResolve) ? 0.65f : 1f);
                     target.Morale = Math.Max(0f, target.Morale - flankShock * dt);
-                    if (target.Morale <= 0f) { target.IsRouted = true; LeaveTrench(target); }
+                    if (target.Morale <= 0f) { target.IsRouted = true; CancelDigHastyTrench(target); LeaveTrench(target); }
                 }
 
                 // FortressBreaker: destroys trench cover, shocks morale, 45% AoE splash within 8m
@@ -1043,7 +1213,7 @@ public sealed class BattleSim
                     if (!target.Def.IsUnbreakable && !target.IsRouted)
                     {
                         target.Morale = Math.Max(0f, target.Morale - 14f * dt);
-                        if (target.Morale <= 0f) { target.IsRouted = true; LeaveTrench(target); }
+                        if (target.Morale <= 0f) { target.IsRouted = true; CancelDigHastyTrench(target); LeaveTrench(target); }
                     }
                     foreach (var splash in Squads.Where(e => e.Side == target.Side && e.Id != target.Id && e.IsAlive && e.Position.DistanceTo(target.Position) <= 8f))
                     {
@@ -1071,7 +1241,13 @@ public sealed class BattleSim
                     if (atk.Def.Has(UnitTrait.RapidFire)) supGain *= 1.5f;
                     if (bracedInTrench) supGain *= 1.25f;
                     if (defenderInSmoke) supGain *= 0.25f;
-                    float targetSupMult = target.CurrentCover == CoverState.Trench ? 0.40f : (target.CurrentCover == CoverState.Crater ? 0.72f : 1f);
+                    float targetSupMult = target.CurrentCover switch
+                    {
+                        CoverState.Trench => 0.40f,
+                        CoverState.HastyTrench => 0.62f,
+                        CoverState.Crater => 0.72f,
+                        _ => 1f,
+                    };
                     bool targetInWire = !(target.Def.Has(UnitTrait.WireCrusher) || target.Def.Has(UnitTrait.ColossusTerror))
                         && Layout.IsInWire(target.Position.X, target.Position.Z);
                     if (targetInWire) targetSupMult *= 1.20f;
@@ -1092,6 +1268,7 @@ public sealed class BattleSim
             float supDecay = s.CurrentCover switch
             {
                 CoverState.Trench => 9f,
+                CoverState.HastyTrench => 7.5f,
                 CoverState.Crater => 7f,
                 _ => 5f,
             };
@@ -1132,6 +1309,7 @@ public sealed class BattleSim
             if (s.Morale <= 0f)
             {
                 s.IsRouted = true;
+                CancelDigHastyTrench(s);
                 LeaveTrench(s);
             }
         }

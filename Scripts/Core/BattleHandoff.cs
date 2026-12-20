@@ -15,7 +15,12 @@ public sealed record BattleRulesConfig(
     float MomentumPerRegiment = 25f,
     float MinStartingMomentum = 50f,
     float CasualtyDrainMultiplier = 1.0f,
-    bool AllowSyntheticReserves = false);
+    bool AllowSyntheticReserves = false,
+    int HastyTrenchMaxUses = 3,
+    float HastyTrenchDigSeconds = 12f,
+    float HastyTrenchRifleDamageMult = 0.50f,
+    float HastyTrenchArtilleryDamageMult = 0.80f,
+    float HastyTrenchArtillerySuppressionMult = 0.85f);
 
 public sealed record BattleSetup(
     string SectorId,

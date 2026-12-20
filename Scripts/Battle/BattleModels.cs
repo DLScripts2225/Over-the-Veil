@@ -19,7 +19,7 @@ public enum UnitStance { Standard, HoldFire, DugIn, Charge, FallBack }
 
 public enum SquadMortarKind { None, HighExplosive, Smoke }
 
-public enum CoverState { Open, Crater, Trench }
+public enum CoverState { Open, Crater, HastyTrench, Trench }
 
 public sealed record QueuedMortarOrder(SquadMortarKind Kind, Vec2 TargetPos);
 
@@ -56,15 +56,17 @@ public sealed class TrenchSegment
     public Alliance Side { get; }
     public Vec2 Center { get; }
     public float HalfWidth { get; }
+    public bool IsHasty { get; }
     public string? OccupantSquadId { get; set; }
     public bool IsDestroyed { get; set; }
 
-    public TrenchSegment(string id, Alliance side, Vec2 center, float halfWidth = 6.5f)
+    public TrenchSegment(string id, Alliance side, Vec2 center, float halfWidth = 6.5f, bool isHasty = false)
     {
         Id = id;
         Side = side;
         Center = center;
         HalfWidth = halfWidth;
+        IsHasty = isHasty;
     }
 }
 
@@ -134,6 +136,13 @@ public sealed class SquadState
     public int SmokeMortarAmmo { get; set; }
     public float MortarCooldown { get; set; }
     public QueuedMortarOrder? PendingMortar { get; set; }
+
+    public bool IsDiggingHastyTrench { get; set; }
+    public Vec2 DigTargetPos { get; set; }
+    public float DigElapsed { get; set; }
+    public float DigDuration { get; set; }
+    public float DigProgress => IsDiggingHastyTrench && DigDuration > 0f ? Math.Clamp(DigElapsed / DigDuration, 0f, 1f) : 0f;
+    public bool CanDigHastyTrench => !Def.Has(UnitTrait.Artillery) && !Def.Has(UnitTrait.Armored) && !Def.Has(UnitTrait.ColossusTerror);
 
     public bool HasFrontlineMortar => !Def.Has(UnitTrait.Artillery) && !Def.Has(UnitTrait.Armored) && !Def.Has(UnitTrait.ColossusTerror);
 
