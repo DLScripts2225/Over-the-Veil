@@ -9,6 +9,7 @@ public struct IndividualSoldier
     public float VelX;
     public float VelZ;
     public float Heading;
+    public float TurnVel;         // rad/s, so turns ease in and out
     public float Speed;
     public float StridePhase;
     public float PaceScale;       // 0.92..1.08
@@ -34,7 +35,8 @@ public struct IndividualSoldier
 public sealed class SoldierLocomotion
 {
     public const float MaxAccel = 14.0f;
-    public const float MaxTurnRate = 7.5f;
+    public const float MaxTurnRate = 4.2f;      // rad/s: about 8 degrees a frame at 30 fps
+    public const float MaxTurnAccel = 28f;      // rad/s², a turn reaches full rate in ~0.15 s
     public const float MaxClimbRate = 2.8f;
     public const float CloseRanksDelay = 0.8f;
     private const float ApproachRate = 3.0f;     // 1/s: a man closes the last metre without rushing or creeping
@@ -352,6 +354,7 @@ public sealed class SoldierLocomotion
             m.WorldX = m.PrevX = _targetX[slot];
             m.WorldZ = m.PrevZ = _targetZ[slot];
             m.Heading = m.PrevHeading = _targetYaw[slot];
+            m.TurnVel = 0f;
             m.VisualY = m.PrevY = sampleHeight(m.WorldX, m.WorldZ);
             m.HasInitializedY = true;
         }
@@ -531,8 +534,17 @@ public sealed class SoldierLocomotion
             ? MathF.Atan2(sol.VelX, sol.VelZ)
             : FaceYaw is { } face ? face + (FormationLayout.Hash01(_seed, i, 37) - 0.5f) * 0.3f : _targetYaw[slot];
         float delta = AngleDelta(wanted, sol.Heading);
-        float step = Math.Clamp(delta * MathF.Min(1f, 9f * dt), -MaxTurnRate * dt, MaxTurnRate * dt);
-        sol.Heading += MathF.Abs(delta) < 0.01f ? delta : step;
+        // Turn rate eases towards what the remaining angle calls for, so a man winds up and settles into a turn.
+        float wantVel = Math.Clamp(delta * 7f, -MaxTurnRate, MaxTurnRate);
+        float maxDv = MaxTurnAccel * dt;
+        sol.TurnVel += Math.Clamp(wantVel - sol.TurnVel, -maxDv, maxDv);
+        float step = sol.TurnVel * dt;
+        if (MathF.Abs(delta) < 0.01f || (step != 0f && MathF.Sign(step) == MathF.Sign(delta) && MathF.Abs(step) >= MathF.Abs(delta)))
+        {
+            sol.Heading += delta;
+            sol.TurnVel = 0f;
+        }
+        else sol.Heading += step;
 
         float stepTarget = SoldierGait.StepLengthAt(sol.Speed);
         sol.StepLength += (stepTarget - sol.StepLength) * (1f - MathF.Exp(-12f * dt));

@@ -24,6 +24,8 @@ public partial class RegimentView : Node3D
     private bool _isMounted; // riders move one by one too, but the leg shader is made for men on foot
     private MarkIvTankEffects? _tankEffects;
     private HeavyUnitMotion? _heavy;
+    private float _crewYaw;
+    private bool _crewYawInit;
 
     /// <summary>Called on each golem footfall with the foot position and stride strength (0..1).</summary>
     public Action<Vector3, float>? Footfall;
@@ -313,6 +315,19 @@ public partial class RegimentView : Node3D
         float currYaw = Mathf.Atan2(Squad.Facing.X, Squad.Facing.Z);
         _visualYaw = Mathf.LerpAngle(prevYaw, currYaw, alpha);
         float yaw = _visualYaw;
+        if (isArtillery)
+        {
+            // A gun crew stands in a line several metres wide; turning it at the simulation's rate swings the end men
+            // round faster than a man can run, so the drawn line wheels at a walking pace instead.
+            if (!_crewYawInit) { _crewYaw = yaw; _crewYawInit = true; }
+            else if (dt > 0f)
+            {
+                float err = Mathf.Wrap(yaw - _crewYaw, -Mathf.Pi, Mathf.Pi);
+                float stepYaw = err * (1f - MathF.Exp(-5f * dt));
+                _crewYaw = Mathf.Wrap(_crewYaw + Math.Clamp(stepYaw, -0.45f * dt, 0.45f * dt), -Mathf.Pi, Mathf.Pi);
+            }
+            yaw = _crewYaw;
+        }
         var baseRot = Basis.FromEuler(new Vector3(0f, yaw, 0f));
 
         int alive = Math.Min(Squad.AliveModels, _slots.Length);
