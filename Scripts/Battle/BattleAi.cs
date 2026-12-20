@@ -128,6 +128,18 @@ public static class BattleAi
                 continue;
             }
 
+            // 2b. Defending infantry punish exposed enemy squads digging hasty forward trenches with HE mortars.
+            if (s.HasFrontlineMortar && s.HeMortarAmmo > 0 && s.MortarCooldown <= 0f)
+            {
+                var digger = sim.Squads
+                    .Where(e => e.Side != aiSide && e.IsCombatEffective && e.IsDiggingHastyTrench
+                        && s.Position.DistanceTo(e.Position) <= BattleSim.FrontlineMortarRange)
+                    .OrderBy(e => s.Position.DistanceTo(e.Position))
+                    .FirstOrDefault();
+                if (digger is not null)
+                    sim.TryOrderSquadMortar(s.Id, SquadMortarKind.HighExplosive, digger.Position);
+            }
+
             // 3. Garrisoned defenders hold fortified trenches and fire from cover (never charge into No Man's Land).
             if (s.IsInTrench)
             {
@@ -200,6 +212,16 @@ public static class BattleAi
                 continue;
             }
 
+            // 1b. Keep digging squads focused on finishing their hasty forward trench unless critically wounded.
+            if (s.IsDiggingHastyTrench)
+            {
+                float hpRatioDig = s.TotalHp / Math.Max(1f, s.Def.TotalHp);
+                if (hpRatioDig < 0.30f && !s.Def.IsUnbreakable)
+                    sim.CancelDigHastyTrench(s);
+                else
+                    continue;
+            }
+
             // 2. Critically suppressed squads in the open drop into nearby craters briefly, then resume when clear.
             if (s.CurrentCover == CoverState.Open && !s.IsInTrench && s.Suppression >= 42f)
             {
@@ -229,6 +251,42 @@ public static class BattleAi
                 Vec2 smokePos = new((s.Position.X + objTarget.Position.X) * 0.5f, (s.Position.Z + objTarget.Position.Z) * 0.5f);
                 if (s.Position.DistanceTo(smokePos) <= BattleSim.FrontlineMortarRange)
                     sim.TryOrderSquadMortar(s.Id, SquadMortarKind.Smoke, smokePos);
+            }
+
+            // 3b. Anchor a stalled No Man's Land push with a hasty forward trench when charges remain.
+            if (sim.HastyTrenchesAvailableToOrder > 0 && sim.ElapsedTime >= 10f
+                && s.CanDigHastyTrench && !s.IsInTrench && !s.IsDiggingHastyTrench)
+            {
+                float zMin = aiSide == Alliance.Entente ? -13.5f : -8.5f;
+                float zMax = aiSide == Alliance.Entente ? 8.5f : 13.5f;
+                bool inNml = s.Position.Z >= zMin && s.Position.Z <= zMax;
+                bool nearDefendedObj = objTarget.Position.DistanceTo(s.Position) <= 18f && objTarget.DefendersInZone > 0;
+                bool moderateSup = s.Suppression >= 28f && s.Suppression < 75f;
+                bool crowded = sim.Trenches.Any(t => t.IsHasty && !t.IsDestroyed && t.Side == aiSide && t.Center.DistanceTo(s.Position) < 14f)
+                    || sim.Squads.Any(o => o.Side == aiSide && o.Id != s.Id && o.IsDiggingHastyTrench && o.DigTargetPos.DistanceTo(s.Position) < 14f);
+
+                if (inNml && !crowded && (moderateSup || nearDefendedObj))
+                {
+                    var dir = (objTarget.Position - s.Position).Normalized();
+                    Vec2 digSpot = s.Position + dir * 2.0f;
+                    if (sim.TryOrderDigHastyTrench(s.Id, digSpot, out _) || sim.TryOrderDigHastyTrench(s.Id, s.Position, out _))
+                        continue;
+                }
+            }
+
+            // 3c. Hold and fire briefly from a completed hasty trench before advancing on smoke or allied push.
+            if (s.CurrentCover == CoverState.HastyTrench)
+            {
+                bool allyAdvancing = sim.Squads.Any(a => a.Side == aiSide && a.Id != s.Id && a.IsCombatEffective
+                    && !a.Def.Has(UnitTrait.Artillery)
+                    && a.Position.DistanceTo(objTarget.Position) < s.Position.DistanceTo(objTarget.Position) - 3f);
+                if (s.Suppression >= 25f || (!hasSmokeScreen && !allyAdvancing))
+                {
+                    var fireTarget = SelectBestTarget(sim, s);
+                    if (fireTarget is not null && s.Position.DistanceTo(fireTarget.Position) <= s.Def.Range)
+                        s.TargetSquadId = fireTarget.Id;
+                    continue;
+                }
             }
 
             // 4. Wait briefly only during opening barrage (<= 6s), then advance purposefully into target sectors.
@@ -324,6 +382,7 @@ public static class BattleAi
                 float bonus = e.AliveModels;
                 if (prioritizeThreatenedObjectives)
                 {
+                    if (e.IsDiggingHastyTrench) bonus += 40f;
                     if (sim.Objectives.Any(o => o.Position.DistanceTo(e.Position) <= 12f)) bonus += 25f;
                 }
                 else
