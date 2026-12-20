@@ -13,8 +13,8 @@ public partial class RegimentView : Node3D
     public SquadState Squad { get; }
     public bool UseWorldLabels { get; set; } = false;
     private readonly Decal _selectionRing = new();
-    private readonly Label3D _banner = new();
-    private readonly RegimentBars _bars = new();
+    private Label3D? _banner;
+    private RegimentBars? _bars;
     private readonly Action<Vector3>? _onCasualty;
     private readonly UnitGroundShadowPool? _shadowPool;
     private MarkIvTankEffects? _tankEffects;
@@ -22,6 +22,7 @@ public partial class RegimentView : Node3D
     private float _recoilTimer;
     private float _flinchTimer;
     private MultiMesh[] _variants = Array.Empty<MultiMesh>();
+    private int[] _visibleCounts = Array.Empty<int>();
     private bool _isRigged;
     private readonly List<Node3D> _riggedNodes = new();
     private readonly List<AnimationPlayer?> _riggedAnimPlayers = new();
@@ -31,6 +32,11 @@ public partial class RegimentView : Node3D
     private SoldierSlot[] _trenchSlots = Array.Empty<SoldierSlot>();
     private float[] _interpSlotX = Array.Empty<float>();
     private float[] _interpSlotZ = Array.Empty<float>();
+    private float[] _slotY = Array.Empty<float>();
+    private bool _heightsDirty = true;
+    private Vector2 _lastHeightPos;
+    private float _lastHeightYaw;
+    private float _centerY;
     private Vector2 _visualPos;
     private bool _visualPosInit;
     private string _lastBannerText = "";
@@ -38,6 +44,8 @@ public partial class RegimentView : Node3D
     private float[] _fallAnim = Array.Empty<float>();
     private Vector3[] _fallenPos = Array.Empty<Vector3>();
     private float[] _fallenYaw = Array.Empty<float>();
+    private Transform3D[] _fallenFinalXf = Array.Empty<Transform3D>();
+    private bool[] _fallenSettled = Array.Empty<bool>();
     private int _prevAlive;
     private readonly List<Node3D> _attachments = new();
     private Vec2 _lastPos;
@@ -69,6 +77,8 @@ public partial class RegimentView : Node3D
         _fallAnim = new float[_slots.Length];
         _fallenPos = new Vector3[_slots.Length];
         _fallenYaw = new float[_slots.Length];
+        _fallenFinalXf = new Transform3D[_slots.Length];
+        _fallenSettled = new bool[_slots.Length];
         _prevAlive = Math.Min(Squad.AliveModels, _slots.Length);
 
         _isRigged = UnitAssetLoader.IsRiggedScene(def);
@@ -77,6 +87,8 @@ public partial class RegimentView : Node3D
             : _openSlots;
         _interpSlotX = new float[_slots.Length];
         _interpSlotZ = new float[_slots.Length];
+        _slotY = new float[_slots.Length];
+        _heightsDirty = true;
         for (int i = 0; i < _slots.Length; i++)
         {
             _interpSlotX[i] = _slots[i].X;
@@ -104,6 +116,7 @@ public partial class RegimentView : Node3D
                 perVariant[_slots[i].Variant]++;
 
             _variants = new MultiMesh[variantCount];
+            _visibleCounts = new int[variantCount];
             for (int v = 0; v < variantCount; v++)
             {
                 _variants[v] = new MultiMesh
@@ -141,16 +154,28 @@ public partial class RegimentView : Node3D
         _selectionRing.Visible = false;
         AddChild(_selectionRing);
 
-        _banner.Billboard = BaseMaterial3D.BillboardModeEnum.Enabled;
-        _banner.FontSize = 24;
-        _banner.PixelSize = 0.011f;
-        _banner.Modulate = def.IsSupernatural ? accent.Lightened(0.25f) : UiKit.Parchment;
-        _banner.OutlineSize = 7;
-        AddChild(_banner);
-        AddChild(_bars);
+        if (UseWorldLabels) EnsureWorldLabels();
 
         _lastPos = Squad.Position;
         Sync(selected: false);
+    }
+
+    private void EnsureWorldLabels()
+    {
+        if (_banner is not null && _bars is not null) return;
+        var def = Squad.Def;
+        var accent = UiKit.ToColor(NationInfo.AccentColor(def.Nation));
+        _banner = new Label3D
+        {
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            FontSize = 24,
+            PixelSize = 0.011f,
+            Modulate = def.IsSupernatural ? accent.Lightened(0.25f) : UiKit.Parchment,
+            OutlineSize = 7,
+        };
+        _bars = new RegimentBars();
+        AddChild(_banner);
+        AddChild(_bars);
     }
 
     public void Sync(bool selected)
@@ -169,7 +194,10 @@ public partial class RegimentView : Node3D
         float groundSpeed = Squad.CurrentSpeed > 0.001f
             ? Squad.CurrentSpeed
             : (dt > 1e-4f ? moved / dt : 0f);
-        bool isVehicle = Squad.Def.Has(UnitTrait.Artillery) || Squad.Def.VisualTag == "gb_markiv";
+        bool isTank = Squad.Def.VisualTag == "gb_tank";
+        bool isArtillery = Squad.Def.Has(UnitTrait.Artillery);
+        bool isGolem = Squad.Def.VisualTag == "ah_golem";
+        bool isVehicle = isArtillery || isTank;
         float speedRatio = (Squad.IsInTrench || isVehicle)
             ? 0f
             : Math.Clamp(groundSpeed / Math.Max(1f, Squad.Def.Speed), 0f, 1.5f);
@@ -187,8 +215,6 @@ public partial class RegimentView : Node3D
                 Mathf.Lerp(_visualPos.X, Squad.Position.X, posLerp),
                 Mathf.Lerp(_visualPos.Y, Squad.Position.Z, posLerp));
         }
-        float centerY = TerrainTextures.SampleHeight(_visualPos.X, _visualPos.Y);
-        var center = new Vector3(_visualPos.X, centerY, _visualPos.Y);
         float targetYaw = Mathf.Atan2(Squad.Facing.X, Squad.Facing.Z);
         if (!_yawInit) { _visualYaw = targetYaw; _yawInit = true; }
         else _visualYaw = Mathf.LerpAngle(_visualYaw, targetYaw, Math.Clamp(dt * 10f, 0f, 1f));
@@ -207,6 +233,7 @@ public partial class RegimentView : Node3D
                 float wy = TerrainTextures.SampleHeight(wx, wz);
                 _fallen[i] = true;
                 _fallAnim[i] = 0f;
+                _fallenSettled[i] = false;
                 _fallenPos[i] = new Vector3(wx, wy, wz);
                 _fallenYaw[i] = yaw + s.Yaw;
                 _onCasualty?.Invoke(new Vector3(wx, wy + 0.55f, wz));
@@ -214,19 +241,37 @@ public partial class RegimentView : Node3D
         }
         else if (alive > _prevAlive)
         {
-            for (int i = _prevAlive; i < alive; i++) _fallen[i] = false;
+            for (int i = _prevAlive; i < alive; i++)
+            {
+                _fallen[i] = false;
+                _fallenSettled[i] = false;
+            }
+            _heightsDirty = true;
         }
         _prevAlive = alive;
 
         _slots = (Squad.CurrentCover == CoverState.Trench && !Squad.Def.Has(UnitTrait.Armored) && !Squad.Def.Has(UnitTrait.Artillery))
             ? _trenchSlots
             : _openSlots;
+        bool slotsTransitioning = false;
         float slotLerp = Math.Clamp(dt * 4.5f, 0f, 1f);
         for (int i = 0; i < _slots.Length; i++)
         {
-            _interpSlotX[i] = Mathf.Lerp(_interpSlotX[i], _slots[i].X, slotLerp);
-            _interpSlotZ[i] = Mathf.Lerp(_interpSlotZ[i], _slots[i].Z, slotLerp);
+            float dx = _slots[i].X - _interpSlotX[i];
+            float dz = _slots[i].Z - _interpSlotZ[i];
+            if (dx * dx + dz * dz > 1e-6f)
+            {
+                slotsTransitioning = true;
+                _interpSlotX[i] += dx * slotLerp;
+                _interpSlotZ[i] += dz * slotLerp;
+            }
         }
+
+        bool posMoved = _heightsDirty || (_visualPos - _lastHeightPos).LengthSquared() > 1e-6f;
+        bool yawChanged = _heightsDirty || MathF.Abs(yaw - _lastHeightYaw) > 1e-4f;
+        bool sampleHeights = _heightsDirty || posMoved || yawChanged || slotsTransitioning;
+        if (posMoved) _centerY = TerrainTextures.SampleHeight(_visualPos.X, _visualPos.Y);
+        var center = new Vector3(_visualPos.X, _centerY, _visualPos.Y);
 
         if (Squad.FireFlashTimer > 0f && _recoilTimer <= 0.02f) _recoilTimer = 0.22f;
         if (Squad.TotalHp < _prevTotalHp - 0.1f) _flinchTimer = 0.24f;
@@ -236,17 +281,13 @@ public partial class RegimentView : Node3D
         float recoil01 = Math.Clamp(_recoilTimer / 0.22f, 0f, 1f);
         float flinch01 = Math.Clamp(_flinchTimer / 0.24f, 0f, 1f);
 
-        bool isTank = Squad.Def.VisualTag == "gb_tank";
-        bool isArtillery = Squad.Def.Has(UnitTrait.Artillery);
-        bool isGolem = Squad.Def.VisualTag == "ah_golem";
-
         if (_isRigged)
         {
-            SyncRigged(dt, alive, yaw, baseRot, marching, speedRatio, supp);
+            SyncRigged(dt, alive, yaw, baseRot, marching, speedRatio, supp, sampleHeights);
         }
         else
         {
-            var visible = new int[_variants.Length];
+            Array.Clear(_visibleCounts);
             for (int i = 0; i < _slots.Length; i++)
             {
                 ref readonly var s = ref _slots[i];
@@ -255,7 +296,7 @@ public partial class RegimentView : Node3D
                     Vector3 offset = baseRot * new Vector3(_interpSlotX[i], 0f, _interpSlotZ[i]);
                     float wx = _visualPos.X + offset.X;
                     float wz = _visualPos.Y + offset.Z;
-                    float wy = TerrainTextures.SampleHeight(wx, wz);
+                    float wy = sampleHeights ? (_slotY[i] = TerrainTextures.SampleHeight(wx, wz)) : _slotY[i];
 
                     Transform3D xf;
                     if (isTank)
@@ -281,7 +322,7 @@ public partial class RegimentView : Node3D
                         else if (isArtillery) _shadowPool?.PlaceShadow(new Vector3(wx, wy, wz), 1.25f, 1.45f, yaw, 0.72f);
                         else _shadowPool?.PlaceShadow(new Vector3(wx, wy, wz), 0.48f, 0.48f, yaw, 0.66f);
                     }
-                    _variants[s.Variant].SetInstanceTransform(visible[s.Variant]++, xf);
+                    _variants[s.Variant].SetInstanceTransform(_visibleCounts[s.Variant]++, xf);
 
                     if (i < _attachments.Count)
                     {
@@ -291,18 +332,37 @@ public partial class RegimentView : Node3D
                 }
                 else if (_fallen[i])
                 {
-                    _fallAnim[i] = Math.Min(1f, _fallAnim[i] + dt * 3.2f);
-                    float a = _fallAnim[i];
-                    float fallPitch = a * a * 1.48f;
-                    float dropY = 0.12f * (1f - a) + 0.08f;
-                    var rot = Basis.FromEuler(new Vector3(fallPitch, _fallenYaw[i], 0.25f * a))
-                        .Scaled(new Vector3(s.HeightScale, s.HeightScale, s.HeightScale));
-                    var xf = new Transform3D(rot, _fallenPos[i] + new Vector3(0f, dropY, 0f));
-                    _variants[s.Variant].SetInstanceTransform(visible[s.Variant]++, xf);
+                    Transform3D xf;
+                    if (_fallenSettled[i])
+                    {
+                        xf = _fallenFinalXf[i];
+                    }
+                    else
+                    {
+                        _fallAnim[i] = Math.Min(1f, _fallAnim[i] + dt * 3.2f);
+                        float a = _fallAnim[i];
+                        float fallPitch = a * a * 1.48f;
+                        float dropY = 0.12f * (1f - a) + 0.08f;
+                        var rot = Basis.FromEuler(new Vector3(fallPitch, _fallenYaw[i], 0.25f * a))
+                            .Scaled(new Vector3(s.HeightScale, s.HeightScale, s.HeightScale));
+                        xf = new Transform3D(rot, _fallenPos[i] + new Vector3(0f, dropY, 0f));
+                        if (a >= 1f)
+                        {
+                            _fallenFinalXf[i] = xf;
+                            _fallenSettled[i] = true;
+                        }
+                    }
+                    _variants[s.Variant].SetInstanceTransform(_visibleCounts[s.Variant]++, xf);
                     if (isTank) _tankEffects?.SyncTank(xf, _fallenYaw[i], false);
                 }
             }
-            for (int v = 0; v < _variants.Length; v++) _variants[v].VisibleInstanceCount = visible[v];
+            for (int v = 0; v < _variants.Length; v++) _variants[v].VisibleInstanceCount = _visibleCounts[v];
+        }
+        if (sampleHeights)
+        {
+            _lastHeightPos = _visualPos;
+            _lastHeightYaw = yaw;
+            _heightsDirty = false;
         }
         for (int i = alive; i < _attachments.Count; i++) _attachments[i].Visible = false;
 
@@ -310,11 +370,12 @@ public partial class RegimentView : Node3D
         _selectionRing.Position = center;
         if (!UseWorldLabels)
         {
-            _banner.Visible = false;
-            _bars.Visible = false;
+            if (_banner is not null) _banner.Visible = false;
+            if (_bars is not null) _bars.Visible = false;
             return;
         }
-        _banner.Visible = Squad.IsAlive;
+        EnsureWorldLabels();
+        _banner!.Visible = Squad.IsAlive;
         float bannerY = Squad.Def.VisualTag == "ah_golem" ? 4.65f : 3.25f;
         _banner.Position = center + new Vector3(0f, bannerY, 0f);
         string state = Squad.IsRouted ? " [ROUTED]"
@@ -334,10 +395,10 @@ public partial class RegimentView : Node3D
             _lastBannerText = nextBanner;
             _banner.Text = nextBanner;
         }
-        _bars.UpdateState(center + new Vector3(0f, bannerY - 0.36f, 0f), Squad);
+        _bars!.UpdateState(center + new Vector3(0f, bannerY - 0.36f, 0f), Squad);
     }
 
-    private void SyncRigged(float dt, int alive, float yaw, Basis baseRot, bool marching, float speedRatio, float supp)
+    private void SyncRigged(float dt, int alive, float yaw, Basis baseRot, bool marching, float speedRatio, float supp, bool sampleHeights)
     {
         bool isFiring = Squad.FireFlashTimer > 0f;
         bool isMelee = isFiring && Squad.LastFireWasMelee;
@@ -358,7 +419,7 @@ public partial class RegimentView : Node3D
                 Vector3 offset = baseRot * new Vector3(_interpSlotX[i], 0f, _interpSlotZ[i]);
                 float wx = _visualPos.X + offset.X;
                 float wz = _visualPos.Y + offset.Z;
-                float wy = TerrainTextures.SampleHeight(wx, wz);
+                float wy = sampleHeights ? (_slotY[i] = TerrainTextures.SampleHeight(wx, wz)) : _slotY[i];
                 var rot = Basis.FromEuler(new Vector3(0f, yaw + s.Yaw, 0f)).Scaled(Vector3.One * s.HeightScale);
                 var xf = new Transform3D(rot, new Vector3(wx, wy, wz));
                 node.Transform = xf;
@@ -369,19 +430,28 @@ public partial class RegimentView : Node3D
                     _attachments[i].GlobalTransform = new Transform3D(rot.Orthonormalized(), xf * UnitAttachments.LocalOffset(Squad.Def));
                 }
             }
-            else
+            else if (!_fallenSettled[i])
             {
                 _fallAnim[i] = Math.Min(1f, _fallAnim[i] + dt * 3.2f);
+                Transform3D xf;
                 if (clip is not null)
                 {
-                    node.Transform = new Transform3D(Basis.FromEuler(new Vector3(0f, _fallenYaw[i], 0f)).Scaled(Vector3.One * s.HeightScale), _fallenPos[i]);
+                    xf = new Transform3D(Basis.FromEuler(new Vector3(0f, _fallenYaw[i], 0f)).Scaled(Vector3.One * s.HeightScale), _fallenPos[i]);
+                    _fallenFinalXf[i] = xf;
+                    _fallenSettled[i] = true;
                 }
                 else
                 {
                     float a = _fallAnim[i];
                     var rot = Basis.FromEuler(new Vector3(a * a * 1.48f, _fallenYaw[i], 0.25f * a)).Scaled(Vector3.One * s.HeightScale);
-                    node.Transform = new Transform3D(rot, _fallenPos[i] + new Vector3(0f, 0.12f * (1f - a) + 0.08f, 0f));
+                    xf = new Transform3D(rot, _fallenPos[i] + new Vector3(0f, 0.12f * (1f - a) + 0.08f, 0f));
+                    if (a >= 1f)
+                    {
+                        _fallenFinalXf[i] = xf;
+                        _fallenSettled[i] = true;
+                    }
                 }
+                node.Transform = xf;
             }
         }
     }
