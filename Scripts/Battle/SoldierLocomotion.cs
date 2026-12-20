@@ -63,6 +63,9 @@ public sealed class SoldierLocomotion
     /// <summary>When set, men who have stopped face this way (toward the enemy) instead of their place's direction.</summary>
     public float? FaceYaw { get; set; }
 
+    /// <summary>Number of places in use since the ranks last closed.</summary>
+    public int PlacesInUse { get; private set; }
+
     public SoldierLocomotion(string squadId, int modelCount, float startX, float startZ, float startYaw, SoldierSlot[] initialSlots, float personalRadius = 0.34f)
     {
         Capacity = Math.Max(0, modelCount);
@@ -76,6 +79,7 @@ public sealed class SoldierLocomotion
         _prevTargetX = new float[Capacity];
         _prevTargetZ = new float[Capacity];
         _aliveCount = Capacity;
+        PlacesInUse = Capacity;
         _lastAssignYaw = startYaw;
 
         float sin = MathF.Sin(startYaw), cos = MathF.Cos(startYaw);
@@ -217,6 +221,14 @@ public sealed class SoldierLocomotion
         }
     }
 
+    /// <summary>Moves one place. Men keep their places; call <see cref="ReassignSlots"/> when the whole shape changes.</summary>
+    public void SetPlace(int slot, float x, float z, float yaw)
+    {
+        _targetX[slot] = x;
+        _targetZ[slot] = z;
+        _targetYaw[slot] = yaw;
+    }
+
     /// <summary>Updates target slots from world-space zigzag trench floor coordinates.</summary>
     public void UpdateWorldTargets(WorldSoldierSlot[] slots, bool forceReassign = false)
     {
@@ -264,7 +276,7 @@ public sealed class SoldierLocomotion
             Soldiers[si].AssignedSlot = bestSlot;
         }
 
-        UncrossPlaces(aliveIndices, n);
+        for (int pass = 0; pass < 8 && UncrossPlaces(aliveIndices, n); pass++) { }
     }
 
     /// <summary>
@@ -274,6 +286,7 @@ public sealed class SoldierLocomotion
     public void CloseRanks()
     {
         int wanted = Math.Min(_aliveCount, Capacity);
+        PlacesInUse = wanted;
         var taken = new bool[wanted];
         var alive = new List<int>(wanted);
         var loose = new List<int>();

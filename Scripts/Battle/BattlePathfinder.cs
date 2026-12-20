@@ -11,9 +11,10 @@ public static class BattlePathfinder
     private const float WireBandHalfDepth = 1.9f;
     private const float MaxGapDetourDist = 20f;
 
-    public static void PlanPath(Vec2 start, Vec2 goal, SquadState squad, BattlefieldLayout? layout, List<Vec2> outWaypoints)
+    public static void PlanPath(Vec2 start, Vec2 goal, SquadState squad, BattlefieldLayout? layout, List<Vec2> outWaypoints, List<RoutePassage>? outPassages = null)
     {
         outWaypoints.Clear();
+        outPassages?.Clear();
         if (layout is null || start.DistanceTo(goal) < 1.5f)
         {
             outWaypoints.Add(goal);
@@ -26,7 +27,7 @@ public static class BattlePathfinder
         bool heavyCrusher = squad.Def.Has(UnitTrait.WireCrusher) || squad.Def.Has(UnitTrait.ColossusTerror);
         if (!heavyCrusher && layout.FireLines.Length > 0 && layout.WireGaps.Length > 0)
         {
-            InsertWireGapDetours(start, goal, layout, raw);
+            InsertWireGapDetours(start, goal, layout, raw, outPassages);
         }
         raw.Add(goal);
 
@@ -52,31 +53,6 @@ public static class BattlePathfinder
             outWaypoints.Add(goal);
     }
 
-    public static bool IsInNarrowCorridor(Vec2 pos, BattlefieldLayout? layout)
-    {
-        if (layout is null) return false;
-
-        // Near a barbed-wire breach gap
-        for (int i = 0; i < layout.WireGaps.Length; i++)
-        {
-            var gap = layout.WireGaps[i];
-            if (MathF.Abs(pos.X - gap.X) <= gap.HalfWidth + 1.2f && MathF.Abs(pos.Z - gap.Z) <= 3.8f)
-                return true;
-        }
-
-        // Inside a communication or sap trench
-        for (int i = 0; i < layout.AuxLines.Length; i++)
-        {
-            var aux = layout.AuxLines[i];
-            if (pos.X < aux.MinX - 2f || pos.X > aux.MaxX + 2f || pos.Z < aux.MinZ - 2f || pos.Z > aux.MaxZ + 2f)
-                continue;
-            var (d, _) = aux.Query(pos.X, pos.Z);
-            if (d <= TrenchLines.TopHalfWidth + 0.8f)
-                return true;
-        }
-        return false;
-    }
-
     public static bool SegmentHitsPillbox(Vec2 a, Vec2 b, PillboxDef pb, float extraClearance)
     {
         float r = MathF.Max(pb.Width, pb.Depth) * 0.52f + extraClearance;
@@ -92,7 +68,7 @@ public static class BattlePathfinder
         return ex * ex + ez * ez < r * r;
     }
 
-    private static void InsertWireGapDetours(Vec2 start, Vec2 goal, BattlefieldLayout layout, List<Vec2> raw)
+    private static void InsertWireGapDetours(Vec2 start, Vec2 goal, BattlefieldLayout layout, List<Vec2> raw, List<RoutePassage>? passages)
     {
         // Collect fire-line wire bands crossed between start.Z and goal.Z, ordered along travel direction.
         float travelDir = goal.Z >= start.Z ? 1f : -1f;
@@ -156,6 +132,8 @@ public static class BattlePathfinder
             raw.Add(new Vec2(c.Gap.X, c.Gap.Z));
             if ((goal.Z - c.ExitZ) * travelDir > 0.8f)
                 raw.Add(new Vec2(c.Gap.X, c.ExitZ));
+            int key = Array.IndexOf(layout.WireGaps, c.Gap);
+            passages?.Add(new RoutePassage(new Vec2(c.Gap.X, c.ApproachZ), new Vec2(c.Gap.X, c.ExitZ), key));
         }
     }
 

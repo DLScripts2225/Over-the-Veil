@@ -126,6 +126,12 @@ public sealed class SquadState
     public float FootprintHalfDepth { get; }
     public List<Vec2> Waypoints { get; } = new();
     public int WaypointIndex { get; set; }
+    /// <summary>Where the squad has walked and which narrow places lie ahead; decides line or column.</summary>
+    public SquadMarch March { get; } = new();
+    /// <summary>Direction the line is dressed on. Follows travel smoothly, then returns to the front when halted. Visual and spacing only: flanking uses <see cref="Facing"/>.</summary>
+    public Vec2 FormationFacing { get; set; }
+    /// <summary>Line direction to take up after the current move, when the player dragged one out.</summary>
+    public Vec2? HoldFacing { get; set; }
 
     public int AliveModels { get; set; }
     public float CurrentModelHp { get; set; }
@@ -182,6 +188,8 @@ public sealed class SquadState
         var fp = FormationLayout.ComputeFootprint(def.ModelCount, FormationLayout.Seed(id), isLarge);
         FootprintHalfWidth = fp.HalfWidth;
         FootprintHalfDepth = fp.HalfDepth;
+        FormationFacing = facing;
+        March.SetColumnSize(AliveModels);
         if (HasFrontlineMortar)
         {
             HeMortarAmmo = 3;

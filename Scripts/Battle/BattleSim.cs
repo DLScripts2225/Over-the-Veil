@@ -426,6 +426,7 @@ public sealed class BattleSim
         s.TargetSquadId = null;
         s.TargetPos = ClampToField(pos);
         PlanSquadPath(s);
+        s.HoldFacing = facing?.Normalized();
         if (facing is not null) s.Facing = facing.Value.Normalized();
     }
 
@@ -444,6 +445,7 @@ public sealed class BattleSim
             s.Order = OrderKind.Attack;
             s.Waypoints.Clear();
             s.WaypointIndex = 0;
+            s.March.ClearRoute();
         }
         s.TargetSquadId = targetId;
     }
@@ -528,8 +530,9 @@ public sealed class BattleSim
 
     private void PlanSquadPath(SquadState s)
     {
-        BattlePathfinder.PlanPath(s.Position, s.TargetPos, s, Layout, s.Waypoints);
+        BattlePathfinder.PlanPath(s.Position, s.TargetPos, s, Layout, s.Waypoints, s.March.Passages);
         s.WaypointIndex = 0;
+        s.March.StartRoute();
     }
 
     public bool TryResolveHastyTrenchSpot(Vec2 requested, out Vec2 resolved, out string reason)
@@ -929,6 +932,8 @@ public sealed class BattleSim
             BattleAi.Update(this, aiSide);
         }
         UpdateMovement(dt);
+        foreach (var sq in Squads)
+            if (sq.IsAlive) UpdateFormation(sq, dt);
         UpdateHastyDigging(dt);
         UpdateCoverStates();
         UpdateCombat(dt);
@@ -1086,6 +1091,22 @@ public sealed class BattleSim
                 Decelerate(s, dt);
             }
         }
+    }
+
+    /// <summary>Keeps the squad's line or column up to date with its march.</summary>
+    private static void UpdateFormation(SquadState s, float dt)
+    {
+        bool travelling = !s.IsInTrench && (s.IsRouted || s.Order is OrderKind.Move or OrderKind.Garrison or OrderKind.Assault or OrderKind.Attack);
+        s.March.Update(s, travelling, dt);
+
+        Vec2 front = s.HoldFacing ?? (s.Side == Alliance.Entente ? new Vec2(0f, 1f) : new Vec2(0f, -1f));
+        Vec2 wanted = travelling ? s.Facing : front;
+        float now = MathF.Atan2(s.FormationFacing.X, s.FormationFacing.Z);
+        float delta = MathF.Atan2(wanted.X, wanted.Z) - now;
+        delta = MathF.Atan2(MathF.Sin(delta), MathF.Cos(delta));
+        // Wheel gently for small turns; for a sharp one the men simply take new places.
+        float turn = MathF.Abs(delta) > 1.3f || s.March.Blend >= 1f ? delta : Math.Clamp(delta, -1.0f * dt, 1.0f * dt);
+        s.FormationFacing = new Vec2(MathF.Sin(now + turn), MathF.Cos(now + turn));
     }
 
     public static float FootprintExtentAlong(SquadState sq, Vec2 dir)

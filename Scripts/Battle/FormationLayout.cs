@@ -134,22 +134,32 @@ public static class FormationLayout
         return slots;
     }
 
-    /// <summary>Narrow 2-file column for moving through barbed-wire breach gaps and communication trenches.</summary>
+    public const float ColumnFileSpacing = 0.85f;
+    public const float ColumnRankSpacing = 1.0f;
+
+    public static int ColumnFiles(int men) => men <= 6 ? 1 : men <= 12 ? 2 : 3;
+
+    public static float ColumnHalfLength(int men)
+    {
+        int files = ColumnFiles(men);
+        return (Math.Max(1, (men + files - 1) / files) - 1) * 0.5f * ColumnRankSpacing;
+    }
+
+    /// <summary>Narrow 1-3 file column for moving through barbed-wire breach gaps and trench crossings.</summary>
     public static SoldierSlot[] BuildColumn(int modelCount, uint seed, int variantCount = 2)
     {
         var slots = new SoldierSlot[Math.Max(0, modelCount)];
         if (modelCount <= 0) return slots;
 
-        int cols = modelCount <= 6 ? 1 : 2;
+        int cols = ColumnFiles(modelCount);
         int rows = (modelCount + cols - 1) / cols;
-        float colSpacing = 0.72f;
-        float rowSpacing = modelCount <= 6 ? 2.4f : 0.92f;
 
         for (int i = 0; i < modelCount; i++)
         {
             int r = i / cols, c = i % cols;
-            float x = cols == 1 ? 0f : (c - 0.5f) * colSpacing + Signed(seed, i, 0) * 0.07f;
-            float z = ((rows - 1) * 0.5f - r) * rowSpacing + Signed(seed, i, 1) * 0.08f;
+            int inRow = Math.Min(cols, modelCount - r * cols);
+            float x = (c - (inRow - 1) * 0.5f) * ColumnFileSpacing + Signed(seed, i, 0) * 0.05f;
+            float z = ((rows - 1) * 0.5f - r) * ColumnRankSpacing + Signed(seed, i, 1) * 0.07f;
             int variant = variantCount <= 1 ? 0 : (Hash01(seed, i, 7) < 0.35f ? 1 : 0);
             slots[i] = new SoldierSlot(
                 x, z,

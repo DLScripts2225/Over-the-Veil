@@ -29,7 +29,7 @@ public sealed class SquadSoldiers
 {
     public SquadState Squad { get; }
     public SoldierLocomotion Locomotion { get; }
-    public bool InColumn => Locomotion.CurrentMode == FormationMode.NarrowColumn;
+    public bool InColumn => Squad.March.InColumn;
 
     /// <summary>Men who fell or stood up since the view last cleared these lists.</summary>
     public List<int> Died { get; } = new();
@@ -38,8 +38,11 @@ public sealed class SquadSoldiers
     private readonly Func<float, float, float> _height;
     private readonly uint _seed;
     private readonly int _variants;
-    private readonly SoldierSlot[] _open;
-    private readonly SoldierSlot[] _column;
+    private SoldierSlot[] _line = Array.Empty<SoldierSlot>();
+    private SoldierSlot[] _column = Array.Empty<SoldierSlot>();
+    private bool _needsNewPlaces;
+    private float _placedYaw;
+    private float _holdBack;
     private WorldSoldierSlot[]? _trenchSlots;
     private string? _trenchId;
     private float _engagedTimer;
@@ -51,13 +54,13 @@ public sealed class SquadSoldiers
         _variants = variantCount;
         _seed = FormationLayout.Seed(squad.Id);
         int count = squad.Def.ModelCount;
-        _open = FormationLayout.Build(count, _seed, variantCount);
-        _column = FormationLayout.BuildColumn(count, _seed, variantCount);
+        BuildShapes(count);
+        _placedYaw = MathF.Atan2(squad.FormationFacing.X, squad.FormationFacing.Z);
         Locomotion = new SoldierLocomotion(squad.Id, count, squad.Position.X, squad.Position.Z,
-            MathF.Atan2(squad.Facing.X, squad.Facing.Z), _open);
+            MathF.Atan2(squad.Facing.X, squad.Facing.Z), _line);
         Locomotion.SyncAliveCount(squad.AliveModels, squad.Facing.X, squad.Facing.Z);
-        ChoosePlaces(sim);
         Locomotion.CloseRanks();
+        ChoosePlaces(sim);
         Locomotion.SnapToPlaces(height);
     }
 
@@ -91,20 +94,87 @@ public sealed class SquadSoldiers
     {
         if (Squad.IsInTrench && sim.Trenches.Find(t => t.Id == Squad.GarrisonTrenchId) is { } segment)
         {
-            if (_trenchSlots is null || _trenchId != segment.Id)
+            bool fresh = _trenchSlots is null || _trenchId != segment.Id;
+            if (fresh)
             {
                 var line = FormationLayout.FindFireLineFor(segment, sim.Layout.FireLines);
                 _trenchSlots = FormationLayout.BuildTrenchSlotsOnLine(Locomotion.Capacity, _seed, segment, line, _variants);
                 _trenchId = segment.Id;
             }
-            Locomotion.UpdateWorldTargets(_trenchSlots);
+            Locomotion.UpdateWorldTargets(_trenchSlots!, fresh);
             return;
         }
+        if (_trenchSlots is not null) _needsNewPlaces = true;
         _trenchSlots = null;
         _trenchId = null;
-        bool narrow = BattlePathfinder.IsInNarrowCorridor(Squad.Position, sim.Layout);
-        Locomotion.UpdateLocalTargets(narrow ? FormationMode.NarrowColumn : FormationMode.OpenLine,
-            Squad.Position.X, Squad.Position.Z, MathF.Atan2(Squad.Facing.X, Squad.Facing.Z), narrow ? _column : _open);
+        PlaceOnTheMarch();
+    }
+
+    /// <summary>
+    /// Line and column share the same numbered places, so changing between them is a smooth reshaping:
+    /// each man's place slides from his spot in the line to a spot on the path the squad is walking.
+    /// </summary>
+    private void PlaceOnTheMarch()
+    {
+        if (_column.Length != Locomotion.PlacesInUse) BuildShapes(Locomotion.PlacesInUse);
+
+        var march = Squad.March;
+        float blend = march.Blend * march.Blend * (3f - 2f * march.Blend);
+        float sin = Squad.FormationFacing.X, cos = Squad.FormationFacing.Z;
+        float yaw = MathF.Atan2(sin, cos);
+        // Stop with the head of the column at the destination instead of marching past it.
+        if (blend <= 0f) _holdBack = 0f;
+        else if (Squad.Waypoints.Count > 0) _holdBack = MathF.Max(0f, march.HalfLength - SquadMarch.RouteLeft(Squad));
+
+        for (int i = 0; i < _column.Length; i++)
+        {
+            ref readonly var line = ref _line[i];
+            float x = Squad.Position.X + cos * line.X + sin * line.Z;
+            float z = Squad.Position.Z - sin * line.X + cos * line.Z;
+            if (blend > 0f)
+            {
+                ref readonly var file = ref _column[i];
+                float along = file.Z - _holdBack;
+                var on = march.PointOnPath(Squad, along);
+                var dir = (march.PointOnPath(Squad, along + 0.7f) - march.PointOnPath(Squad, along - 0.7f)).Normalized();
+                x += (on.X + dir.Z * file.X - x) * blend;
+                z += (on.Z - dir.X * file.X - z) * blend;
+            }
+            Locomotion.SetPlace(i, x, z, yaw + line.Yaw);
+        }
+
+        float turned = MathF.Abs(MathF.Atan2(MathF.Sin(yaw - _placedYaw), MathF.Cos(yaw - _placedYaw)));
+        if (_needsNewPlaces || (blend <= 0f && turned > 1.2f)) Locomotion.ReassignSlots(_column.Length);
+        if (_needsNewPlaces || blend > 0f || turned > 1.2f) _placedYaw = yaw;
+        _needsNewPlaces = false;
+    }
+
+    /// <summary>Lays out the line and column for the men still standing and pairs them up by shortest walk.</summary>
+    private void BuildShapes(int men)
+    {
+        _line = FormationLayout.Build(Squad.Def.ModelCount, _seed, _variants)[..men];
+        int cols = FormationLayout.Columns(Squad.Def.ModelCount);
+        int rear = men / cols * cols, inRear = men - rear;
+        for (int i = rear; i < men; i++) // centre an unfilled rear rank
+            _line[i] = _line[i] with { X = _line[i].X + (cols - inRear) * 0.5f * FormationLayout.Spacing(Squad.Def.ModelCount) };
+
+        var free = FormationLayout.BuildColumn(men, _seed, _variants).ToList();
+        _column = new SoldierSlot[men];
+        for (int i = 0; i < men; i++) _column[i] = free[i];
+        static float Cost(in SoldierSlot a, in SoldierSlot b) => (a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z);
+        bool changed = true;
+        for (int pass = 0; pass < 12 && changed; pass++)
+        {
+            changed = false;
+            for (int a = 0; a < men; a++)
+                for (int b = a + 1; b < men; b++)
+                    if (Cost(_line[a], _column[b]) + Cost(_line[b], _column[a]) + 1e-3f < Cost(_line[a], _column[a]) + Cost(_line[b], _column[b]))
+                    {
+                        (_column[a], _column[b]) = (_column[b], _column[a]);
+                        changed = true;
+                    }
+        }
+        Squad.March.SetColumnSize(men);
     }
 
     /// <summary>Men who have stopped turn toward whoever the squad is fighting. Small shifts are ignored so nobody fidgets.</summary>

@@ -42,6 +42,7 @@
     <Compile Include="..\Scripts\Battle\SoldierSpatialGrid.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\SoldierGait.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\SquadSoldiers.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\SquadMarch.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\SquadSlotPlanner.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattlePathfinder.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattleClock.cs" LinkBase="Battle" />
