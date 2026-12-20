@@ -39,10 +39,16 @@ for (const s of new Set(scenes.flatMap((x) => (x.clips || []).map((c) => c.src))
   for (const m of fs.readFileSync(`${RAW}/${s}.log`, 'utf8').matchAll(/MARK (\S+) (\d+)/g)) marks[s][m[1]] = +m[2];
 }
 
-// The narration promises one win and one loss, so refuse footage where balance changes flipped them.
-for (const [shot, winner] of [['central', 'CentralPowers'], ['defeat', 'CentralPowers']]) {
-  const got = /finished=(\w+) winner=(\w*)/.exec(fs.readFileSync(`${RAW}/${shot}.log`, 'utf8'));
-  if (!got || got[1] !== 'True' || got[2] !== winner) throw new Error(`shot '${shot}' needs a ${winner} win but got: ${got ? got[0] : 'no result'}; adjust its armies in TrailerShotRunner.cs`);
+// The narration makes promises, so refuse footage where balance changes broke them.
+for (const [shot, expected] of [
+  ['central', 'finished=True winner=CentralPowers'],
+  ['defeat', 'finished=True winner=CentralPowers'],
+  ['conquest', 'finished=True winner=Entente reason=Trench Sectors Captured'],
+  ['conquest', 'metz owner=Entente'],
+  ['conquest', 'campaign winner=Entente'],
+]) {
+  const log = fs.readFileSync(`${RAW}/${shot}.log`, 'utf8');
+  if (!log.includes(expected)) throw new Error(`shot '${shot}' needs "${expected}" but got:\n${log.split('\n').filter((l) => /winner=|owner=/.test(l)).join('\n')}\nAdjust its armies or plan in Scripts/App/Trailer*.cs`);
 }
 
 const esc = (t) => t.replace(/\\/g, '\\\\').replace(/'/g, '\u2019').replace(/:/g, '\\:').replace(/,/g, '\\,');
@@ -77,7 +83,7 @@ scenes.forEach((sc, i) => {
     if (mark === undefined) throw new Error(`no mark ${c.src}/${c.mark}`);
     const ss = mark / FPS + (c.off || 0), d = f / FPS, o = `${TMP}/s${i}_${k}.mkv`;
     if (ss + d > dur(`${RAW}/${c.src}.avi`)) throw new Error(`clip ${c.src}/${c.mark} runs past the end of its footage`);
-    const vf = ['scale=1920:1080', ...(/entente|central|defeat/.test(c.src) ? ['eq=gamma=1.6:contrast=1.08:saturation=1.2'] : []), GRADE];
+    const vf = ['scale=1920:1080', ...((/entente|central|defeat/.test(c.src) || /^(plan|advance|sector)/.test(c.mark)) ? ['eq=gamma=1.6:contrast=1.08:saturation=1.2'] : []), GRADE];
     if (c.label) vf.push(label(c.label, 0.1, d + 1, c.size));
     if (k === 0) vf.push('fade=t=in:st=0:d=0.15');
     ff('-ss', ss.toFixed(4), '-i', `${RAW}/${c.src}.avi`, '-vf', vf.join(','), '-af', `afade=t=in:d=0.05,afade=t=out:st=${(d - 0.08).toFixed(3)}:d=0.08,apad`, '-frames:v', String(f), '-t', String(d), ...ENC, o);

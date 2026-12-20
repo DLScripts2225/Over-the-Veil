@@ -8,7 +8,7 @@ namespace OverTheVeil.App;
 
 /// <summary>
 /// Films trailer footage with `--write-movie out.avi --fixed-fps 30 -- --trailer-shot=NAME`.
-/// `Tools/Trailer/reshoot.ps1` films every shot and cuts the trailer. Shots: menu, campaign, entente, central, defeat, endcampaign.
+/// `Tools/Trailer/reshoot.ps1` films every shot and cuts the trailer. Shots: menu, campaign, entente, central, defeat, conquest.
 /// Prints "[Trailer] MARK name frame" so the edit can cut on exact movie frames.
 /// </summary>
 public static class TrailerShotRunner
@@ -30,7 +30,7 @@ public static class TrailerShotRunner
                 case "entente": await AssaultAsync(game, EntenteAttack, new[] { "gb_markiv", "fr_templars", "fr_poilu" }, "gb_arc_tempest", "fr_solar_flare"); break;
                 case "central": await AssaultAsync(game, CentralAttack, new[] { "ah_golem", "de_ironhex", "ah_muddead" }, "de_viridian_barrage", "ah_dread_toll"); break;
                 case "defeat": await DefeatAsync(game); break;
-                case "endcampaign": await EndCampaignAsync(game); break;
+                case "conquest": await TrailerConquestShot.RunAsync(game); break;
                 default: GD.PushError($"[Trailer] Unknown shot '{shot}'"); break;
             }
             Mark("end");
@@ -57,9 +57,9 @@ public static class TrailerShotRunner
     private static BattleRegimentSpec[] Specs(params string[] ids) =>
         ids.Select(id => new BattleRegimentSpec(id, UnitRoster.Get(id).ModelCount)).ToArray();
 
-    private static void Mark(string name) => GD.Print($"[Trailer] MARK {name} {Engine.GetProcessFrames()}");
+    internal static void Mark(string name) => GD.Print($"[Trailer] MARK {name} {Engine.GetProcessFrames()}");
 
-    private static async Task Film(GameStateNode game, string name, int frames, Action<float> perFrame)
+    internal static async Task Film(GameStateNode game, string name, int frames, Action<float> perFrame)
     {
         Mark(name);
         for (int f = 0; f < frames; f++)
@@ -105,7 +105,7 @@ public static class TrailerShotRunner
         GD.Print($"[Trailer] pending clash: {sim.PendingClash is not null}");
     }
 
-    private static async Task<BattleScreen> LoadBattleAsync(GameStateNode game, BattleSetup setup)
+    internal static async Task<BattleScreen> LoadBattleAsync(GameStateNode game, BattleSetup setup)
     {
         game.State.PendingBattle = setup;
         SceneRouter.GoToBattle(game);
@@ -226,24 +226,6 @@ public static class TrailerShotRunner
         Mark($"{name}_result");
         GD.Print($"[Trailer] {name}: finished={sim.IsFinished} winner={sim.Winner} reason={sim.WinReason} time={sim.ElapsedTime:0}s");
         await game.WaitFrames(90);
-    }
-
-    private static async Task EndCampaignAsync(GameStateNode game)
-    {
-        // Staged: hands the Entente enough cities to trigger the real campaign victory check and screen.
-        game.State.StartNewCampaign(Alliance.Entente);
-        game.ResetCampaign();
-        var sim = game.EnsureCampaign();
-        foreach (var city in sim.Provinces.Cities.Where(c => c.OwnerAlliance == Alliance.CentralPowers).ToList())
-        {
-            if (sim.Provinces.Cities.Count(c => c.OwnerAlliance == Alliance.Entente) >= CampaignSim.CitiesToWin) break;
-            city.OwnerFaction = CampaignFaction.France;
-        }
-        sim.CheckCampaignVictory();
-        SceneRouter.GoToCampaign(game);
-        await game.WaitFrames(20);
-        var view = game.GetTree().CurrentScene.GetChildren().OfType<CampaignView>().First();
-        await Film(game, "campaign_victory", 120, t => view.SetCameraView(new Vector3(-2f, 0f, 0f), Mathf.Lerp(50f, 60f, t)));
     }
 
     private static Vector3 Ground(SquadState sq, float height) =>

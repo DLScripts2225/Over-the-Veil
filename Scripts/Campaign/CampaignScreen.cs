@@ -584,7 +584,7 @@ public partial class CampaignScreen : Node3D
         SceneRouter.GoToBattle(this);
     }
 
-    private void RefreshAll()
+    internal void RefreshAll()
     {
         var state = GameStateNode.Instance.State;
         var a = state.PlayerAlliance;

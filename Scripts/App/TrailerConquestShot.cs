@@ -1,0 +1,128 @@
+using Godot;
+using OverTheVeil.Battle;
+using OverTheVeil.Campaign;
+using OverTheVeil.Core;
+
+namespace OverTheVeil.App;
+
+/// <summary>
+/// One continuous, unstaged trailer shot: recruit, march on Metz, capture two trench sectors with that army,
+/// watch the city change hands, then keep playing turns until the campaign is won.
+/// </summary>
+public static class TrailerConquestShot
+{
+    private const string ArmyId = "ent_1", CityId = "metz";
+    private const float SimStep = 1f / 30f; // same step as a filmed frame, so skipped time plays out identically
+
+    public static async Task RunAsync(GameStateNode game)
+    {
+        game.State.StartNewCampaign(Alliance.Entente);
+        game.ResetCampaign();
+        var campaign = game.EnsureCampaign();
+        var (screen, view) = await OpenCampaignAsync(game);
+
+        await TrailerShotRunner.Film(game, "metz_before", 45, t => MetzCamera(view, t));
+        await MarchAsync(game, screen, view, campaign);
+        if (campaign.PendingClash is null) throw new InvalidOperationException("The march on Metz did not start a battle.");
+
+        var battle = await TrailerShotRunner.LoadBattleAsync(game, campaign.CreateBattleSetup());
+        await CaptureSectorsAsync(game, battle);
+
+        // Same hand-over as the battle screen's "Return to Campaign" button.
+        game.State.PendingBattle!.OnCompleted!(battle.GetSim().BuildOutcome());
+        game.State.PendingBattle = null;
+        GD.Print($"[Trailer] metz owner={campaign.Provinces.GetCity(CityId).OwnerAlliance}");
+        (screen, view) = await OpenCampaignAsync(game);
+        await TrailerShotRunner.Film(game, "metz_after", 75, t => MetzCamera(view, t));
+
+        var plan = new FrontAdvancePlan(game.State, campaign);
+        for (int turn = 0; turn < 20 && !campaign.IsCampaignOver; turn++)
+        {
+            plan.PlayTurn();
+            screen.RefreshAll();
+            string mark = campaign.IsCampaignOver ? "campaign_won" : $"turn_{game.State.Turn}";
+            await TrailerShotRunner.Film(game, mark, campaign.IsCampaignOver ? 105 : 14, _ => view.SetCameraView(new Vector3(1f, 0f, 1f), 44f));
+        }
+        foreach (var line in plan.BattleLog) GD.Print($"[Trailer] {line}");
+        int cities = campaign.Provinces.Cities.Count(c => c.OwnerAlliance == Alliance.Entente);
+        GD.Print($"[Trailer] campaign winner={campaign.Winner} turn={game.State.Turn} cities={cities}");
+    }
+
+    private static async Task<(CampaignScreen, CampaignView)> OpenCampaignAsync(GameStateNode game)
+    {
+        SceneRouter.GoToCampaign(game);
+        await game.WaitFrames(20);
+        var screen = (CampaignScreen)game.GetTree().CurrentScene;
+        return (screen, screen.GetChildren().OfType<CampaignView>().First());
+    }
+
+    private static void MetzCamera(CampaignView view, float _) => view.SetCameraView(new Vector3(-2.5f, 0f, 1.2f), 17f);
+
+    private static async Task MarchAsync(GameStateNode game, CampaignScreen screen, CampaignView view, CampaignSim campaign)
+    {
+        void Camera() => view.SetCameraView(new Vector3(-4.2f, 0f, 0.8f), 15f);
+        screen.OnArmyClicked(ArmyId);
+        int frame = 0;
+        await TrailerShotRunner.Film(game, "recruit", 75, _ =>
+        {
+            Camera();
+            int next = frame / 15 - 1;
+            if (frame++ % 15 == 0 && next >= 0 && next < FrontAdvancePlan.OpeningRecruits.Length)
+            {
+                campaign.TryRecruit(ArmyId, FrontAdvancePlan.OpeningRecruits[next]);
+                screen.RefreshAll();
+            }
+        });
+        var metz = FrontAdvancePlan.PointOf(CityId);
+        await TrailerShotRunner.Film(game, "orders", 60, _ => { Camera(); screen.OnTerrainHovered(new Vector3(metz.X, 0f, metz.Z)); });
+        screen.OnCityRightClicked(CityId);
+        await TrailerShotRunner.Film(game, "march", 90, _ => Camera());
+    }
+
+    private static async Task CaptureSectorsAsync(GameStateNode game, BattleScreen battle)
+    {
+        var sim = battle.GetSim();
+        var cam = battle.GetRtsCamera();
+        var fronts = sim.Objectives.Where(o => o.Kind == ObjectiveKind.FrontSector).ToList();
+        var mine = sim.Squads.Where(s => s.Side == Alliance.Entente && !s.Def.Has(UnitTrait.Artillery)).ToList();
+
+        foreach (var sq in mine) sim.IssueAssault(sq.Id, fronts[2].Position);
+        battle.SelectSquads(mine.Select(s => s.Id));
+        await TrailerShotRunner.Film(game, "plan", 75, t => cam.SetView(new Vector3(8f, 0f, -14f), Mathf.Lerp(56f, 48f, t), 40f, 180f));
+
+        sim.AiOverride = FrontAdvancePlan.OpeningAssault().AgainstDoctrine();
+        sim.SpeedMultiplier = 1f;
+        foreach (var lines in battle.GetChildren().OfType<BattleOrderOverlay>()) lines.Visible = false;
+        await TrailerShotRunner.Film(game, "advance", 180, t =>
+        {
+            var alive = mine.Where(s => s.IsCombatEffective).ToList();
+            if (alive.Count == 0) return;
+            var centre = new Vector3(alive.Average(s => s.Position.X), 1f, alive.Average(s => s.Position.Z));
+            cam.SetView(centre, 34f, 26f, 180f + Mathf.Lerp(22f, -10f, t));
+        });
+
+        foreach (var (sector, name) in new[] { (fronts[2], "sector1"), (fronts[1], "sector2") })
+        {
+            await SkipUntilAsync(game, sim, () => sector.CaptureProgress > 0.6f);
+            var focus = new Vector3(sector.Position.X, 1.5f, sector.Position.Z);
+            TrailerShotRunner.Mark(name);
+            for (int f = 0; f < 1800 && !sim.IsFinished && sector.Controller != Alliance.Entente; f++)
+            {
+                cam.SetView(focus, 23f, 52f, 190f - f * 0.04f); // steep, so dead trees never hide the flag
+                await game.WaitFrames(1);
+            }
+            TrailerShotRunner.Mark($"{name}_flip");
+            await game.WaitFrames(sim.IsFinished ? 100 : 50);
+        }
+        GD.Print($"[Trailer] conquest: finished={sim.IsFinished} winner={sim.Winner} reason={sim.WinReason} time={sim.ElapsedTime:0}s");
+    }
+
+    private static async Task SkipUntilAsync(GameStateNode game, BattleSim sim, Func<bool> ready)
+    {
+        while (!sim.IsFinished && !ready())
+        {
+            for (int i = 0; i < 20 && !sim.IsFinished && !ready(); i++) sim.Step(SimStep);
+            await game.WaitFrames(1);
+        }
+    }
+}

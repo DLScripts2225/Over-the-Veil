@@ -3,8 +3,8 @@
 #   .\Tools\Trailer\reshoot.ps1 -Shots central,defeat  refilm only those shots, then edit
 #   .\Tools\Trailer\reshoot.ps1 -EditOnly              re-edit existing footage (new voice, labels or script)
 param(
-    [ValidateSet('campaign', 'entente', 'central', 'defeat', 'endcampaign')]
-    [string[]]$Shots = @('campaign', 'entente', 'central', 'defeat', 'endcampaign'),
+    [ValidateSet('campaign', 'entente', 'central', 'defeat', 'conquest')]
+    [string[]]$Shots = @('campaign', 'entente', 'central', 'defeat', 'conquest'),
     [switch]$EditOnly,
     [string]$PiperDir = 'C:\Game Screenshots\voice',
     [string]$OutFile = "C:\Game Screenshots\over_the_veil_trailer_$(Get-Date -Format 'yyyyMMdd_HHmm').mp4"
@@ -49,10 +49,8 @@ $model = Join-Path $PiperDir 'alan.onnx'
 $piper = Get-ChildItem $PiperDir -Recurse -Filter piper.exe -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($piper -and (Test-Path $model)) {
     Write-Host 'Recording narration with Piper...'
-    for ($i = 0; $i -lt $lines.Count; $i++) {
-        $lines[$i] | & $piper.FullName --model $model --length_scale 1.05 --output_file (Join-Path $voice ('{0:00}.wav' -f $i))
-        if ($LASTEXITCODE -ne 0) { throw "Piper failed on line $i" }
-    }
+    node (Join-Path $PSScriptRoot 'narrate.js') $piper.FullName $model $voice
+    if ($LASTEXITCODE -ne 0) { throw 'Narration failed.' }
 }
 else {
     Write-Host 'Piper not found; recording narration with the built-in Windows voice...'
