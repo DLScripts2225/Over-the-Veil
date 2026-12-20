@@ -21,7 +21,7 @@ public sealed class BattleSimTests
 
         var sim = new BattleSim(setup);
         Assert.Equal(3, sim.Squads.Count);
-        Assert.Equal(3, sim.Objectives.Count);
+        Assert.Equal(4, sim.Objectives.Count);
 
         sim.IssueMove("Entente_0", new Vec2(0f, 0f));
         for (int i = 0; i < 40; i++)

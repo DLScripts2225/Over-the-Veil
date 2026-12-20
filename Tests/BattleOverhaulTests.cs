@@ -8,7 +8,7 @@ namespace OverTheVeil.Tests;
 [Collection("TerrainStaticState")]
 public sealed class BattleOverhaulTests
 {
-    private static BattleSim MakeBattleSim(int entMunitions = 150, int cpMunitions = 150, bool startPaused = false)
+    private static BattleSim MakeBattleSim(int entMunitions = 150, int cpMunitions = 150, bool startPaused = false, BattleRulesConfig? rules = null)
     {
         var setup = new BattleSetup(
             "verdun",
@@ -29,7 +29,8 @@ public sealed class BattleOverhaulTests
             PlayerSide: Alliance.Entente,
             TerrainType: "plains",
             AttackerMunitions: entMunitions,
-            DefenderMunitions: cpMunitions);
+            DefenderMunitions: cpMunitions,
+            Rules: rules);
         return new BattleSim(setup, startPaused);
     }
 
@@ -133,7 +134,7 @@ public sealed class BattleOverhaulTests
     [Fact]
     public void SmarterAi_HoldsTrenchesOnFrame1_AndReservesDeployForBothSides()
     {
-        var sim = MakeBattleSim(150, 150, startPaused: true);
+        var sim = MakeBattleSim(150, 150, startPaused: true, rules: new BattleRulesConfig(AllowSyntheticReserves: true));
 
         // Player can deploy a reserve even while paused
         var playerReserve = sim.Reserves.First(r => r.Side == Alliance.Entente);
@@ -151,9 +152,14 @@ public sealed class BattleOverhaulTests
 
         // Advance past 8s with a friendly trench threatened so AI deploys 1 reserve (not all at once)
         var entSq = sim.Squads.First(s => s.Side == Alliance.Entente && !s.Def.Has(UnitTrait.Artillery));
-        entSq.Position = new Vec2(0f, 14f);
+        var targetSector = sim.Objectives.First(o => o.Kind == ObjectiveKind.FrontSector);
         for (int i = 0; i < 200; i++)
+        {
+            entSq.Position = targetSector.Position;
+            entSq.Morale = entSq.Def.Morale;
+            entSq.IsRouted = false;
             sim.Step(0.05f);
+        }
 
         int aiDeployed = sim.Reserves.Count(r => r.Side == Alliance.CentralPowers && r.Deployed);
         int aiTotal = sim.Reserves.Count(r => r.Side == Alliance.CentralPowers);

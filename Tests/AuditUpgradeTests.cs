@@ -101,14 +101,16 @@ public sealed class AuditUpgradeTests
         sim.AiOverride = (_, _) => { };
         sim.Squads[0].Position = sim.Objectives[0].Position;
         sim.Squads[1].Position = sim.Objectives[1].Position;
-        sim.Squads[2].Position = new Vec2(0f, 40f);
+        sim.Squads[2].Position = new Vec2(45f, 40f);
+        sim.Squads[2].GarrisonTrenchId = null;
+        sim.Squads[2].Order = OrderKind.Hold;
 
-        for (int i = 0; i < 900 && !sim.IsFinished; i++)
+        for (int i = 0; i < 400 && !sim.IsFinished; i++)
             sim.Step(0.05f);
 
         Assert.True(sim.IsFinished);
         Assert.Equal(Alliance.Entente, sim.Winner);
-        Assert.Equal("Objectives Captured", sim.WinReason);
+        Assert.Equal("Trench Sectors Captured", sim.WinReason);
     }
 
     [Fact]

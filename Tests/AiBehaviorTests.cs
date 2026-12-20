@@ -31,7 +31,7 @@ public sealed class AiBehaviorTests
     }
 
     [Fact]
-    public void BattleAi_FastFlankerSweepsWide_AndLowHpRetreats()
+    public void BattleAi_DefenderHoldsTrenches_AndLowHpRetreats()
     {
         var sim = new BattleSim(new BattleSetup(
             "verdun", "Verdun", Alliance.Entente, Alliance.CentralPowers,
@@ -45,8 +45,8 @@ public sealed class AiBehaviorTests
 
         BattleAi.Update(sim, Alliance.CentralPowers);
 
-        Assert.True(sturm.FlankAssigned);
-        Assert.True(MathF.Abs(sturm.TargetPos.X) >= 30f);
+        // Role-driven Defender AI keeps healthy infantry fortified in trenches instead of sweeping into No Man's Land.
+        Assert.True(sturm.IsInTrench);
         Assert.True(deInf.Order == OrderKind.Garrison || deInf.TargetPos.Z >= 24f);
     }
 

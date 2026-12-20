@@ -56,9 +56,9 @@ public sealed class ProceduralBattlefieldTests
             Assert.NotEmpty(b.WoodClusters);
             Assert.NotEmpty(a.WireGaps);
 
-            // Height profiles genuinely differ
+            // Height profiles genuinely differ (sample center of ridge vs bog)
             TerrainField.ApplyLayout(a);
-            float hRidge = TerrainField.SampleHeight(a.Objectives[1].Position.X, a.Objectives[1].Position.Z);
+            float hRidge = TerrainField.SampleHeight(0f, 0f);
             TerrainField.ApplyLayout(c);
             float hBog = TerrainField.SampleHeight(0f, 0f);
             Assert.True(hRidge > hBog + 0.5f, $"Expected ridge height ({hRidge}) > bog height ({hBog}) + 0.5");
@@ -121,9 +121,9 @@ public sealed class ProceduralBattlefieldTests
                 Assert.True(minDist < 0.05f, $"Garrison {g.Id} is {minDist}m from nearest trench line.");
             }
 
-            // Playable slopes from spawn to objectives (no impassable cliffs)
+            // Playable slopes from spawn across No Man's Land to the front approach (ignore intentional vertical trench walls)
             var entSpawn = sim.Squads.First(s => s.Side == Alliance.Entente && !s.Def.Has(UnitTrait.Artillery)).Position;
-            foreach (var obj in sim.Objectives)
+            foreach (var obj in sim.Objectives.Where(o => o.Kind == ObjectiveKind.FrontSector))
             {
                 float maxSampledStep = 0f;
                 const int steps = 24;
@@ -135,6 +135,8 @@ public sealed class ProceduralBattlefieldTests
                     float z0 = entSpawn.Z + (obj.Position.Z - entSpawn.Z) * t0;
                     float x1 = entSpawn.X + (obj.Position.X - entSpawn.X) * t1;
                     float z1 = entSpawn.Z + (obj.Position.Z - entSpawn.Z) * t1;
+                    bool nearTrench = sim.Layout.FireLines.Any(l => l.Query(x0, z0).Dist < 4.5f || l.Query(x1, z1).Dist < 4.5f);
+                    if (nearTrench) continue;
                     float h0 = TerrainField.SampleHeight(x0, z0);
                     float h1 = TerrainField.SampleHeight(x1, z1);
                     maxSampledStep = MathF.Max(maxSampledStep, MathF.Abs(h1 - h0));

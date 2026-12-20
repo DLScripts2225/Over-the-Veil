@@ -81,6 +81,8 @@ public sealed class UnitTraitTests
         var trench = sim.Trenches.First(t => t.Side == Alliance.Entente);
         sim.IssueGarrison(tommy.Id, trench.Id);
         tommy.Position = trench.Center;
+        sturm.GarrisonTrenchId = null;
+        sturm.Order = OrderKind.Hold;
         sturm.Position = new Vec2(trench.Center.X, trench.Center.Z + 6f); // within 7m
         float hpBefore = tommy.TotalHp;
 
