@@ -20,3 +20,9 @@ Assets/Models/Units/*.glb
 Playtests/
 artifacts/
 verify_shots/
+
+# Exported game (Godot: Project > Export) and sync leftovers
+Build/
+/*.exe
+/*.pck
+/.tmp.driveupload/
