@@ -19,10 +19,7 @@ public partial class RegimentView : Node3D
     private readonly UnitGroundShadowPool? _shadowPool;
     private MarkIvTankEffects? _tankEffects;
     private float _prevTotalHp;
-    private float _recoilTimer;
-    private float _flinchTimer;
     private MultiMesh[] _variants = Array.Empty<MultiMesh>();
-    private int[] _visibleCounts = Array.Empty<int>();
     private bool _isRigged;
     private readonly List<Node3D> _riggedNodes = new();
     private readonly List<AnimationPlayer?> _riggedAnimPlayers = new();
@@ -38,7 +35,6 @@ public partial class RegimentView : Node3D
     private float _lastHeightYaw;
     private float _centerY;
     private Vector2 _visualPos;
-    private bool _visualPosInit;
     private string _lastBannerText = "";
     private bool[] _fallen = Array.Empty<bool>();
     private float[] _fallAnim = Array.Empty<float>();
@@ -52,8 +48,13 @@ public partial class RegimentView : Node3D
     private float _marchHold;
     private float _walkPhase;
     private float _visualYaw;
-    private bool _yawInit;
-    private ulong _lastTicks;
+    private int[] _soldierVariant = Array.Empty<int>();
+    private int[] _variantInstanceIdx = Array.Empty<int>();
+    private bool[] _hiddenWritten = Array.Empty<bool>();
+    private Vector3[] _soldierWorldPos = Array.Empty<Vector3>();
+    private int _shadowStart = -1;
+    private bool[] _shadowVisible = Array.Empty<bool>();
+    private SoldierMotionFeedback _feedback = null!;
 
     public RegimentView(SquadState squad, Action<Vector3>? onCasualty = null, UnitGroundShadowPool? shadowPool = null)
     {
@@ -79,6 +80,13 @@ public partial class RegimentView : Node3D
         _fallenYaw = new float[_slots.Length];
         _fallenFinalXf = new Transform3D[_slots.Length];
         _fallenSettled = new bool[_slots.Length];
+        _hiddenWritten = new bool[_slots.Length];
+        _soldierWorldPos = new Vector3[_slots.Length];
+        _soldierVariant = new int[_slots.Length];
+        _variantInstanceIdx = new int[_slots.Length];
+        _shadowVisible = new bool[_slots.Length];
+        _feedback = new SoldierMotionFeedback(Squad.Id, _slots.Length);
+        _shadowStart = _shadowPool?.AllocateBlock(_slots.Length) ?? -1;
         _prevAlive = Math.Min(Squad.AliveModels, _slots.Length);
 
         _isRigged = UnitAssetLoader.IsRiggedScene(def);
@@ -95,7 +103,6 @@ public partial class RegimentView : Node3D
             _interpSlotZ[i] = _slots[i].Z;
         }
         _visualPos = new Vector2(Squad.Position.X, Squad.Position.Z);
-        _visualPosInit = true;
 
         if (_isRigged)
         {
@@ -113,10 +120,13 @@ public partial class RegimentView : Node3D
         {
             var perVariant = new int[variantCount];
             for (int i = 0; i < _slots.Length; i++)
-                perVariant[_slots[i].Variant]++;
+            {
+                int v = _openSlots[i].Variant;
+                _soldierVariant[i] = v;
+                _variantInstanceIdx[i] = perVariant[v]++;
+            }
 
             _variants = new MultiMesh[variantCount];
-            _visibleCounts = new int[variantCount];
             for (int v = 0; v < variantCount; v++)
             {
                 _variants[v] = new MultiMesh
@@ -124,6 +134,7 @@ public partial class RegimentView : Node3D
                     TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                     Mesh = UnitAssetLoader.GetUnitMesh(def, v), // custom static .glb if present, else procedural uniform
                     InstanceCount = perVariant[v],
+                    VisibleInstanceCount = -1,
                 };
                 AddChild(new MultiMeshInstance3D { Multimesh = _variants[v], Layers = 2 }); // decals (cull mask 1) skip soldiers
             }
@@ -157,7 +168,35 @@ public partial class RegimentView : Node3D
         if (UseWorldLabels) EnsureWorldLabels();
 
         _lastPos = Squad.Position;
-        Sync(selected: false);
+        Sync(selected: false, simDt: 0f, battleTime: 0f, interpAlpha: 1f);
+    }
+
+    /// <summary>
+    /// Picks distinct alive soldiers to fire, triggers their individual recoil animation, and appends
+    /// their world-space muzzle positions to <paramref name="outMuzzles"/>.
+    /// </summary>
+    public int PickFiringMuzzles(int count, List<Vector3> outMuzzles)
+    {
+        outMuzzles.Clear();
+        int alive = Math.Min(Squad.AliveModels, _slots.Length);
+        if (alive <= 0 || count <= 0) return 0;
+
+        int req = Math.Min(count, 8);
+        Span<int> indices = stackalloc int[req];
+        int picked = _feedback.PickFiringIndices(alive, req, indices);
+        bool isArtillery = Squad.Def.Has(UnitTrait.Artillery) || Squad.Def.Has(UnitTrait.Indirect);
+        var fwd = new Vector3(MathF.Sin(_visualYaw), 0f, MathF.Cos(_visualYaw));
+        float muzzleY = isArtillery ? 1.15f : 1.28f;
+        float fwdOff = isArtillery ? 0.45f : 0.55f;
+        float duration = isArtillery ? 0.30f : 0.19f;
+
+        for (int k = 0; k < picked; k++)
+        {
+            int idx = indices[k];
+            _feedback.TriggerRecoil(idx, duration);
+            outMuzzles.Add(_soldierWorldPos[idx] + fwd * fwdOff + new Vector3(0f, muzzleY, 0f));
+        }
+        return picked;
     }
 
     private void EnsureWorldLabels()
@@ -178,22 +217,24 @@ public partial class RegimentView : Node3D
         AddChild(_bars);
     }
 
-    public void Sync(bool selected)
+    public void Sync(bool selected, float simDt = 0f, float battleTime = 0f, float interpAlpha = 1f)
     {
-        ulong now = Time.GetTicksMsec();
-        float dt = _lastTicks == 0 ? 0f : Math.Min(0.25f, (now - _lastTicks) / 1000f);
-        _lastTicks = now;
-        float t = now / 1000f;
+        float dt = Math.Max(0f, simDt);
+        float t = battleTime;
+        float alpha = Math.Clamp(interpAlpha, 0f, 1f);
 
         // March detection with a short hold so soldiers do not flicker between stride and idle.
         float moved = Squad.Position.DistanceTo(_lastPos);
-        if (moved > 0.0005f || Squad.CurrentSpeed > 0.12f) _marchHold = 0.22f;
-        else _marchHold = Math.Max(0f, _marchHold - dt);
-        _lastPos = Squad.Position;
+        if (dt > 0f)
+        {
+            if (moved > 0.0005f || Squad.CurrentSpeed > 0.12f) _marchHold = 0.22f;
+            else _marchHold = Math.Max(0f, _marchHold - dt);
+            _lastPos = Squad.Position;
+        }
 
         float groundSpeed = Squad.CurrentSpeed > 0.001f
             ? Squad.CurrentSpeed
-            : (dt > 1e-4f ? moved / dt : 0f);
+            : (Squad.Position.DistanceTo(Squad.PrevPosition) / BattleClock.FixedTick);
         bool isTank = Squad.Def.VisualTag == "gb_tank";
         bool isArtillery = Squad.Def.Has(UnitTrait.Artillery);
         bool isGolem = Squad.Def.VisualTag == "ah_golem";
@@ -202,22 +243,17 @@ public partial class RegimentView : Node3D
             ? 0f
             : Math.Clamp(groundSpeed / Math.Max(1f, Squad.Def.Speed), 0f, 1.5f);
         bool marching = (_marchHold > 0f || speedRatio > 0.08f) && !Squad.IsInTrench;
-        _walkPhase += groundSpeed * dt * 2.2f;
+        if (dt > 0f) _walkPhase += groundSpeed * dt * 2.2f;
 
         float supp = Math.Clamp(Squad.Suppression / 100f, 0f, 1f);
         if (Squad.Def.Has(UnitTrait.Unbreakable)) supp = 0f; // golems and revenants do not cower
 
-        if (!_visualPosInit) { _visualPos = new Vector2(Squad.Position.X, Squad.Position.Z); _visualPosInit = true; }
-        else
-        {
-            float posLerp = Math.Clamp(dt * 18f, 0f, 1f);
-            _visualPos = new Vector2(
-                Mathf.Lerp(_visualPos.X, Squad.Position.X, posLerp),
-                Mathf.Lerp(_visualPos.Y, Squad.Position.Z, posLerp));
-        }
-        float targetYaw = Mathf.Atan2(Squad.Facing.X, Squad.Facing.Z);
-        if (!_yawInit) { _visualYaw = targetYaw; _yawInit = true; }
-        else _visualYaw = Mathf.LerpAngle(_visualYaw, targetYaw, Math.Clamp(dt * 10f, 0f, 1f));
+        _visualPos = new Vector2(
+            Mathf.Lerp(Squad.PrevPosition.X, Squad.Position.X, alpha),
+            Mathf.Lerp(Squad.PrevPosition.Z, Squad.Position.Z, alpha));
+        float prevYaw = Mathf.Atan2(Squad.PrevFacing.X, Squad.PrevFacing.Z);
+        float currYaw = Mathf.Atan2(Squad.Facing.X, Squad.Facing.Z);
+        _visualYaw = Mathf.LerpAngle(prevYaw, currYaw, alpha);
         float yaw = _visualYaw;
         var baseRot = Basis.FromEuler(new Vector3(0f, yaw, 0f));
 
@@ -234,9 +270,15 @@ public partial class RegimentView : Node3D
                 _fallen[i] = true;
                 _fallAnim[i] = 0f;
                 _fallenSettled[i] = false;
+                _hiddenWritten[i] = false;
                 _fallenPos[i] = new Vector3(wx, wy, wz);
                 _fallenYaw[i] = yaw + s.Yaw;
                 _onCasualty?.Invoke(new Vector3(wx, wy + 0.55f, wz));
+                if (_shadowStart >= 0 && _shadowVisible[i])
+                {
+                    _shadowPool?.HideShadow(_shadowStart + i);
+                    _shadowVisible[i] = false;
+                }
             }
         }
         else if (alive > _prevAlive)
@@ -245,6 +287,7 @@ public partial class RegimentView : Node3D
             {
                 _fallen[i] = false;
                 _fallenSettled[i] = false;
+                _hiddenWritten[i] = false;
             }
             _heightsDirty = true;
         }
@@ -254,16 +297,19 @@ public partial class RegimentView : Node3D
             ? _trenchSlots
             : _openSlots;
         bool slotsTransitioning = false;
-        float slotLerp = Math.Clamp(dt * 4.5f, 0f, 1f);
-        for (int i = 0; i < _slots.Length; i++)
+        if (dt > 0f)
         {
-            float dx = _slots[i].X - _interpSlotX[i];
-            float dz = _slots[i].Z - _interpSlotZ[i];
-            if (dx * dx + dz * dz > 1e-6f)
+            float slotLerp = Math.Clamp(dt * 4.5f, 0f, 1f);
+            for (int i = 0; i < _slots.Length; i++)
             {
-                slotsTransitioning = true;
-                _interpSlotX[i] += dx * slotLerp;
-                _interpSlotZ[i] += dz * slotLerp;
+                float dx = _slots[i].X - _interpSlotX[i];
+                float dz = _slots[i].Z - _interpSlotZ[i];
+                if (dx * dx + dz * dz > 1e-6f)
+                {
+                    slotsTransitioning = true;
+                    _interpSlotX[i] += dx * slotLerp;
+                    _interpSlotZ[i] += dz * slotLerp;
+                }
             }
         }
 
@@ -273,13 +319,14 @@ public partial class RegimentView : Node3D
         if (posMoved) _centerY = TerrainTextures.SampleHeight(_visualPos.X, _visualPos.Y);
         var center = new Vector3(_visualPos.X, _centerY, _visualPos.Y);
 
-        if (Squad.FireFlashTimer > 0f && _recoilTimer <= 0.02f) _recoilTimer = 0.22f;
-        if (Squad.TotalHp < _prevTotalHp - 0.1f) _flinchTimer = 0.24f;
+        if (Squad.TotalHp < _prevTotalHp - 0.1f)
+        {
+            float hpLostFrac = (_prevTotalHp - Squad.TotalHp) / Math.Max(1f, Squad.Def.TotalHp);
+            _feedback.TriggerDamageFlinches(alive, hpLostFrac);
+        }
         _prevTotalHp = Squad.TotalHp;
-        _recoilTimer = Math.Max(0f, _recoilTimer - dt);
-        _flinchTimer = Math.Max(0f, _flinchTimer - dt);
-        float recoil01 = Math.Clamp(_recoilTimer / 0.22f, 0f, 1f);
-        float flinch01 = Math.Clamp(_flinchTimer / 0.24f, 0f, 1f);
+        _feedback.UpdateMeleeCadence(dt, Squad.FireFlashTimer > 0f && Squad.LastFireWasMelee, alive);
+        _feedback.Step(dt);
 
         if (_isRigged)
         {
@@ -287,16 +334,20 @@ public partial class RegimentView : Node3D
         }
         else
         {
-            Array.Clear(_visibleCounts);
             for (int i = 0; i < _slots.Length; i++)
             {
                 ref readonly var s = ref _slots[i];
+                int v = _soldierVariant[i];
+                int instIdx = _variantInstanceIdx[i];
+
                 if (i < alive)
                 {
+                    _hiddenWritten[i] = false;
                     Vector3 offset = baseRot * new Vector3(_interpSlotX[i], 0f, _interpSlotZ[i]);
                     float wx = _visualPos.X + offset.X;
                     float wz = _visualPos.Y + offset.Z;
                     float wy = sampleHeights ? (_slotY[i] = TerrainTextures.SampleHeight(wx, wz)) : _slotY[i];
+                    _soldierWorldPos[i] = new Vector3(wx, wy, wz);
 
                     Transform3D xf;
                     if (isTank)
@@ -305,10 +356,16 @@ public partial class RegimentView : Node3D
                         var tRot = Basis.FromEuler(new Vector3(tPitch, yaw, tRoll));
                         xf = new Transform3D(tRot, new Vector3(wx, wy, wz));
                         _tankEffects?.SyncTank(xf, yaw, Squad.IsAlive);
-                        _shadowPool?.PlaceShadow(new Vector3(wx, wy, wz), 2.0f, 2.75f, yaw, 0.84f);
+                        if (_shadowStart >= 0)
+                        {
+                            _shadowPool?.SetShadow(_shadowStart + i, _soldierWorldPos[i], 2.0f, 2.75f, yaw, 0.84f);
+                            _shadowVisible[i] = true;
+                        }
                     }
                     else
                     {
+                        float recoil01 = _feedback.GetRecoil01(i);
+                        float flinch01 = _feedback.GetFlinch01(i);
                         var (bob, roll, pitch, breath) = FormationLayout.Animate(
                             s, t, _walkPhase, speedRatio, supp,
                             inTrench: Squad.CurrentCover == CoverState.Trench && !isArtillery && !isGolem,
@@ -318,11 +375,15 @@ public partial class RegimentView : Node3D
                             .Scaled(new Vector3(s.HeightScale, s.HeightScale * breath, s.HeightScale));
                         xf = new Transform3D(rot, new Vector3(wx, wy + bob, wz));
 
-                        if (isGolem) _shadowPool?.PlaceShadow(new Vector3(wx, wy, wz), 1.35f, 1.35f, yaw, 0.80f);
-                        else if (isArtillery) _shadowPool?.PlaceShadow(new Vector3(wx, wy, wz), 1.25f, 1.45f, yaw, 0.72f);
-                        else _shadowPool?.PlaceShadow(new Vector3(wx, wy, wz), 0.48f, 0.48f, yaw, 0.66f);
+                        if (_shadowStart >= 0)
+                        {
+                            if (isGolem) _shadowPool?.SetShadow(_shadowStart + i, _soldierWorldPos[i], 1.35f, 1.35f, yaw, 0.80f);
+                            else if (isArtillery) _shadowPool?.SetShadow(_shadowStart + i, _soldierWorldPos[i], 1.25f, 1.45f, yaw, 0.72f);
+                            else _shadowPool?.SetShadow(_shadowStart + i, _soldierWorldPos[i], 0.48f, 0.48f, yaw, 0.66f);
+                            _shadowVisible[i] = true;
+                        }
                     }
-                    _variants[s.Variant].SetInstanceTransform(_visibleCounts[s.Variant]++, xf);
+                    _variants[v].SetInstanceTransform(instIdx, xf);
 
                     if (i < _attachments.Count)
                     {
@@ -339,7 +400,7 @@ public partial class RegimentView : Node3D
                     }
                     else
                     {
-                        _fallAnim[i] = Math.Min(1f, _fallAnim[i] + dt * 3.2f);
+                        if (dt > 0f) _fallAnim[i] = Math.Min(1f, _fallAnim[i] + dt * 3.2f);
                         float a = _fallAnim[i];
                         float fallPitch = a * a * 1.48f;
                         float dropY = 0.12f * (1f - a) + 0.08f;
@@ -352,11 +413,28 @@ public partial class RegimentView : Node3D
                             _fallenSettled[i] = true;
                         }
                     }
-                    _variants[s.Variant].SetInstanceTransform(_visibleCounts[s.Variant]++, xf);
+                    _variants[v].SetInstanceTransform(instIdx, xf);
                     if (isTank) _tankEffects?.SyncTank(xf, _fallenYaw[i], false);
+                    if (_shadowStart >= 0 && _shadowVisible[i])
+                    {
+                        _shadowPool?.HideShadow(_shadowStart + i);
+                        _shadowVisible[i] = false;
+                    }
+                }
+                else
+                {
+                    if (!_hiddenWritten[i])
+                    {
+                        _variants[v].SetInstanceTransform(instIdx, new Transform3D(Basis.FromScale(Vector3.Zero), Vector3.Zero));
+                        _hiddenWritten[i] = true;
+                    }
+                    if (_shadowStart >= 0 && _shadowVisible[i])
+                    {
+                        _shadowPool?.HideShadow(_shadowStart + i);
+                        _shadowVisible[i] = false;
+                    }
                 }
             }
-            for (int v = 0; v < _variants.Length; v++) _variants[v].VisibleInstanceCount = _visibleCounts[v];
         }
         if (sampleHeights)
         {
@@ -412,7 +490,7 @@ public partial class RegimentView : Node3D
 
             ref readonly var s = ref _slots[i];
             var animState = UnitAnimationMap.DetermineState(i >= alive, marching, isFiring, isMelee, isCrouched);
-            string? clip = DriveRiggedAnimation(i, _riggedAnimPlayers[i], animState, speedRatio);
+            string? clip = DriveRiggedAnimation(i, _riggedAnimPlayers[i], animState, speedRatio, paused: dt <= 0f);
 
             if (i < alive)
             {
@@ -420,9 +498,16 @@ public partial class RegimentView : Node3D
                 float wx = _visualPos.X + offset.X;
                 float wz = _visualPos.Y + offset.Z;
                 float wy = sampleHeights ? (_slotY[i] = TerrainTextures.SampleHeight(wx, wz)) : _slotY[i];
+                _soldierWorldPos[i] = new Vector3(wx, wy, wz);
                 var rot = Basis.FromEuler(new Vector3(0f, yaw + s.Yaw, 0f)).Scaled(Vector3.One * s.HeightScale);
                 var xf = new Transform3D(rot, new Vector3(wx, wy, wz));
                 node.Transform = xf;
+
+                if (_shadowStart >= 0)
+                {
+                    _shadowPool?.SetShadow(_shadowStart + i, _soldierWorldPos[i], 0.48f, 0.48f, yaw, 0.66f);
+                    _shadowVisible[i] = true;
+                }
 
                 if (i < _attachments.Count)
                 {
@@ -432,7 +517,7 @@ public partial class RegimentView : Node3D
             }
             else if (!_fallenSettled[i])
             {
-                _fallAnim[i] = Math.Min(1f, _fallAnim[i] + dt * 3.2f);
+                if (dt > 0f) _fallAnim[i] = Math.Min(1f, _fallAnim[i] + dt * 3.2f);
                 Transform3D xf;
                 if (clip is not null)
                 {
@@ -452,16 +537,21 @@ public partial class RegimentView : Node3D
                     }
                 }
                 node.Transform = xf;
+                if (_shadowStart >= 0 && _shadowVisible[i])
+                {
+                    _shadowPool?.HideShadow(_shadowStart + i);
+                    _shadowVisible[i] = false;
+                }
             }
         }
     }
 
-    private string? DriveRiggedAnimation(int slotIndex, AnimationPlayer? ap, UnitAnimState state, float speedRatio)
+    private string? DriveRiggedAnimation(int slotIndex, AnimationPlayer? ap, UnitAnimState state, float speedRatio, bool paused)
     {
         if (ap is null) return null;
         string? clip = UnitAnimationMap.ResolveClip(ap.GetAnimationList(), state);
         if (clip is null) return null;
-        ap.SpeedScale = state == UnitAnimState.Walk ? Math.Clamp(speedRatio, 0.35f, 1.6f) : 1f;
+        ap.SpeedScale = paused ? 0f : (state == UnitAnimState.Walk ? Math.Clamp(speedRatio, 0.35f, 1.6f) : 1f);
         if (_activeClip[slotIndex] == clip) return clip;
 
         _activeClip[slotIndex] = clip;

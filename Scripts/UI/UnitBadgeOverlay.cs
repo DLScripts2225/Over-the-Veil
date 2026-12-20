@@ -14,32 +14,42 @@ public partial class UnitBadgeOverlay : Control
     private readonly BattleSim _sim;
     private readonly RtsCamera _rtsCam;
     private readonly HashSet<string> _selectedIds;
+    private readonly Func<float>? _getInterpAlpha;
     private readonly Font _font;
     private readonly Font _fontBold;
+    private readonly BadgeStackSolver _solver = new();
 
     private struct BadgeEntry
     {
         public SquadState Squad;
         public Rect2 Rect;
-        public float Dist;
         public bool Selected;
         public int Lod; // 0 = close, 1 = mid, 2 = far
     }
 
+    private readonly List<BadgeInput> _inputs = new();
+    private readonly List<BadgePlacement> _placements = new();
+    private readonly Dictionary<string, SquadState> _squadById = new();
     private readonly List<BadgeEntry> _entries = new();
+    private float _lastDt;
 
-    public UnitBadgeOverlay(BattleSim sim, RtsCamera rtsCam, HashSet<string> selectedIds)
+    public UnitBadgeOverlay(BattleSim sim, RtsCamera rtsCam, HashSet<string> selectedIds, Func<float>? getInterpAlpha = null)
     {
         _sim = sim;
         _rtsCam = rtsCam;
         _selectedIds = selectedIds;
+        _getInterpAlpha = getInterpAlpha;
         _font = WarRoomTheme.Serif(bold: false);
         _fontBold = WarRoomTheme.Serif(bold: true);
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
-    public override void _Process(double delta) => QueueRedraw();
+    public override void _Process(double delta)
+    {
+        _lastDt = (float)Math.Min(0.05, delta);
+        QueueRedraw();
+    }
 
     public override void _Draw()
     {
@@ -48,14 +58,19 @@ public partial class UnitBadgeOverlay : Control
 
         Vector2 vp = Size;
         Vector3 camPos = cam.GlobalPosition;
+        float alpha = Math.Clamp(_getInterpAlpha?.Invoke() ?? 1f, 0f, 1f);
+        _inputs.Clear();
+        _squadById.Clear();
         _entries.Clear();
 
         foreach (var sq in _sim.Squads)
         {
             if (!sq.IsAlive) continue;
+            float px = Mathf.Lerp(sq.PrevPosition.X, sq.Position.X, alpha);
+            float pz = Mathf.Lerp(sq.PrevPosition.Z, sq.Position.Z, alpha);
             float yOff = sq.Def.VisualTag == "ah_golem" ? 4.4f : 2.95f;
-            float groundY = TerrainTextures.SampleHeight(sq.Position.X, sq.Position.Z);
-            var anchor = new Vector3(sq.Position.X, groundY + yOff, sq.Position.Z);
+            float groundY = TerrainTextures.SampleHeight(px, pz);
+            var anchor = new Vector3(px, groundY + yOff, pz);
             if (cam.IsPositionBehind(anchor)) continue;
 
             Vector2 screen = cam.UnprojectPosition(anchor);
@@ -65,8 +80,24 @@ public partial class UnitBadgeOverlay : Control
                 continue;
 
             float dist = camPos.DistanceTo(anchor);
-            int lod = dist < 34f ? 0 : (dist <= 76f ? 1 : 2);
+            int lod = _solver.ResolveLod(sq.Id, dist);
             Vector2 sz = lod switch
+            {
+                0 => new Vector2(126f, 34f),
+                1 => new Vector2(102f, 24f),
+                _ => new Vector2(36f, 12f),
+            };
+            _squadById[sq.Id] = sq;
+            _inputs.Add(new BadgeInput(sq.Id, screen.X, screen.Y, sz.X, sz.Y, dist, _selectedIds.Contains(sq.Id)));
+        }
+
+        _solver.Solve(_inputs, _lastDt, _placements);
+
+        for (int i = 0; i < _placements.Count; i++)
+        {
+            var p = _placements[i];
+            if (!_squadById.TryGetValue(p.Id, out var sq)) continue;
+            Vector2 sz = p.Lod switch
             {
                 0 => new Vector2(126f, 34f),
                 1 => new Vector2(102f, 24f),
@@ -75,40 +106,10 @@ public partial class UnitBadgeOverlay : Control
             _entries.Add(new BadgeEntry
             {
                 Squad = sq,
-                Rect = new Rect2(screen.X - sz.X * 0.5f, screen.Y - sz.Y, sz.X, sz.Y),
-                Dist = dist,
+                Rect = new Rect2(p.X, p.Y, sz.X, sz.Y),
                 Selected = _selectedIds.Contains(sq.Id),
-                Lod = lod,
+                Lod = p.Lod,
             });
-        }
-
-        // Two-pass vertical nudge to prevent adjacent badges from overlapping unreadably
-        for (int pass = 0; pass < 2; pass++)
-        {
-            for (int i = 0; i < _entries.Count; i++)
-            {
-                for (int j = i + 1; j < _entries.Count; j++)
-                {
-                    var a = _entries[i];
-                    var b = _entries[j];
-                    if (!a.Rect.Intersects(b.Rect)) continue;
-                    float overlapY = Math.Min(a.Rect.End.Y, b.Rect.End.Y) - Math.Max(a.Rect.Position.Y, b.Rect.Position.Y);
-                    if (overlapY <= 0f) continue;
-                    float shift = (overlapY + 3f) * 0.5f;
-                    if (a.Rect.Position.Y <= b.Rect.Position.Y)
-                    {
-                        a.Rect.Position = new Vector2(a.Rect.Position.X, a.Rect.Position.Y - shift);
-                        b.Rect.Position = new Vector2(b.Rect.Position.X, b.Rect.Position.Y + shift);
-                    }
-                    else
-                    {
-                        a.Rect.Position = new Vector2(a.Rect.Position.X, a.Rect.Position.Y + shift);
-                        b.Rect.Position = new Vector2(b.Rect.Position.X, b.Rect.Position.Y - shift);
-                    }
-                    _entries[i] = a;
-                    _entries[j] = b;
-                }
-            }
         }
 
         // Draw non-selected first, selected on top

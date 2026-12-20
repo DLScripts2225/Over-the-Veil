@@ -38,12 +38,15 @@ public partial class CombatVfx : Node3D
 
     private int _flashCursor, _blastCursor, _tracerCursor, _shellCursor, _mudCursor, _smokeCursor;
     private readonly Dictionary<string, float> _volleyCd = new();
+    private readonly List<Vector3> _muzzleBuf = new(8);
     private readonly Random _rng = new(1916);
     private CombatLightPool? _lightPool;
+    private Func<string, RegimentView?>? _viewLookup;
 
     public event Action<Vector3, float>? ShellImpacted;
 
     public void SetLightPool(CombatLightPool pool) => _lightPool = pool;
+    public void SetSquadViewLookup(Func<string, RegimentView?>? lookup) => _viewLookup = lookup;
 
     public override void _Ready()
     {
@@ -162,9 +165,9 @@ public partial class CombatVfx : Node3D
             }
         }
 
-        // Advance active pools smoothly even during showcase/paused bursts (minimum visual step)
-        float vfxDt = simScale > 0f ? dt * Math.Max(0.25f, simScale) : dt;
-        StepPools(vfxDt);
+        // Freeze active combat VFX while paused; scale with battle speed otherwise.
+        float vfxDt = simScale > 0f ? dt * simScale : 0f;
+        if (vfxDt > 0f) StepPools(vfxDt);
     }
 
     private void SpawnRangedVolley(SquadState atk, SquadState target, int count)
@@ -173,17 +176,28 @@ public partial class CombatVfx : Node3D
         var fwd = new Vector3(atk.Facing.X, 0f, atk.Facing.Z);
         float spread = Math.Min(6f, atk.Def.ModelCount * 0.18f);
 
-        var muzzle = new Vector3(atk.Position.X, TerrainTextures.SampleHeight(atk.Position.X, atk.Position.Z) + 1.25f, atk.Position.Z);
+        int pickedCount = _viewLookup?.Invoke(atk.Id)?.PickFiringMuzzles(count, _muzzleBuf) ?? 0;
+        var muzzle = pickedCount > 0
+            ? _muzzleBuf[0]
+            : new Vector3(atk.Position.X, TerrainTextures.SampleHeight(atk.Position.X, atk.Position.Z) + 1.25f, atk.Position.Z);
         Audio.AudioManager.PlaySfx3D(
             atk.Def.Has(UnitTrait.HeavySuppression) ? Audio.SoundIds.MgBurst : Audio.SoundIds.RifleVolley,
             muzzle);
 
-        for (int i = 0; i < count; i++)
+        int shots = pickedCount > 0 ? pickedCount : count;
+        for (int i = 0; i < shots; i++)
         {
-            float off = ((float)_rng.NextDouble() - 0.5f) * spread;
-            float sx = atk.Position.X + right.X * off + fwd.X * 0.65f;
-            float sz = atk.Position.Z + right.Z * off + fwd.Z * 0.65f;
-            muzzle = new Vector3(sx, TerrainTextures.SampleHeight(sx, sz) + 1.25f, sz);
+            if (pickedCount > 0)
+            {
+                muzzle = _muzzleBuf[i];
+            }
+            else
+            {
+                float off = ((float)_rng.NextDouble() - 0.5f) * spread;
+                float sx = atk.Position.X + right.X * off + fwd.X * 0.65f;
+                float sz = atk.Position.Z + right.Z * off + fwd.Z * 0.65f;
+                muzzle = new Vector3(sx, TerrainTextures.SampleHeight(sx, sz) + 1.25f, sz);
+            }
 
             float tx = target.Position.X + ((float)_rng.NextDouble() - 0.5f) * 3.8f;
             float tz = target.Position.Z + ((float)_rng.NextDouble() - 0.5f) * 3.8f;
@@ -199,9 +213,18 @@ public partial class CombatVfx : Node3D
 
     private void SpawnArtilleryShot(SquadState atk, SquadState target)
     {
-        float sx = atk.Position.X + ((float)_rng.NextDouble() - 0.5f) * 3.5f;
-        float sz = atk.Position.Z + ((float)_rng.NextDouble() - 0.5f) * 1.5f;
-        var muzzle = new Vector3(sx, TerrainTextures.SampleHeight(sx, sz) + 1.15f, sz);
+        int pickedCount = _viewLookup?.Invoke(atk.Id)?.PickFiringMuzzles(1, _muzzleBuf) ?? 0;
+        Vector3 muzzle;
+        if (pickedCount > 0)
+        {
+            muzzle = _muzzleBuf[0];
+        }
+        else
+        {
+            float sx = atk.Position.X + ((float)_rng.NextDouble() - 0.5f) * 3.5f;
+            float sz = atk.Position.Z + ((float)_rng.NextDouble() - 0.5f) * 1.5f;
+            muzzle = new Vector3(sx, TerrainTextures.SampleHeight(sx, sz) + 1.15f, sz);
+        }
 
         float tx = target.Position.X + ((float)_rng.NextDouble() - 0.5f) * 5.0f;
         float tz = target.Position.Z + ((float)_rng.NextDouble() - 0.5f) * 5.0f;
@@ -280,6 +303,7 @@ public partial class CombatVfx : Node3D
         }
         _lightPool?.SpawnFlash(muzzleBase + new Vector3(0f, 0.4f, 0f), new Color(1.0f, 0.72f, 0.28f), 2.4f, 9f, 0.45f);
         SpawnExplosion(blastPos, 2.2f);
+        StepPools(0.05f); // render immediately even when called while paused (VerifyShotsRunner)
     }
 
     private void SpawnDirectionalFlash(Vector3 pos, Vector3 dir, float life, float startScale, float endScale) =>

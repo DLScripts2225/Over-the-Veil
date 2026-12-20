@@ -117,9 +117,9 @@ public partial class ObjectiveMarkers : Node3D
         _ => Neutral,
     };
 
-    public void UpdateVisuals()
+    public void UpdateVisuals(float battleTime)
     {
-        float pulse = 0.5f + 0.5f * MathF.Sin((float)Time.GetTicksMsec() * 0.008f);
+        float pulse = 0.5f + 0.5f * MathF.Sin(battleTime * 8f);
         foreach (var m in _markers)
         {
             float p = Math.Clamp(m.Obj.CaptureProgress, 0f, 1f);

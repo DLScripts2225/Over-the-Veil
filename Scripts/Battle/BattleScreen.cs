@@ -37,7 +37,9 @@ public partial class BattleScreen : Node3D
 
     private readonly BattleSelectionManager _selection = new();
     private readonly UnitController _unitCtrl = new();
+    private readonly BattleClock _clock = new();
     private readonly List<RegimentView> _views = new();
+    private readonly Dictionary<string, RegimentView> _viewsById = new();
     private readonly Dictionary<string, Button> _spellButtons = new();
     private readonly Dictionary<string, Button> _unitCards = new();
     private readonly Dictionary<string, Button> _artilleryCards = new();
@@ -190,13 +192,18 @@ public partial class BattleScreen : Node3D
 
         _shadowPool = new UnitGroundShadowPool { Name = "UnitGroundShadows" };
         AddChild(_shadowPool);
+        int totalModels = 0;
+        foreach (var sq in _sim.Squads) totalModels += sq.Def.ModelCount;
+        _shadowPool.EnsureCapacity(totalModels + 32);
 
         foreach (var sq in _sim.Squads)
         {
             var view = new RegimentView(sq, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f), _shadowPool);
             AddChild(view);
             _views.Add(view);
+            _viewsById[sq.Id] = view;
         }
+        _combatVfx.SetSquadViewLookup(id => _viewsById.TryGetValue(id, out var v) ? v : null);
         _sim.ReinforcementDeployed += OnReinforcementDeployed;
 
         BuildHud();
@@ -209,6 +216,7 @@ public partial class BattleScreen : Node3D
         var view = new RegimentView(sq, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f), _shadowPool);
         AddChild(view);
         _views.Add(view);
+        _viewsById[sq.Id] = view;
 
         if (sq.Side == _playerSide && !_unitCards.ContainsKey(sq.Id))
         {
@@ -301,7 +309,7 @@ public partial class BattleScreen : Node3D
         var hud = new CanvasLayer();
         AddChild(hud);
 
-        var badgeOverlay = new UnitBadgeOverlay(_sim, _rtsCam, _selection.SelectedIds) { Name = "UnitBadgeOverlay" };
+        var badgeOverlay = new UnitBadgeOverlay(_sim, _rtsCam, _selection.SelectedIds, () => _clock.Alpha) { Name = "UnitBadgeOverlay" };
         hud.AddChild(badgeOverlay);
 
         _boxOverlay = new BoxSelectOverlay(this);
@@ -762,15 +770,21 @@ public partial class BattleScreen : Node3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        _sim.Step(dt);
+        int ticks = _clock.Advance(dt, _sim.SpeedMultiplier, out float simDt);
+        for (int i = 0; i < ticks; i++)
+            _sim.StepFixed(BattleClock.FixedTick);
+
+        float vfxScale = _sim.IsFinished ? 0f : _sim.SpeedMultiplier;
+        _lightPool.TimeScale = vfxScale;
+        _vfx.TimeScale = vfxScale;
         _combatVfx.UpdateFromSim(_sim, dt);
-        _shadowPool.BeginFrame();
+        float alpha = _clock.Alpha;
+        float battleTime = _clock.VisualTime;
         foreach (var v in _views)
-            v.Sync(_selection.SelectedIds.Contains(v.Squad.Id) || _artilleryCtrl.SelectedBatteryId == v.Squad.Id);
-        _shadowPool.EndFrame();
+            v.Sync(_selection.SelectedIds.Contains(v.Squad.Id) || _artilleryCtrl.SelectedBatteryId == v.Squad.Id, simDt, battleTime, alpha);
         _orderOverlay.Sync(_sim, _playerSide, _selection.SelectedIds);
         _field.SyncHastyTrenches(_sim);
-        _field.UpdateObjectiveVisuals();
+        _field.UpdateObjectiveVisuals(battleTime);
 
         if (_refundToastTimer > 0f)
         {

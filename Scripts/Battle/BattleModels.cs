@@ -110,7 +110,9 @@ public sealed class SquadState
     public UnitDefinition Def { get; }
 
     public Vec2 Position { get; set; }
+    public Vec2 PrevPosition { get; set; }
     public Vec2 Facing { get; set; }
+    public Vec2 PrevFacing { get; set; }
     public float CurrentSpeed { get; set; }
     public Vec2 Velocity { get; set; }
     public Vec2 TargetPos { get; set; }
@@ -166,8 +168,10 @@ public sealed class SquadState
         CurrentModelHp = def.HpPerModel;
         Morale = def.IsUnbreakable ? 100f : def.Morale;
         Position = pos;
+        PrevPosition = pos;
         TargetPos = pos;
         Facing = facing;
+        PrevFacing = facing;
         if (HasFrontlineMortar)
         {
             HeMortarAmmo = 3;

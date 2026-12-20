@@ -32,6 +32,7 @@ public partial class ArtilleryController : Node3D
     private readonly List<(Node3D Group, StandardMaterial3D Mat, float BaseAlpha, Vec2 Center, float Remaining, float Max)> _smokeVisuals = new();
     private readonly List<(Decal Ring, float Remaining, float Max)> _telegraphRings = new();
     private readonly Dictionary<string, Node3D> _crewVisuals = new();
+    private float _battleTime;
 
     public void Initialize(BattleSim sim, CombatVfx vfx, Alliance playerSide)
     {
@@ -398,6 +399,7 @@ public partial class ArtilleryController : Node3D
     public override void _Process(double delta)
     {
         float dt = (float)delta * Math.Max(0f, _sim.SpeedMultiplier);
+        _battleTime += dt;
         for (int i = _telegraphRings.Count - 1; i >= 0; i--)
         {
             var tr = _telegraphRings[i];
@@ -450,7 +452,7 @@ public partial class ArtilleryController : Node3D
             _crewVisuals.Remove(stale);
         }
 
-        float t = Time.GetTicksMsec() / 1000f;
+        float t = _battleTime;
         foreach (var crew in _sim.Artillery.SupplyCrews)
         {
             if (!_crewVisuals.TryGetValue(crew.Id, out var node))

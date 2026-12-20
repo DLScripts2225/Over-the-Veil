@@ -55,5 +55,5 @@ public partial class BattlefieldGenerator : Node3D
 
     public void SpawnCrater(Vector3 worldPos, float radius) => _craters.SpawnCrater(worldPos, radius);
 
-    public void UpdateObjectiveVisuals() => _objectives.UpdateVisuals();
+    public void UpdateObjectiveVisuals(float battleTime) => _objectives.UpdateVisuals(battleTime);
 }

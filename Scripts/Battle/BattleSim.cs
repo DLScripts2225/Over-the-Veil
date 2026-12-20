@@ -829,6 +829,28 @@ public sealed class BattleSim
     {
         if (IsFinished || SpeedMultiplier <= 0f) return;
         float dt = Math.Min(rawDelta, 0.05f) * SpeedMultiplier;
+        StepInternal(dt);
+    }
+
+    /// <summary>
+    /// Advances the simulation by an exact unscaled fixed tick (no SpeedMultiplier applied).
+    /// Callers run multiple fixed ticks per frame for faster battle speeds.
+    /// </summary>
+    public void StepFixed(float fixedDt)
+    {
+        if (IsFinished || fixedDt <= 0f) return;
+        StepInternal(fixedDt);
+    }
+
+    private void StepInternal(float dt)
+    {
+        for (int i = 0; i < Squads.Count; i++)
+        {
+            var sq = Squads[i];
+            sq.PrevPosition = sq.Position;
+            sq.PrevFacing = sq.Facing;
+        }
+
         ElapsedTime += dt;
 
         if (_reserveCooldowns.Count > 0)

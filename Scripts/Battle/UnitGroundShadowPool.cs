@@ -8,16 +8,26 @@ namespace OverTheVeil.Battle;
 /// </summary>
 public partial class UnitGroundShadowPool : Node3D
 {
-    private const int PoolSize = 200;
-    private readonly List<Decal> _pool = new(PoolSize);
+    private const int InitialPoolSize = 256;
+    private readonly List<Decal> _pool = new(InitialPoolSize);
+    private readonly List<bool> _visible = new(InitialPoolSize);
+    private int _allocated;
     private int _cursor;
     private int _prevActiveCount;
     private ImageTexture? _shadowTex;
 
+    public int Capacity => _pool.Count;
+    public int AllocatedCount => _allocated;
+
     public override void _Ready()
     {
-        _shadowTex = BuildShadowTexture();
-        for (int i = 0; i < PoolSize; i++)
+        EnsureCapacity(InitialPoolSize);
+    }
+
+    public void EnsureCapacity(int required)
+    {
+        _shadowTex ??= BuildShadowTexture();
+        while (_pool.Count < required)
         {
             var d = new Decal
             {
@@ -30,26 +40,54 @@ public partial class UnitGroundShadowPool : Node3D
             };
             AddChild(d);
             _pool.Add(d);
+            _visible.Add(false);
         }
+    }
+
+    /// <summary>Reserves a contiguous block of shadow decal indices for one regiment.</summary>
+    public int AllocateBlock(int count)
+    {
+        int start = _allocated;
+        int n = Math.Max(0, count);
+        EnsureCapacity(start + n);
+        _allocated += n;
+        return start;
+    }
+
+    public void SetShadow(int index, Vector3 worldPos, float radiusX, float radiusZ, float yawRad = 0f, float alpha = 0.72f)
+    {
+        if (index < 0 || index >= _pool.Count) return;
+        var d = _pool[index];
+        d.Position = new Vector3(worldPos.X, worldPos.Y + 0.16f, worldPos.Z);
+        d.Size = new Vector3(radiusX * 2f, 2.4f, radiusZ * 2f);
+        d.Rotation = new Vector3(0f, yawRad, 0f);
+        d.Modulate = new Color(0.03f, 0.025f, 0.02f, alpha);
+        if (!_visible[index])
+        {
+            d.Visible = true;
+            _visible[index] = true;
+        }
+    }
+
+    public void HideShadow(int index)
+    {
+        if (index < 0 || index >= _pool.Count || !_visible[index]) return;
+        _pool[index].Visible = false;
+        _visible[index] = false;
     }
 
     public void BeginFrame() => _cursor = 0;
 
     public void PlaceShadow(Vector3 worldPos, float radiusX, float radiusZ, float yawRad = 0f, float alpha = 0.72f)
     {
-        if (_cursor >= _pool.Count) return;
-        var d = _pool[_cursor++];
-        d.Position = new Vector3(worldPos.X, worldPos.Y + 0.16f, worldPos.Z);
-        d.Size = new Vector3(radiusX * 2f, 2.4f, radiusZ * 2f);
-        d.Rotation = new Vector3(0f, yawRad, 0f);
-        d.Modulate = new Color(0.03f, 0.025f, 0.02f, alpha);
-        d.Visible = true;
+        if (_cursor >= _pool.Count) EnsureCapacity(_cursor + 32);
+        SetShadow(_cursor++, worldPos, radiusX, radiusZ, yawRad, alpha);
     }
 
     public void EndFrame()
     {
         for (int i = _cursor; i < _prevActiveCount && i < _pool.Count; i++)
-            _pool[i].Visible = false;
+            HideShadow(i);
         _prevActiveCount = _cursor;
     }
 

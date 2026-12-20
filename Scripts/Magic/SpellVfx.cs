@@ -15,6 +15,8 @@ public partial class SpellVfx : Node3D
     private CombatLightPool? _lightPool;
     private Decal _reticle = null!;
 
+    public float TimeScale { get; set; } = 1f;
+
     public void SetLightPool(CombatLightPool pool) => _lightPool = pool;
 
     public override void _Ready()
@@ -53,7 +55,8 @@ public partial class SpellVfx : Node3D
 
     public override void _Process(double delta)
     {
-        float dt = (float)delta;
+        float dt = (float)delta * Math.Max(0f, TimeScale);
+        if (dt <= 0f) return;
         for (int i = _effects.Count - 1; i >= 0; i--)
         {
             var e = _effects[i];

@@ -10,6 +10,8 @@ public partial class CombatLightPool : Node3D
 {
     private const int PoolSize = 16;
 
+    public float TimeScale { get; set; } = 1f;
+
     private struct LightSlot
     {
         public OmniLight3D Light;
@@ -113,7 +115,8 @@ public partial class CombatLightPool : Node3D
 
     public override void _Process(double delta)
     {
-        float dt = (float)Math.Min(0.05, delta);
+        float dt = (float)Math.Min(0.05, delta) * Math.Max(0f, TimeScale);
+        if (dt <= 0f) return;
         for (int i = 0; i < PoolSize; i++)
         {
             ref var s = ref _slots[i];
