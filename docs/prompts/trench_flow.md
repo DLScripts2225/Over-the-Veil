@@ -37,7 +37,41 @@ In the code:
 
 ## How to work
 
-Do one phase at a time. After each phase, build, run the tests, update `docs/PROGRESS.md`, commit, and stop for review. Put new logic in small files instead of growing `BattleSim.cs` or `RegimentView.cs`.
+Complete the baseline, all four phases and the final playtest in one run, in order. For this task, that replaces the project's "one phase per session" rule. Do not stop for review between phases.
+
+Put new logic in small files instead of growing `BattleSim.cs` or `RegimentView.cs`.
+
+At the end of every phase, run this checkpoint:
+
+1. Build, run all tests (including the new ones for that phase), and run the headless smoke test.
+2. Run the quick playtest below and compare it with the baseline.
+3. Fix anything the phase broke before moving on. Every battle must finish, with no errors in the log.
+4. Add a line to `docs/PROGRESS.md` and commit locally, so each phase can be reviewed or undone on its own. Commit only your own files. Do not push.
+
+Stop early only if a checkpoint still fails after a real attempt to fix it, or if continuing would need a decision that changes the game's design. Commit nothing broken, and report where you stopped and why.
+
+### Playtest commands
+
+`<godot>` is the console executable listed in `AGENTS.md`. Build first. Reports are saved in `Playtests/` with a timestamp, so earlier ones are kept. Note which reports are the baseline.
+
+Quick playtest (each checkpoint):
+
+```powershell
+& <godot> --headless --path . res://Scenes/Playtest.tscn -- --a=france --b=germany --sa=Doctrine --sb=Doctrine --runs=20 --seed=1916
+```
+
+Full playtest (baseline and final) is the quick playtest plus these two:
+
+```powershell
+& <godot> --headless --path . res://Scenes/Playtest.tscn -- --a=entente --b=central --sa=Doctrine --sb=Doctrine --runs=20 --seed=1916
+& <godot> --headless --path . res://Scenes/Playtest.tscn -- --a=france --b=germany --matrix --runs=10 --seed=1916
+```
+
+`Doctrine` runs the shipping battle AI. These headless runs measure results and balance only. They cannot show flicker or soldier animation, so the final playtest also includes filmed battles.
+
+### Phase 0: Baseline
+
+Before changing code, run the full playtest and keep the reports. Measure frame time in a rendered battle of 200 or more soldiers, and write down the scene, graphics setting and camera so it can be repeated. Use `over_the_veil_trailer_v2.mp4` as the "before" footage.
 
 ### Phase 1: Stable time and no flicker (causes 9, 10, 11, 12)
 
@@ -89,12 +123,32 @@ Use fixed seeds and pure C#:
 
 Keep the existing tests passing. If a balance test fails because movement is now realistic, report the before and after numbers and tune values. Do not loosen the test just to make it pass.
 
+## Final playtest
+
+After Phase 4 passes its checkpoint:
+
+1. **Simulation:** run the full playtest with the same commands and seed as the baseline. Compare win rates, battle length and losses.
+2. **Performance:** repeat the baseline frame-time measurement with nothing else running. It should be no worse than before; report it if it is.
+3. **Live battle:** open the real battle scene with both sides under AI command, using the playtest command with `--watch` and without `--headless`. Watch at least one battle to the end. Also play a battle with the player attacking and one with the player defending, so the enemy AI is seen in both roles. If you cannot control the game window, say so and leave those two for the user.
+4. **Footage:** film everything in the new build:
+
+   ```powershell
+   .\Tools\Trailer\reshoot.ps1 -OutFile "C:\Game Screenshots\over_the_veil_trench_flow.mp4"
+   ```
+
+   Keep `over_the_veil_trailer_v2.mp4`. The edit refuses footage whose battle results contradict the trailer text. If that happens, adjust the scripted attack plan under normal game rules, never the check. Raw clips stay in `artifacts/trailer/raw`.
+5. **Review:** extract consecutive frames from the assault and sector-capture moments, and look for overlap, sliding feet, snapping, flickering shadows or badges, and men inside trench walls. Compare them with the old trailer. Fix what you find, then repeat the affected checks.
+
 ## Done means
 
 - `dotnet build --nologo -v q` has 0 errors, all tests pass, and the headless smoke test is clean.
-- AI-against-AI playtests (`Scenes/Playtest.tscn`) still finish, and win rates are reported before and after.
-- Frame time in a battle of 200 or more soldiers is measured before and after on the same scene and settings. It should be no worse than before; report it if it is.
-- For Phase 1 and later, film a battle with `Tools/Trailer/reshoot.ps1` (see its README) and check consecutive frames, not just stills. Compare the assault and sector-capture moments with the old trailer. Write to a new file and keep `over_the_veil_trailer_v2.mp4`.
-- Your report says what changed, what you measured, and anything that still looks wrong. Do not call something fixed if you have not seen it in footage.
+- All four phases are committed separately, and the final playtest is complete.
+- `docs/trench_flow_results.md` holds the final report:
+  - the location of the new video
+  - a before-and-after table covering win rates, battle length, losses and frame time
+  - each of the 13 causes marked fixed, partly fixed or not fixed, with the evidence
+  - anything that still looks wrong or was not checked
 
-Start with Phase 1 only.
+Do not call a visual problem fixed unless you have seen it fixed in footage.
+
+Start with Phase 0 and continue through the final playtest.
