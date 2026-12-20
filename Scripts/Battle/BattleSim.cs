@@ -10,6 +10,7 @@ public sealed class BattleSim
     public const float FieldHalfDepth = 45f;
 
     public BattleSetup Setup { get; }
+    public BattleRulesConfig Rules { get; }
     public BattlefieldLayout Layout { get; private set; } = null!;
     public List<SquadState> Squads { get; } = new();
     public List<TrenchSegment> Trenches { get; } = new();
@@ -55,13 +56,14 @@ public sealed class BattleSim
     public BattleSim(BattleSetup setup, bool startPaused = false)
     {
         Setup = setup;
+        Rules = setup.Rules ?? new BattleRulesConfig();
         if (startPaused) SpeedMultiplier = 0f;
         Artillery = new ArtillerySystem(setup.AttackerMunitions, setup.DefenderMunitions, setup.AttackerAlliance, setup.DefenderAlliance);
         if (setup.AttackerAetherBonus > 0f) Aether.Add(setup.AttackerAlliance, setup.AttackerAetherBonus);
         if (setup.DefenderAetherBonus > 0f) Aether.Add(setup.DefenderAlliance, setup.DefenderAetherBonus);
         BuildLayout();
-        SpawnSide(setup.AttackerAlliance, setup.AttackerRegiments, setup.AttackerFatigue);
-        SpawnSide(setup.DefenderAlliance, setup.DefenderRegiments, setup.DefenderFatigue);
+        SpawnSide(setup.AttackerAlliance, setup.AttackerRegiments, setup.AttackerFatigue, isDefender: false);
+        SpawnSide(setup.DefenderAlliance, setup.DefenderRegiments, setup.DefenderFatigue, isDefender: true);
         SeedReserves(setup.AttackerAlliance, setup.AttackerRegiments, setup.AttackerReserves);
         SeedReserves(setup.DefenderAlliance, setup.DefenderRegiments, setup.DefenderReserves);
         Artillery.SyncBatteryStatusTags(this);
@@ -136,6 +138,10 @@ public sealed class BattleSim
                 Reserves.Add(new ReserveEntry($"res_{side}_{i}", side, explicitReserves[i].UnitId, explicitReserves[i].ModelCount));
             return;
         }
+
+        // Default Fixed-Army model: do not synthesize phantom reserves unlinked to campaign armies.
+        if (!Rules.AllowSyntheticReserves)
+            return;
 
         var nonArtillery = specs
             .Select(s => (Spec: s, Def: UnitRoster.Get(s.UnitId)))
@@ -232,12 +238,12 @@ public sealed class BattleSim
         }
 
         foreach (var o in Layout.Objectives)
-            Objectives.Add(new BattleObjective(o.Id, o.Name, o.Position));
+            Objectives.Add(new BattleObjective(o.Id, o.Name, o.Position, o.Kind, Setup.DefenderAlliance));
     }
 
-    private void SpawnSide(Alliance side, IReadOnlyList<BattleRegimentSpec> specs, BattleFatigueTier fatigue = BattleFatigueTier.Fresh)
+    private void SpawnSide(Alliance side, IReadOnlyList<BattleRegimentSpec> specs, BattleFatigueTier fatigue = BattleFatigueTier.Fresh, bool isDefender = false)
     {
-        float baseZ = side == Alliance.Entente ? -32f : 32f;
+        float sideSign = side == Alliance.Entente ? -1f : 1f;
         Vec2 facing = side == Alliance.Entente ? new Vec2(0f, 1f) : new Vec2(0f, -1f);
         int count = specs.Count;
 
@@ -248,13 +254,84 @@ public sealed class BattleSim
             _ => 0f,
         };
 
+        if (isDefender)
+        {
+            // Order defender trenches: front sector trenches first (West, Center, East), then rear/Command/fort trenches.
+            var frontObjs = Objectives.Where(o => o.Kind == ObjectiveKind.FrontSector).ToList();
+            var cmdObj = Objectives.FirstOrDefault(o => o.Kind == ObjectiveKind.CommandTrench);
+            var sideTrenches = Trenches.Where(t => t.Side == side && !t.IsDestroyed).ToList();
+            var orderedTrenches = new List<TrenchSegment>();
+            foreach (var obj in frontObjs)
+            {
+                var nearest = sideTrenches
+                    .Where(t => !orderedTrenches.Contains(t))
+                    .OrderBy(t => t.Center.DistanceTo(obj.Position))
+                    .FirstOrDefault();
+                if (nearest is not null) orderedTrenches.Add(nearest);
+            }
+            if (cmdObj is not null)
+            {
+                var cmdTrench = sideTrenches
+                    .Where(t => !orderedTrenches.Contains(t))
+                    .OrderBy(t => t.Center.DistanceTo(cmdObj.Position))
+                    .FirstOrDefault();
+                if (cmdTrench is not null) orderedTrenches.Add(cmdTrench);
+            }
+            foreach (var t in sideTrenches)
+            {
+                if (!orderedTrenches.Contains(t)) orderedTrenches.Add(t);
+            }
+
+            int trenchIdx = 0;
+            int supportIdx = 0;
+            int artIdx = 0;
+            float rearBaseZ = sideSign * 36f;
+            float supportBaseZ = sideSign * 22f;
+
+            for (int i = 0; i < count; i++)
+            {
+                var spec = specs[i];
+                var def = UnitRoster.Get(spec.UnitId);
+                bool canGarrison = !def.Has(UnitTrait.Artillery) && !def.Has(UnitTrait.Armored) && !def.Has(UnitTrait.ColossusTerror);
+                SquadState sq;
+                if (canGarrison && trenchIdx < orderedTrenches.Count)
+                {
+                    var tr = orderedTrenches[trenchIdx++];
+                    sq = new SquadState($"{side}_{i}", i, side, def, spec.ModelCount, tr.Center, facing)
+                    {
+                        Order = OrderKind.Garrison,
+                        GarrisonTrenchId = tr.Id,
+                        TargetPos = tr.Center,
+                        CurrentCover = CoverState.Trench,
+                    };
+                    tr.OccupantSquadId = sq.Id;
+                }
+                else if (def.Has(UnitTrait.Artillery))
+                {
+                    float x = (artIdx++ - 0.5f) * 14f;
+                    sq = new SquadState($"{side}_{i}", i, side, def, spec.ModelCount, ClampToField(new Vec2(x, rearBaseZ)), facing);
+                }
+                else
+                {
+                    float x = (supportIdx++ - 0.5f) * 14f;
+                    sq = new SquadState($"{side}_{i}", i, side, def, spec.ModelCount, ClampToField(new Vec2(x, supportBaseZ)), facing);
+                }
+                if (!def.IsUnbreakable && moralePenalty > 0f)
+                    sq.Morale = Math.Max(20f, sq.Morale - moralePenalty);
+                Squads.Add(sq);
+            }
+            return;
+        }
+
+        // Attacker staging deployment across No Man's Land
+        float baseZ = sideSign * 26f;
         for (int i = 0; i < count; i++)
         {
             var spec = specs[i];
             var def = UnitRoster.Get(spec.UnitId);
             float spread = (i - (count - 1) * 0.5f) * 12f;
-            float z = baseZ + (def.Has(UnitTrait.Artillery) ? (side == Alliance.Entente ? -6f : 6f) : 0f);
-            var sq = new SquadState($"{side}_{i}", i, side, def, spec.ModelCount, new Vec2(spread, z), facing);
+            float z = baseZ + (def.Has(UnitTrait.Artillery) ? sideSign * 10f : 0f);
+            var sq = new SquadState($"{side}_{i}", i, side, def, spec.ModelCount, ClampToField(new Vec2(spread, z)), facing);
             if (!def.IsUnbreakable && moralePenalty > 0f)
                 sq.Morale = Math.Max(20f, sq.Morale - moralePenalty);
             Squads.Add(sq);

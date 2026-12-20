@@ -68,19 +68,35 @@ public sealed class TrenchSegment
     }
 }
 
+public enum ObjectiveKind { FrontSector, CommandTrench }
+
+public enum ObjectiveCaptureState { Held, Capturing, Contested, Reclaiming }
+
 public sealed class BattleObjective
 {
     public string Id { get; }
     public string Name { get; }
     public Vec2 Position { get; }
+    public ObjectiveKind Kind { get; }
     public Alliance? Controller { get; set; }
-    public float CaptureProgress { get; set; } // -1 (CentralPowers) .. +1 (Entente)
+    public float CaptureProgress { get; set; } // 0 (Defender held) .. 1 (Attacker captured)
+    public ObjectiveCaptureState CaptureState { get; set; } = ObjectiveCaptureState.Held;
+    public bool BreakthroughRefundClaimed { get; set; }
+    public int AttackersInZone { get; set; }
+    public int DefendersInZone { get; set; }
 
-    public BattleObjective(string id, string name, Vec2 position)
+    public BattleObjective(
+        string id,
+        string name,
+        Vec2 position,
+        ObjectiveKind kind = ObjectiveKind.FrontSector,
+        Alliance? initialController = null)
     {
         Id = id;
         Name = name;
         Position = position;
+        Kind = kind;
+        Controller = initialController;
     }
 }
 

@@ -8,7 +8,7 @@ public readonly record struct HillFeature(float X, float Z, float RadiusX, float
 public readonly record struct WoodCluster(float X, float Z, float Radius, int TreeCount, int LogCount);
 public readonly record struct PillboxDef(float X, float Z, float YawRad, float Width, float Depth);
 public readonly record struct WireGap(float X, float Z, float HalfWidth);
-public readonly record struct ObjectiveSpec(string Id, string Name, Vec2 Position);
+public readonly record struct ObjectiveSpec(string Id, string Name, Vec2 Position, ObjectiveKind Kind = ObjectiveKind.FrontSector);
 public readonly record struct TrenchGarrisonSpec(string Id, Alliance Side, Vec2 Center, float HalfWidth);
 
 /// <summary>
@@ -167,6 +167,10 @@ public sealed class BattlefieldLayout
         float wetness = 0f, puddle = 0f, ruinDensity = 1.0f;
         int nmlCraters = 70;
 
+        var defFront = defenderAlliance == Alliance.Entente ? entFront : cpFront;
+        var defRear = defenderAlliance == Alliance.Entente ? entRear : cpRear;
+        string westName = "West Parapet", centerName = "Central Redoubt", eastName = "East Traverse";
+
         switch (arch)
         {
             case BattlefieldArchetype.ContestedRidge:
@@ -178,9 +182,9 @@ public sealed class BattlefieldLayout
                 hills.Add(new HillFeature(25f, 3f, 11f, 6.5f, 2.1f, -0.25f));
                 woods.Add(new WoodCluster(-44f, 4f, 13f, 28, 6));
                 woods.Add(new WoodCluster(44f, -6f, 13f, 28, 6));
-                objectives.Add(new ObjectiveSpec("obj_west", "Chalk Spur", new Vec2(-23f, -2.5f)));
-                objectives.Add(new ObjectiveSpec("obj_center", "Ridge Crest", new Vec2(ridgeX, 0f)));
-                objectives.Add(new ObjectiveSpec("obj_east", "Sunken Ravine", new Vec2(23f, 3.0f)));
+                westName = "Chalk Spur";
+                centerName = "Ridge Crest";
+                eastName = "Sunken Ravine";
                 ruinDensity = 0.7f;
                 nmlCraters = 64;
                 break;
@@ -194,9 +198,9 @@ public sealed class BattlefieldLayout
                 woods.Add(new WoodCluster(-42f, -14f, 12f, 28, 6));
                 woods.Add(new WoodCluster(42f, 12f, 12f, 28, 6));
                 woods.Add(new WoodCluster(-3f, -1f, 5.5f, 12, 5));
-                objectives.Add(new ObjectiveSpec("obj_west", "Delville Copse", new Vec2(-22f, 1.2f)));
-                objectives.Add(new ObjectiveSpec("obj_center", "Shattered Glade", new Vec2(0f, -1.8f)));
-                objectives.Add(new ObjectiveSpec("obj_east", "Timber Strongpoint", new Vec2(22f, 2.0f)));
+                westName = "Delville Copse";
+                centerName = "Shattered Glade";
+                eastName = "Timber Strongpoint";
                 ruinDensity = 0.6f;
                 nmlCraters = 58;
                 break;
@@ -208,9 +212,9 @@ public sealed class BattlefieldLayout
                 hills.Add(new HillFeature(12f, 0f, 3.8f, 14f, 0.85f, -0.14f));
                 woods.Add(new WoodCluster(-45f, 2f, 11f, 16, 5));
                 woods.Add(new WoodCluster(45f, -4f, 11f, 16, 5));
-                objectives.Add(new ObjectiveSpec("obj_west", "Drowned Crater", new Vec2(-21f, 2.5f)));
-                objectives.Add(new ObjectiveSpec("obj_center", "Duckboard Causeway", new Vec2(0f, 0.8f)));
-                objectives.Add(new ObjectiveSpec("obj_east", "Bog Redoubt", new Vec2(21f, -2.5f)));
+                westName = "Drowned Crater";
+                centerName = "Duckboard Causeway";
+                eastName = "Bog Redoubt";
                 wetness = 1.45f;
                 puddle = 0.42f;
                 ruinDensity = 0.8f;
@@ -232,21 +236,27 @@ public sealed class BattlefieldLayout
                     pillboxes.Add(new PillboxDef(10f, defZ * 0.8f, defenderAlliance == Alliance.Entente ? 0f : MathF.PI, 4.0f, 2.8f));
                 woods.Add(new WoodCluster(-46f, 0f, 11f, 18, 5));
                 woods.Add(new WoodCluster(46f, 0f, 11f, 18, 5));
-                objectives.Add(new ObjectiveSpec("obj_west", "West Blockhouse", new Vec2(-21f, 3.2f)));
-                objectives.Add(new ObjectiveSpec("obj_center", "Sunken Road", new Vec2(0f, 0f)));
-                objectives.Add(new ObjectiveSpec("obj_east", "Concrete Redoubt", new Vec2(21f, -3.2f)));
+                westName = "West Blockhouse";
+                centerName = "Sunken Road";
+                eastName = "Concrete Redoubt";
                 ruinDensity = 1.9f;
                 nmlCraters = 78;
                 break;
             }
         }
 
+        // Asymmetric trench warfare objectives: 3 Front Trench Sectors + 1 Rear Command Trench
+        objectives.Add(new ObjectiveSpec("obj_west", westName, new Vec2(-22f, defFront.CenterZ(-22f)), ObjectiveKind.FrontSector));
+        objectives.Add(new ObjectiveSpec("obj_center", centerName, new Vec2(0f, defFront.CenterZ(0f)), ObjectiveKind.FrontSector));
+        objectives.Add(new ObjectiveSpec("obj_east", eastName, new Vec2(22f, defFront.CenterZ(22f)), ObjectiveKind.FrontSector));
+        objectives.Add(new ObjectiveSpec("obj_command", "Command Trench", new Vec2(0f, defRear.CenterZ(0f)), ObjectiveKind.CommandTrench));
+
         // Build seeded craters clear of all fire trenches
         var craters = new List<TerrainField.Crater>();
         if (arch == BattlefieldArchetype.ShellHoleBog)
             craters.Add(new TerrainField.Crater(-21f, 2.5f, 4.8f, 1.35f));
         else
-            craters.Add(new TerrainField.Crater(objectives[0].Position.X - 1.5f, objectives[0].Position.Z + 2.8f, 4.1f, 1.15f));
+            craters.Add(new TerrainField.Crater(-12f, 0f, 4.1f, 1.15f));
 
         bool ClearOfFireTrenches(float x, float z, float r)
         {
