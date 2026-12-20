@@ -47,7 +47,7 @@ public static class VerifyShotsRunner
         {
             if (game.Campaign is not null)
                 campaignView.Refresh(game.Campaign, "ent_1");
-            campaignView.SetCameraView(new Vector3(-2f, 0f, -1f), 62f);
+            campaignView.SetCameraView(new Vector3(-5.5f, 0f, -1.0f), 76f);
             await game.WaitFrames(15);
         }
         game.SaveShot(Path.Combine(outDir, "campaign_map.png"));

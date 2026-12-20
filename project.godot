@@ -31,7 +31,6 @@ project/assembly_name="OverTheVeil"
 
 [rendering]
 
-renderer/rendering_method="forward_plus"
 lights_and_shadows/directional_shadow/size=8192
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
 textures/default_filters/anisotropic_filtering_level=3

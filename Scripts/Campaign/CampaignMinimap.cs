@@ -103,7 +103,7 @@ public partial class CampaignMinimap : Control
         }
 
         var camP = ToMap(_cam.Focus.X, _cam.Focus.Z);
-        float boxW = Math.Clamp(_cam.Zoom * 1.15f, 16f, 90f);
+        float boxW = Math.Clamp(_cam.Zoom * 0.78f, 14f, 96f);
         float boxH = boxW * 0.62f;
         DrawRect(new Rect2(camP - new Vector2(boxW * 0.5f, boxH * 0.5f), new Vector2(boxW, boxH)), Colors.White, false, 1.3f);
     }

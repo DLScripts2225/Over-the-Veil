@@ -59,12 +59,20 @@ public partial class CampaignRailAndFrontBuilder : Node3D
         AddChild(_frontRoot);
     }
 
-    public void BuildRailroads()
+    public void BuildRailroads(Func<float, float, float> sampleSurfaceY)
     {
         foreach (Node c in _railRoot.GetChildren()) c.QueueFree();
 
+        var ballastTransforms = new List<Transform3D>();
         var tieTransforms = new List<Transform3D>();
         var railTransforms = new List<Transform3D>();
+
+        static float PlinthRadius(CityDef c) => c.Tier switch
+        {
+            SettlementTier.Capital => 0.72f,
+            SettlementTier.MajorCity => 0.56f,
+            _ => 0.42f,
+        };
 
         foreach (var (aId, bId) in EuropeMapData.RoadLinks)
         {
@@ -74,19 +82,29 @@ public partial class CampaignRailAndFrontBuilder : Node3D
             float mz = (a.Z + b.Z) * 0.5f;
             if (a.IsPort && b.IsPort && !EuropeMapData.IsLand(mx, mz)) continue;
 
-            var start = new Vector2(a.X, a.Z);
-            var end = new Vector2(b.X, b.Z);
+            var startFull = new Vector2(a.X, a.Z);
+            var endFull = new Vector2(b.X, b.Z);
+            float fullDist = startFull.DistanceTo(endFull);
+            if (fullDist < 0.5f) continue;
+
+            var dir2 = (endFull - startFull) / fullDist;
+            float trimA = PlinthRadius(a) * 0.90f;
+            float trimB = PlinthRadius(b) * 0.90f;
+            if (trimA + trimB >= fullDist - 0.15f) continue;
+
+            var start = startFull + dir2 * trimA;
+            var end = endFull - dir2 * trimB;
             float dist = start.DistanceTo(end);
-            int steps = Math.Max(6, (int)(dist / 0.36f));
+            int steps = Math.Max(6, (int)MathF.Ceiling(dist / 0.24f));
 
-            var perp = new Vector2(-(end.Y - start.Y), end.X - start.X).Normalized();
-            float curveAmp = MathF.Min(0.42f, dist * 0.05f) * (((aId.GetHashCode() ^ bId.GetHashCode()) & 1) == 0 ? 1f : -1f);
+            var perp = new Vector2(-dir2.Y, dir2.X);
+            float curveAmp = MathF.Min(0.36f, dist * 0.045f) * (((aId.GetHashCode() ^ bId.GetHashCode()) & 1) == 0 ? 1f : -1f);
 
-            Vector3 prev = SampleRailPoint(start, end, perp, curveAmp, 0f);
+            Vector3 prev = SampleRailPoint(start, end, perp, curveAmp, 0f, sampleSurfaceY);
             for (int i = 1; i <= steps; i++)
             {
                 float t = (float)i / steps;
-                Vector3 cur = SampleRailPoint(start, end, perp, curveAmp, t);
+                Vector3 cur = SampleRailPoint(start, end, perp, curveAmp, t, sampleSurfaceY);
                 if (!EuropeMapData.IsLand(cur.X, cur.Z))
                 {
                     prev = cur;
@@ -98,21 +116,57 @@ public partial class CampaignRailAndFrontBuilder : Node3D
                 if (segLen > 0.02f)
                 {
                     Vector3 fwd = seg / segLen;
-                    Vector3 side = fwd.Cross(Vector3.Up).Normalized();
-                    Vector3 up = side.Cross(fwd).Normalized();
-                    var basis = new Basis(side, up, fwd);
                     Vector3 mid = (prev + cur) * 0.5f;
 
+                    // Orient track basis to local mesh normal via finite differences
+                    const float nEps = 0.18f;
+                    float hx = sampleSurfaceY(mid.X + nEps, mid.Z) - sampleSurfaceY(mid.X - nEps, mid.Z);
+                    float hz = sampleSurfaceY(mid.X, mid.Z + nEps) - sampleSurfaceY(mid.X, mid.Z - nEps);
+                    Vector3 surfN = new Vector3(-hx, 2f * nEps, -hz).Normalized();
+                    Vector3 side = surfN.Cross(fwd);
+                    if (side.LengthSquared() < 1e-4f) side = Vector3.Up.Cross(fwd);
+                    side = side.Normalized();
+                    Vector3 up = fwd.Cross(side).Normalized();
+                    var basis = new Basis(side, up, fwd);
+
+                    float surfaceY = MathF.Max(sampleSurfaceY(mid.X, mid.Z),
+                        MathF.Max(sampleSurfaceY(mid.X + side.X * 0.11f, mid.Z + side.Z * 0.11f),
+                                  sampleSurfaceY(mid.X - side.X * 0.11f, mid.Z - side.Z * 0.11f)));
+                    var anchor = new Vector3(mid.X, surfaceY, mid.Z);
+
+                    // Gravel ballast bed
+                    var ballastBasis = basis.Scaled(new Vector3(1f, 1f, segLen * 1.12f));
+                    ballastTransforms.Add(new Transform3D(ballastBasis, anchor + up * 0.022f));
+
                     // Wooden railroad tie
-                    tieTransforms.Add(new Transform3D(basis, mid - new Vector3(0f, 0.008f, 0f)));
+                    tieTransforms.Add(new Transform3D(basis, anchor + up * 0.036f));
 
                     // Parallel steel rails (left + right)
-                    var railBasis = basis.Scaled(new Vector3(1f, 1f, segLen * 1.06f));
-                    railTransforms.Add(new Transform3D(railBasis, mid + side * 0.052f + up * 0.012f));
-                    railTransforms.Add(new Transform3D(railBasis, mid - side * 0.052f + up * 0.012f));
+                    var railBasis = basis.Scaled(new Vector3(1f, 1f, segLen * 1.08f));
+                    railTransforms.Add(new Transform3D(railBasis, anchor + side * 0.052f + up * 0.056f));
+                    railTransforms.Add(new Transform3D(railBasis, anchor - side * 0.052f + up * 0.056f));
                 }
                 prev = cur;
             }
+        }
+
+        if (ballastTransforms.Count > 0)
+        {
+            var ballastMm = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                Mesh = new BoxMesh { Size = new Vector3(0.22f, 0.018f, 1.0f) },
+                InstanceCount = ballastTransforms.Count,
+            };
+            for (int i = 0; i < ballastTransforms.Count; i++)
+                ballastMm.SetInstanceTransform(i, ballastTransforms[i]);
+            _railRoot.AddChild(new MultiMeshInstance3D
+            {
+                Name = "RailBallast",
+                Multimesh = ballastMm,
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.38f, 0.34f, 0.27f), Roughness = 0.90f },
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
         }
 
         if (tieTransforms.Count > 0)
@@ -129,7 +183,7 @@ public partial class CampaignRailAndFrontBuilder : Node3D
             {
                 Name = "RailTies",
                 Multimesh = tieMm,
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.24f, 0.17f, 0.11f), Roughness = 0.90f },
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.36f, 0.27f, 0.18f), Roughness = 0.86f },
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             });
         }
@@ -139,7 +193,7 @@ public partial class CampaignRailAndFrontBuilder : Node3D
             var railMm = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                Mesh = new BoxMesh { Size = new Vector3(0.022f, 0.022f, 1.0f) },
+                Mesh = new BoxMesh { Size = new Vector3(0.024f, 0.024f, 1.0f) },
                 InstanceCount = railTransforms.Count,
             };
             for (int i = 0; i < railTransforms.Count; i++)
@@ -154,7 +208,7 @@ public partial class CampaignRailAndFrontBuilder : Node3D
         }
     }
 
-    public void RefreshFronts(CampaignSim sim)
+    public void RefreshFronts(CampaignSim sim, Func<float, float, float> sampleSurfaceY)
     {
         foreach (Node c in _frontRoot.GetChildren()) c.QueueFree();
         _mistShader ??= new Shader { Code = FrontMistShaderCode };
@@ -174,13 +228,13 @@ public partial class CampaignRailAndFrontBuilder : Node3D
             float mz = (a.Z + b.Z) * 0.5f;
             if (!EuropeMapData.IsLand(mx, mz)) continue;
 
-            float my = EuropeMapData.SampleHeight(mx, mz);
+            float my = sampleSurfaceY(mx, mz);
             float yaw = MathF.Atan2(b.X - a.X, b.Z - a.Z) + MathF.PI * 0.5f;
 
             var node = new Node3D
             {
                 Name = $"Front_{aId}_{bId}",
-                Position = new Vector3(mx, my + 0.14f, mz),
+                Position = new Vector3(mx, my + 0.18f, mz),
                 Rotation = new Vector3(0f, yaw, 0f),
             };
             _frontRoot.AddChild(node);
@@ -279,10 +333,10 @@ public partial class CampaignRailAndFrontBuilder : Node3D
         };
     }
 
-    private static Vector3 SampleRailPoint(Vector2 start, Vector2 end, Vector2 perp, float curveAmp, float t)
+    private static Vector3 SampleRailPoint(Vector2 start, Vector2 end, Vector2 perp, float curveAmp, float t, Func<float, float, float> sampleSurfaceY)
     {
         Vector2 p = start.Lerp(end, t) + perp * (MathF.Sin(t * MathF.PI) * curveAmp);
-        float y = EuropeMapData.SampleHeight(p.X, p.Y) + 0.042f;
+        float y = sampleSurfaceY(p.X, p.Y) + 0.036f;
         return new Vector3(p.X, y, p.Y);
     }
 }

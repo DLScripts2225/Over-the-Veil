@@ -56,17 +56,52 @@ public sealed class CampaignPersistenceTests
     }
 
     [Fact]
-    public void Campaign_DetectsVictoryWhenTwentyCitiesHeld()
+    public void Campaign_DetectsVictoryWhen75PercentEnemyStartingCitiesCaptured_Entente()
     {
         var state = new GameState();
         state.StartNewCampaign(Alliance.Entente);
         var sim = new CampaignSim(state);
 
-        foreach (var c in sim.Provinces.Cities.Take(CampaignSim.CitiesToWin))
+        // Turn 1 starting state should never trigger immediate victory
+        sim.CheckCampaignVictory();
+        Assert.False(sim.IsCampaignOver);
+
+        int need = CampaignSim.EnemyCitiesRequiredToWin(Alliance.Entente);
+        var cpCities = sim.Provinces.Cities
+            .Where(c => FactionInfo.AllianceOf(c.Def.DefaultFaction) == Alliance.CentralPowers)
+            .ToList();
+
+        foreach (var c in cpCities.Take(need - 1))
             c.OwnerFaction = CampaignFaction.France;
         sim.CheckCampaignVictory();
+        Assert.False(sim.IsCampaignOver);
 
+        cpCities[need - 1].OwnerFaction = CampaignFaction.France;
+        sim.CheckCampaignVictory();
         Assert.True(sim.IsCampaignOver);
         Assert.Equal(Alliance.Entente, sim.Winner);
+    }
+
+    [Fact]
+    public void Campaign_DetectsVictoryWhen75PercentEnemyStartingCitiesCaptured_CentralPowers()
+    {
+        var state = new GameState();
+        state.StartNewCampaign(Alliance.CentralPowers);
+        var sim = new CampaignSim(state);
+
+        int need = CampaignSim.EnemyCitiesRequiredToWin(Alliance.CentralPowers);
+        var entCities = sim.Provinces.Cities
+            .Where(c => FactionInfo.AllianceOf(c.Def.DefaultFaction) == Alliance.Entente)
+            .ToList();
+
+        foreach (var c in entCities.Take(need - 1))
+            c.OwnerFaction = CampaignFaction.Germany;
+        sim.CheckCampaignVictory();
+        Assert.False(sim.IsCampaignOver);
+
+        entCities[need - 1].OwnerFaction = CampaignFaction.Germany;
+        sim.CheckCampaignVictory();
+        Assert.True(sim.IsCampaignOver);
+        Assert.Equal(Alliance.CentralPowers, sim.Winner);
     }
 }

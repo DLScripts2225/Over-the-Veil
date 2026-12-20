@@ -14,8 +14,17 @@ public sealed record PendingClash(
 /// <summary>Pure C# turn-based campaign simulation over 1914 Europe.</summary>
 public sealed class CampaignSim
 {
-    public const int CitiesToWin = 25;
+    public const float EnemyCitiesCaptureFraction = 0.75f;
     public const int MaxTurns = 40;
+
+    public static int EnemyStartingCityCount(Alliance side) =>
+        EuropeMapData.Cities.Count(c => FactionInfo.AllianceOf(c.DefaultFaction) != side);
+
+    public static int EnemyCitiesRequiredToWin(Alliance side) =>
+        (int)MathF.Ceiling(EnemyStartingCityCount(side) * EnemyCitiesCaptureFraction);
+
+    public int EnemyStartingCitiesCapturedBy(Alliance side) =>
+        Provinces.Cities.Count(c => FactionInfo.AllianceOf(c.Def.DefaultFaction) != side && c.OwnerAlliance == side);
     public const float ZoneOfControlRadius = 2.6f;
     public const float CitySnapRadius = 1.75f;
 
@@ -502,15 +511,19 @@ public sealed class CampaignSim
         if (IsCampaignOver) return;
         int entCities = Provinces.Cities.Count(c => c.OwnerAlliance == Alliance.Entente);
         int cpCities = Provinces.Cities.Count(c => c.OwnerAlliance == Alliance.CentralPowers);
+        int entCaptured = EnemyStartingCitiesCapturedBy(Alliance.Entente);
+        int cpCaptured = EnemyStartingCitiesCapturedBy(Alliance.CentralPowers);
+        int entNeed = EnemyCitiesRequiredToWin(Alliance.Entente);
+        int cpNeed = EnemyCitiesRequiredToWin(Alliance.CentralPowers);
         int entArmies = Armies.Count(a => a.Owner == Alliance.Entente);
         int cpArmies = Armies.Count(a => a.Owner == Alliance.CentralPowers);
 
-        if (entCities >= CitiesToWin || (cpCities == 0 && cpArmies == 0))
+        if (entCaptured >= entNeed || (cpCities == 0 && cpArmies == 0))
         {
             IsCampaignOver = true;
             Winner = Alliance.Entente;
         }
-        else if (cpCities >= CitiesToWin || (entCities == 0 && entArmies == 0))
+        else if (cpCaptured >= cpNeed || (entCities == 0 && entArmies == 0))
         {
             IsCampaignOver = true;
             Winner = Alliance.CentralPowers;
@@ -518,7 +531,11 @@ public sealed class CampaignSim
         else if (_state.Turn >= MaxTurns)
         {
             IsCampaignOver = true;
-            Winner = entCities >= cpCities ? Alliance.Entente : Alliance.CentralPowers;
+            float entFrac = entCaptured / (float)Math.Max(1, EnemyStartingCityCount(Alliance.Entente));
+            float cpFrac = cpCaptured / (float)Math.Max(1, EnemyStartingCityCount(Alliance.CentralPowers));
+            Winner = entFrac > cpFrac || (MathF.Abs(entFrac - cpFrac) < 1e-4f && entCities >= cpCities)
+                ? Alliance.Entente
+                : Alliance.CentralPowers;
         }
     }
 

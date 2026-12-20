@@ -9,8 +9,8 @@ namespace OverTheVeil.Campaign;
 /// </summary>
 public partial class CampaignCameraController : Node3D
 {
-    public const float MinZoom = 12f;
-    public const float MaxZoom = 72f;
+    public const float MinZoom = 18f;
+    public const float MaxZoom = 104f;
 
     public Camera3D Camera { get; private set; } = null!;
     public Vector3 Focus => _focus;
@@ -23,17 +23,17 @@ public partial class CampaignCameraController : Node3D
 
     public event Action<float>? BlendChanged;
 
-    private Vector3 _focus = new(-5f, 0f, -1f);
-    private Vector3 _targetFocus = new(-5f, 0f, -1f);
-    private float _zoom = 34f;
-    private float _targetZoom = 34f;
+    private Vector3 _focus = new(-4.5f, 0f, -1.5f);
+    private Vector3 _targetFocus = new(-4.5f, 0f, -1.5f);
+    private float _zoom = 56f;
+    private float _targetZoom = 56f;
     private float _yawDeg = 0f;
     private float _targetYawDeg = 0f;
     private bool _middleOrbit;
 
     public override void _Ready()
     {
-        Camera = new Camera3D { Fov = 44f, Far = 240f };
+        Camera = new Camera3D { Fov = 30f, Far = 320f };
         AddChild(Camera);
         ApplyImmediate();
     }
@@ -121,7 +121,7 @@ public partial class CampaignCameraController : Node3D
     private void ApplyImmediate()
     {
         float norm = Math.Clamp((_zoom - MinZoom) / (MaxZoom - MinZoom), 0f, 1f);
-        float pitchDeg = Mathf.Lerp(32f, 83f, Mathf.SmoothStep(0f, 1f, norm));
+        float pitchDeg = Mathf.Lerp(38f, 78f, Mathf.SmoothStep(0f, 1f, norm));
         float pitch = Mathf.DegToRad(pitchDeg);
         float yaw = Mathf.DegToRad(_yawDeg);
 

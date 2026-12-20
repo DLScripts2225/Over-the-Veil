@@ -741,6 +741,8 @@ public partial class CampaignScreen : Node3D
         var player = GameStateNode.Instance.State.PlayerAlliance;
         bool won = _sim.Winner == player;
         int held = _sim.Provinces.Cities.Count(c => c.OwnerAlliance == player);
+        int captured = _sim.EnemyStartingCitiesCapturedBy(player);
+        int required = CampaignSim.EnemyCitiesRequiredToWin(player);
         int regs = _sim.Armies.Where(a => a.Owner == player).Sum(a => a.Regiments.Count);
         int models = _sim.Armies.Where(a => a.Owner == player).Sum(a => a.TotalModels);
 
@@ -749,6 +751,7 @@ public partial class CampaignScreen : Node3D
             $"Alliance: {NationInfo.DisplayName(player)}\n" +
             $"Turns Elapsed: {GameStateNode.Instance.State.Turn}\n" +
             $"Cities Held: {held} / {_sim.Provinces.Cities.Count}\n" +
+            $"Enemy Cities Captured: {captured} / {required}\n" +
             $"Battles Won: {_sim.BattlesWonByPlayer} / {_sim.BattlesFought}\n" +
             $"Surviving Forces: {regs} regiments ({models} soldiers)";
     }

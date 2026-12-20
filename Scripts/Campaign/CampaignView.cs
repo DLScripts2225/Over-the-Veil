@@ -52,7 +52,7 @@ public partial class CampaignView : Node3D
 
         _railFronts = new CampaignRailAndFrontBuilder { Name = "RailAndFronts" };
         _overlayRoot.AddChild(_railFronts);
-        _railFronts.BuildRailroads();
+        _railFronts.BuildRailroads(Terrain.SampleMeshHeight);
 
         CameraController = new CampaignCameraController { Name = "CampaignCamera" };
         CameraController.BlendChanged += OnBlendChanged;
@@ -66,37 +66,37 @@ public partial class CampaignView : Node3D
     {
         var q = GraphicsSettings.CurrentConfig;
 
-        // Warm war-room directional key light (low NW-ish angle carves Alps & river valleys)
+        // Warm golden-hour directional key light (low 26° NW-W angle casts soft elongated mountain shadows)
         var sun = new DirectionalLight3D
         {
-            RotationDegrees = new Vector3(-42f, 36f, 0f),
-            LightEnergy = 1.38f,
-            LightColor = new Color(1.0f, 0.92f, 0.78f),
+            RotationDegrees = new Vector3(-26f, 44f, 0f),
+            LightEnergy = 1.72f,
+            LightColor = new Color(1.0f, 0.89f, 0.72f),
             ShadowEnabled = q.ShadowSplits > 0,
-            ShadowBias = 0.04f,
-            ShadowNormalBias = 1.2f,
+            ShadowBias = 0.03f,
+            ShadowNormalBias = 1.0f,
             DirectionalShadowMode = q.ShadowSplits >= 4
                 ? DirectionalLight3D.ShadowMode.Parallel4Splits
                 : (q.ShadowSplits >= 2 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Orthogonal),
-            DirectionalShadowMaxDistance = q.ShadowMaxDistance,
+            DirectionalShadowMaxDistance = MathF.Max(150f, q.ShadowMaxDistance),
         };
         AddChild(sun);
 
-        // Cool overcast slate rim/fill so shadows remain readable and water catches cool reflections
+        // Cool atmospheric sky fill so elongated shadows stay rich and legible
         var fill = new DirectionalLight3D
         {
             RotationDegrees = new Vector3(-30f, -135f, 0f),
-            LightEnergy = 0.28f,
-            LightColor = new Color(0.66f, 0.76f, 0.90f),
+            LightEnergy = 0.34f,
+            LightColor = new Color(0.58f, 0.72f, 0.92f),
             ShadowEnabled = false,
         };
         AddChild(fill);
 
-        // Overcast war-room sky IBL so brass rings, oceans, and recessed rivers reflect naturally
+        // Atmospheric sky IBL so gold plinths, oceans, and rivers catch warm/cool reflections
         var skyMat = new ProceduralSkyMaterial
         {
-            SkyTopColor = new Color(0.30f, 0.36f, 0.44f),
-            SkyHorizonColor = new Color(0.56f, 0.60f, 0.64f),
+            SkyTopColor = new Color(0.20f, 0.29f, 0.42f),
+            SkyHorizonColor = new Color(0.44f, 0.50f, 0.58f),
             GroundBottomColor = new Color(0.14f, 0.14f, 0.13f),
             GroundHorizonColor = new Color(0.38f, 0.38f, 0.36f),
             SunAngleMax = 28f,
@@ -110,7 +110,7 @@ public partial class CampaignView : Node3D
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             AmbientLightSkyContribution = 0.85f,
-            AmbientLightEnergy = 0.68f,
+            AmbientLightEnergy = 0.62f,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
             TonemapExposure = 1.02f,
             SsaoEnabled = q.SsaoEnabled,
@@ -122,7 +122,8 @@ public partial class CampaignView : Node3D
             GlowIntensity = 0.45f,
             GlowStrength = 0.85f,
             AdjustmentEnabled = true,
-            AdjustmentContrast = 1.06f,
+            AdjustmentContrast = 1.14f,
+            AdjustmentSaturation = 1.12f,
         };
         AddChild(new WorldEnvironment { Environment = env });
     }
@@ -130,8 +131,8 @@ public partial class CampaignView : Node3D
     private void OnBlendChanged(float blend)
     {
         Terrain.SetStrategicBlend(blend);
-        float clusterScale = Mathf.Lerp(1.0f, 0.66f, Mathf.SmoothStep(0.30f, 0.95f, blend));
-        float labelBoost = Mathf.Lerp(1.0f, 1.22f, Mathf.SmoothStep(0.35f, 0.85f, blend));
+        float clusterScale = Mathf.Lerp(1.0f, 0.96f, Mathf.SmoothStep(0.30f, 0.95f, blend));
+        float labelBoost = Mathf.Lerp(1.0f, 1.32f, Mathf.SmoothStep(0.35f, 0.85f, blend));
         foreach (var (_, _, model, label, tier) in _cityVisuals)
         {
             model.Scale = Vector3.One * clusterScale;
@@ -205,19 +206,35 @@ public partial class CampaignView : Node3D
 
         foreach (var city in EuropeMapData.Cities)
         {
-            float y = EuropeMapData.SampleHeight(city.X, city.Z);
-            var root = new Node3D { Position = new Vector3(city.X, y, city.Z), Name = $"City_{city.Id}" };
+            float plinthR = city.Tier switch
+            {
+                SettlementTier.Capital => 0.72f,
+                SettlementTier.MajorCity => 0.56f,
+                _ => 0.42f,
+            };
+            float minY = Terrain.SampleMeshHeight(city.X, city.Z);
+            float maxY = minY;
+            for (int i = 0; i < 8; i++)
+            {
+                float ang = i * (MathF.Tau / 8f);
+                float sy = Terrain.SampleMeshHeight(city.X + MathF.Cos(ang) * plinthR, city.Z + MathF.Sin(ang) * plinthR);
+                if (sy < minY) minY = sy;
+                if (sy > maxY) maxY = sy;
+            }
+            float skirtDepth = MathF.Max(0.14f, (maxY - minY) + 0.14f);
+
+            var root = new Node3D { Position = new Vector3(city.X, maxY + 0.035f, city.Z), Name = $"City_{city.Id}" };
             _citiesRoot.AddChild(root);
 
             var faction = cityOwners[city.Id];
-            var model = CampaignCityClusters.BuildCity(city, faction);
+            var model = CampaignCityClusters.BuildCity(city, faction, skirtDepth);
             root.AddChild(model);
 
             var label = new Label3D
             {
                 Text = city.Tier == SettlementTier.Capital ? $"★ {city.Name}" : city.Name,
                 Font = WarRoomTheme.Serif(city.Tier == SettlementTier.Capital),
-                Position = new Vector3(0f, city.Tier == SettlementTier.Town ? 0.88f : 1.04f, 0.94f),
+                Position = new Vector3(0f, city.Tier == SettlementTier.Town ? 0.78f : 0.96f, plinthR + 0.36f),
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
                 FontSize = city.Tier switch
                 {
@@ -228,12 +245,17 @@ public partial class CampaignView : Node3D
                 PixelSize = 0.013f,
                 Modulate = city.Tier switch
                 {
-                    SettlementTier.Capital => new Color(1.0f, 0.93f, 0.74f),
-                    SettlementTier.MajorCity => new Color(0.93f, 0.89f, 0.79f),
-                    _ => new Color(0.84f, 0.80f, 0.70f),
+                    SettlementTier.Capital => new Color(1.0f, 0.94f, 0.76f),
+                    SettlementTier.MajorCity => new Color(0.96f, 0.93f, 0.85f),
+                    _ => new Color(0.88f, 0.85f, 0.77f),
                 },
-                OutlineModulate = new Color(0.08f, 0.06f, 0.05f, 0.95f),
-                OutlineSize = city.Tier == SettlementTier.Town ? 6 : 8,
+                OutlineModulate = new Color(0.04f, 0.03f, 0.02f, 0.98f),
+                OutlineSize = city.Tier switch
+                {
+                    SettlementTier.Capital => 11,
+                    SettlementTier.MajorCity => 9,
+                    _ => 8,
+                },
             };
             root.AddChild(label);
             _cityVisuals.Add((city.Id, root, model, label, city.Tier));
@@ -253,8 +275,8 @@ public partial class CampaignView : Node3D
         foreach (var army in sim.Armies)
         {
             var (ax, az) = ResolveArmyCoords(sim, army);
-            float y = EuropeMapData.SampleHeight(ax, az);
-            var basePos = new Vector3(ax, y + 0.01f, az);
+            float y = Terrain.SampleMeshHeight(ax, az);
+            var basePos = new Vector3(ax, y + 0.035f, az);
             var root = new Node3D { Position = basePos, Name = $"Army_{army.Id}" };
             _armiesRoot.AddChild(root);
 
@@ -345,7 +367,7 @@ public partial class CampaignView : Node3D
             _armyVisuals.Add((army.Id, root, basePos, army.Id.GetHashCode() * 0.1f, false));
         }
 
-        _railFronts.RefreshFronts(sim);
+        _railFronts.RefreshFronts(sim, Terrain.SampleMeshHeight);
         OnBlendChanged(CameraController.StrategicBlend);
     }
 
