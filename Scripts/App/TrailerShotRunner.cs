@@ -140,7 +140,9 @@ public static class TrailerShotRunner
 
         // 2. Hero close-ups with the interface hidden.
         sim.SpeedMultiplier = 1f;
-        sim.AiOverride = Commanders(side, defenderSpells: false);
+        var commanders = Commanders(side, defenderSpells: false);
+        sim.AiOverride = commanders;
+        var advanceGoals = mine.ToDictionary(s => s.Id, s => s.TargetPos);
         SetHud(battle, false);
         await game.WaitFrames(20);
         foreach (var id in heroes)
@@ -151,7 +153,20 @@ public static class TrailerShotRunner
             // Infantry stand among shelters and wire: film them steeply, from the side away from the golem.
             bool crowded = id is "de_ironhex" or "ah_muddead";
             float pitch = crowded ? 36f : 18f, turn = crowded ? -1f : 1f;
+            // The Mark IV would halt to shoot at whatever is in range; for its close-up it keeps rolling over the trenches.
+            bool keepRolling = id == "gb_markiv";
+            if (keepRolling)
+            {
+                var goal = advanceGoals[sq.Id];
+                if (sq.Order != OrderKind.Assault) sim.IssueAssault(sq.Id, goal);
+                sim.AiOverride = (s, dt) =>
+                {
+                    commanders(s, dt);
+                    if (sq.IsAlive && sq.Order != OrderKind.Assault) s.IssueAssault(sq.Id, goal);
+                };
+            }
             await Film(game, $"hero_{id}", 90, t => cam.SetView(Ground(sq, 1.3f), Mathf.Lerp(12f, 8.5f, t), pitch, yaw + turn * Mathf.Lerp(48f, 18f, t)));
+            if (keepRolling) sim.AiOverride = commanders;
         }
         SetHud(battle, true);
         battle.SelectSquads(mine.Select(s => s.Id));
