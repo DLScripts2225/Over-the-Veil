@@ -4,6 +4,8 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
+#include "res://Assets/Shaders/soldier_anim.gdshaderinc"
+
 uniform vec3 wool_color : source_color = vec3(0.42, 0.52, 0.62);
 uniform vec3 mud_color : source_color = vec3(0.27, 0.21, 0.15);
 uniform vec3 wet_mud_color : source_color = vec3(0.12, 0.095, 0.07);
@@ -39,6 +41,7 @@ float vnoise(vec3 x) {
 void vertex() {
 	obj_pos = VERTEX;
 	inst_seed = hash1(float(INSTANCE_ID) + 1.0);
+	apply_soldier_anim(VERTEX, NORMAL, INSTANCE_CUSTOM);
 }
 
 void fragment() {

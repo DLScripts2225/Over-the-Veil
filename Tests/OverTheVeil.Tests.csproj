@@ -37,6 +37,7 @@
     <Compile Include="..\Scripts\Battle\TerrainField.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\TerrainMovement.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\FormationLayout.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\SoldierLocomotion.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\SquadSlotPlanner.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattlePathfinder.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattleClock.cs" LinkBase="Battle" />

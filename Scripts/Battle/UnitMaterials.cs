@@ -79,6 +79,41 @@ public static class UnitMaterials
     public static StandardMaterial3D Plain(Color c, float rough, float metal = 0f) =>
         Cached($"plain{c.ToHtml()}{rough}{metal}", () => MeshPartBuilder.Mat(c, rough, metal));
 
+    private static readonly Dictionary<Material, Material> AnimPartCache = new();
+    private static readonly Dictionary<Mesh, Mesh> AnimMeshCache = new();
+
+    /// <summary>
+    /// Clones an infantry ArrayMesh surface table so StandardMaterial3D parts (helmet, rifle, hands, kit)
+    /// use soldier_part.gdshader and animate in lockstep with uniform_wool.gdshader via INSTANCE_CUSTOM.
+    /// </summary>
+    public static Mesh AnimatedInfantryMesh(Mesh source)
+    {
+        if (source is not ArrayMesh am) return source;
+        if (AnimMeshCache.TryGetValue(source, out var cached)) return cached;
+        var partShader = GD.Load<Shader>("res://Assets/Shaders/soldier_part.gdshader");
+        var clone = (ArrayMesh)am.Duplicate(false);
+        int surfCount = clone.GetSurfaceCount();
+        for (int s = 0; s < surfCount; s++)
+        {
+            var mat = clone.SurfaceGetMaterial(s);
+            if (mat is not StandardMaterial3D std) continue;
+            if (!AnimPartCache.TryGetValue(std, out var animMat))
+            {
+                var sm = new ShaderMaterial { Shader = partShader };
+                sm.SetShaderParameter("albedo_color", std.AlbedoColor);
+                sm.SetShaderParameter("roughness_val", std.Roughness);
+                sm.SetShaderParameter("metallic_val", std.Metallic);
+                sm.SetShaderParameter("emission_color", std.EmissionEnabled ? std.Emission : Colors.Black);
+                sm.SetShaderParameter("emission_energy", std.EmissionEnabled ? std.EmissionEnergyMultiplier : 0f);
+                animMat = sm;
+                AnimPartCache[std] = animMat;
+            }
+            clone.SurfaceSetMaterial(s, animMat);
+        }
+        AnimMeshCache[source] = clone;
+        return clone;
+    }
+
     private static StandardMaterial3D Textured(Color tint, Texture2D albedo, Texture2D rough, float metallic, float roughMul, float uvScale) => new()
     {
         AlbedoColor = tint,

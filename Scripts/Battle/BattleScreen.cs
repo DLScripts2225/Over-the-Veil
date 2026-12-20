@@ -38,6 +38,7 @@ public partial class BattleScreen : Node3D
     private readonly BattleSelectionManager _selection = new();
     private readonly UnitController _unitCtrl = new();
     private readonly BattleClock _clock = new();
+    private readonly SoldierSpatialGrid _spatialGrid = new();
     private readonly List<RegimentView> _views = new();
     private readonly Dictionary<string, RegimentView> _viewsById = new();
     private readonly Dictionary<string, Button> _spellButtons = new();
@@ -198,7 +199,7 @@ public partial class BattleScreen : Node3D
 
         foreach (var sq in _sim.Squads)
         {
-            var view = new RegimentView(sq, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f), _shadowPool);
+            var view = new RegimentView(sq, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f), _shadowPool, _spatialGrid, _sim.Trenches, _sim.Layout);
             AddChild(view);
             _views.Add(view);
             _viewsById[sq.Id] = view;
@@ -213,7 +214,7 @@ public partial class BattleScreen : Node3D
 
     private void OnReinforcementDeployed(SquadState sq)
     {
-        var view = new RegimentView(sq, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f), _shadowPool);
+        var view = new RegimentView(sq, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f), _shadowPool, _spatialGrid, _sim.Trenches, _sim.Layout);
         AddChild(view);
         _views.Add(view);
         _viewsById[sq.Id] = view;
@@ -780,6 +781,8 @@ public partial class BattleScreen : Node3D
         _combatVfx.UpdateFromSim(_sim, dt);
         float alpha = _clock.Alpha;
         float battleTime = _clock.VisualTime;
+        _spatialGrid.Clear();
+        foreach (var v in _views) v.RegisterInSpatialGrid();
         foreach (var v in _views)
             v.Sync(_selection.SelectedIds.Contains(v.Squad.Id) || _artilleryCtrl.SelectedBatteryId == v.Squad.Id, simDt, battleTime, alpha);
         _orderOverlay.Sync(_sim, _playerSide, _selection.SelectedIds);

@@ -12,6 +12,11 @@ public readonly record struct SoldierSlot(
 /// Deterministic loose-order formation: a staggered grid with per-soldier jitter seeded from the regiment
 /// id, so every client and every frame sees the same squad. Pure C# (no Godot types) and unit tested.
 /// </summary>
+public enum FormationMode { OpenLine, NarrowColumn, TrenchGarrison }
+
+public readonly record struct WorldSoldierSlot(
+    float X, float Z, float Yaw, float HeightScale, int Variant, float IdlePhase, float IdleRate);
+
 public readonly record struct SquadFootprint(float HalfWidth, float HalfDepth);
 
 public static class FormationLayout
@@ -127,6 +132,110 @@ public static class FormationLayout
                 IdleRate: 0.8f + Hash01(seed, i, 8) * 0.45f);
         }
         return slots;
+    }
+
+    /// <summary>Narrow 2-file column for moving through barbed-wire breach gaps and communication trenches.</summary>
+    public static SoldierSlot[] BuildColumn(int modelCount, uint seed, int variantCount = 2)
+    {
+        var slots = new SoldierSlot[Math.Max(0, modelCount)];
+        if (modelCount <= 0) return slots;
+
+        int cols = modelCount <= 6 ? 1 : 2;
+        int rows = (modelCount + cols - 1) / cols;
+        float colSpacing = 0.72f;
+        float rowSpacing = modelCount <= 6 ? 2.4f : 0.92f;
+
+        for (int i = 0; i < modelCount; i++)
+        {
+            int r = i / cols, c = i % cols;
+            float x = cols == 1 ? 0f : (c - 0.5f) * colSpacing + Signed(seed, i, 0) * 0.07f;
+            float z = ((rows - 1) * 0.5f - r) * rowSpacing + Signed(seed, i, 1) * 0.08f;
+            int variant = variantCount <= 1 ? 0 : (Hash01(seed, i, 7) < 0.35f ? 1 : 0);
+            slots[i] = new SoldierSlot(
+                x, z,
+                Yaw: Signed(seed, i, 2) * (MaxYawJitter * 0.5f),
+                LeanX: Signed(seed, i, 3) * MaxLean,
+                LeanZ: Signed(seed, i, 4) * MaxLean,
+                HeightScale: 0.95f + Hash01(seed, i, 5) * 0.09f,
+                Variant: variant,
+                IdlePhase: Hash01(seed, i, 6) * MathF.Tau,
+                IdleRate: 0.8f + Hash01(seed, i, 8) * 0.45f);
+        }
+        return slots;
+    }
+
+    /// <summary>
+    /// Places garrisoned soldiers in world space strictly along the real zigzag trench centreline
+    /// (within ±(FloorHalfWidth - 0.20m) so no man stands in a wall or on the parapet), facing the enemy.
+    /// </summary>
+    public static WorldSoldierSlot[] BuildTrenchSlotsOnLine(
+        int modelCount, uint seed, TrenchSegment seg, TrenchLine? fireLine, int variantCount = 2)
+    {
+        var slots = new WorldSoldierSlot[Math.Max(0, modelCount)];
+        if (modelCount <= 0) return slots;
+
+        float usableHalf = MathF.Max(1.0f, seg.HalfWidth - 0.45f);
+        float maxLat = TrenchLines.FloorHalfWidth - 0.20f; // 0.52m inside 0.72m floor half-width
+        float faceYaw = fireLine is not null
+            ? (fireLine.FrontDir >= 0f ? 0f : MathF.PI)
+            : (seg.Side == Core.Alliance.Entente ? 0f : MathF.PI);
+
+        int rows = (modelCount > 16 && !seg.IsHasty) ? 2 : 1;
+        int cols = (modelCount + rows - 1) / rows;
+        float xSpan = usableHalf * 2f;
+        float dx = cols <= 1 ? 0f : xSpan / (cols - 1);
+
+        for (int i = 0; i < modelCount; i++)
+        {
+            int r = i / cols, c = i % cols;
+            float localX = cols <= 1 ? 0f : (-usableHalf + c * dx);
+            localX += Signed(seed, i, 0) * MathF.Min(0.10f, dx * 0.10f);
+            localX = Math.Clamp(localX, -usableHalf, usableHalf);
+            float wx = seg.Center.X + localX;
+
+            float baseZ = (fireLine is not null && !seg.IsHasty)
+                ? fireLine.CenterZ(wx)
+                : seg.Center.Z;
+
+            float latOffset = rows == 1
+                ? Signed(seed, i, 1) * (maxLat * 0.38f)
+                : (r == 0 ? maxLat * 0.48f : -maxLat * 0.48f) + Signed(seed, i, 1) * 0.06f;
+            latOffset = Math.Clamp(latOffset, -maxLat, maxLat);
+
+            // If we have a real zigzag fire line, align facing bias toward the trench front direction.
+            float frontDir = fireLine?.FrontDir ?? (seg.Side == Core.Alliance.Entente ? 1f : -1f);
+            float wz = baseZ + latOffset * frontDir;
+            int variant = variantCount <= 1 ? 0 : (Hash01(seed, i, 7) < 0.35f ? 1 : 0);
+
+            slots[i] = new WorldSoldierSlot(
+                wx, wz,
+                Yaw: faceYaw + Signed(seed, i, 2) * (MaxYawJitter * 0.4f),
+                HeightScale: 0.95f + Hash01(seed, i, 5) * 0.09f,
+                Variant: variant,
+                IdlePhase: Hash01(seed, i, 6) * MathF.Tau,
+                IdleRate: 0.8f + Hash01(seed, i, 8) * 0.45f);
+        }
+        return slots;
+    }
+
+    /// <summary>Finds the fire line closest to a non-hasty garrison segment center.</summary>
+    public static TrenchLine? FindFireLineFor(TrenchSegment seg, IReadOnlyList<TrenchLine>? fireLines)
+    {
+        if (seg.IsHasty || fireLines is null || fireLines.Count == 0) return null;
+        TrenchLine? best = null;
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < fireLines.Count; i++)
+        {
+            var line = fireLines[i];
+            if (seg.Center.X < line.MinX - 2f || seg.Center.X > line.MaxX + 2f) continue;
+            float d = MathF.Abs(seg.Center.Z - line.CenterZ(seg.Center.X));
+            if (d < bestDist && d <= 3.5f)
+            {
+                bestDist = d;
+                best = line;
+            }
+        }
+        return best;
     }
 
     /// <summary>
