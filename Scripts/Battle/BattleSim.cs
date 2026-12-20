@@ -445,7 +445,7 @@ public sealed class BattleSim
             s.Order = OrderKind.Attack;
             s.Waypoints.Clear();
             s.WaypointIndex = 0;
-            s.March.ClearRoute();
+            s.March.ClearRoute(); // planned on the next tick, and again as the target moves
         }
         s.TargetSquadId = targetId;
     }
@@ -530,9 +530,38 @@ public sealed class BattleSim
 
     private void PlanSquadPath(SquadState s)
     {
-        BattlePathfinder.PlanPath(s.Position, s.TargetPos, s, Layout, s.Waypoints, s.March.Passages);
+        s.March.Via = null;
+        PlanRoute(s, s.TargetPos);
+    }
+
+    private void PlanRoute(SquadState s, Vec2 goal)
+    {
+        int SquadsUsing(int key)
+        {
+            int n = 0;
+            foreach (var o in Squads)
+                if (o.Id != s.Id && o.Side == s.Side && o.IsAlive && o.March.RouteGoal is not null && o.March.IsHeadingFor(key)) n++;
+            return n;
+        }
+        BattlePathfinder.PlanPath(s.Position, goal, s, Layout, s.Waypoints, s.March.Passages, s.March.Via, SquadsUsing);
         s.WaypointIndex = 0;
-        s.March.StartRoute();
+        TrenchLine? startsIn = null, endsIn = null;
+        if (!s.Def.Has(UnitTrait.WireCrusher) && !s.Def.Has(UnitTrait.ColossusTerror))
+            foreach (var line in Layout.FireLines)
+            {
+                if (RouteBarriers.Region(line, s.Position) == 0) startsIn = line;
+                if (RouteBarriers.Region(line, goal) == 0) endsIn = line;
+            }
+        s.March.StartRoute(s, goal, startsIn, endsIn);
+    }
+
+    /// <summary>Sends a squad already ordered to a trench there by way of a communication trench.</summary>
+    public void RouteThrough(string squadId, TrenchLine communicationTrench)
+    {
+        var s = GetSquad(squadId);
+        if (s is null || s.IsInTrench || s.Waypoints.Count == 0) return;
+        s.March.Via = communicationTrench;
+        PlanRoute(s, s.TargetPos);
     }
 
     public bool TryResolveHastyTrenchSpot(Vec2 requested, out Vec2 resolved, out string reason)
@@ -1009,6 +1038,7 @@ public sealed class BattleSim
     {
         foreach (var s in Squads)
         {
+            s.March.IsTravelling = false;
             if (s.FireFlashTimer > 0f) s.FireFlashTimer = Math.Max(0f, s.FireFlashTimer - dt);
             if (!s.IsAlive)
             {
@@ -1022,8 +1052,8 @@ public sealed class BattleSim
             {
                 SlotPlanner.Release(s.Id);
                 Vec2 retreat = new(s.Position.X, s.Side == Alliance.Entente ? -FieldHalfDepth - 5f : FieldHalfDepth + 5f);
-                Vec2 retreatDir = (retreat - s.Position).Normalized();
-                MoveToward(s, retreat, EffectiveSpeed(s, retreatDir) * 1.25f, dt);
+                if (s.March.RouteGoal is { } rear && rear.Z == retreat.Z) retreat = rear;
+                FollowRoute(s, retreat, 1.25f, dt);
                 continue;
             }
 
@@ -1039,8 +1069,9 @@ public sealed class BattleSim
                 float dist = s.Position.DistanceTo(target.Position);
                 float desiredRange = s.Def.HasRanged ? s.Def.Range * 0.85f : 2.2f;
                 Vec2 toTarget = (target.Position - s.Position).Normalized();
-                if (dist > desiredRange)
-                    MoveToward(s, target.Position, EffectiveSpeed(s, toTarget), dt);
+                // Once in range, stay put until the target has clearly moved off.
+                if (dist > desiredRange + (s.CurrentSpeed < 0.1f && s.March.RouteGoal is not null ? 0.5f : 0f))
+                    FollowRoute(s, target.Position, 1f, dt);
                 else
                 {
                     Decelerate(s, dt);
@@ -1049,24 +1080,14 @@ public sealed class BattleSim
             }
             else if (s.Order is OrderKind.Move or OrderKind.Garrison or OrderKind.Assault)
             {
-                // Advance through planned waypoints around pillboxes / through wire gaps.
-                Vec2 steerTarget = s.TargetPos;
-                if (s.Waypoints.Count > 0 && s.WaypointIndex < s.Waypoints.Count)
-                {
-                    while (s.WaypointIndex < s.Waypoints.Count - 1 &&
-                           s.Position.DistanceTo(s.Waypoints[s.WaypointIndex]) <= 1.45f)
-                    {
-                        s.WaypointIndex++;
-                    }
-                    steerTarget = s.Waypoints[s.WaypointIndex];
-                }
-
                 float arriveRadius = s.Order == OrderKind.Garrison ? 0.75f : 0.35f;
-                if (s.Position.DistanceTo(s.TargetPos) > arriveRadius)
+                float toGoal = s.Position.DistanceTo(s.TargetPos);
+                // A friend is standing on the spot: next to it will do.
+                bool crowdedOut = s.March.StuckTime > 2f && toGoal < 4f && s.Order != OrderKind.Garrison && !s.IsDiggingHastyTrench;
+                if (toGoal > arriveRadius && !crowdedOut)
                 {
                     if (s.Order == OrderKind.Garrison) s.IsGarrisoned = false;
-                    Vec2 moveDir = (steerTarget - s.Position).Normalized();
-                    MoveToward(s, steerTarget, EffectiveSpeed(s, moveDir), dt);
+                    FollowRoute(s, s.TargetPos, 1f, dt);
                 }
                 else
                 {
@@ -1093,11 +1114,45 @@ public sealed class BattleSim
         }
     }
 
+    /// <summary>Walks the squad along its route, planning a new one when the goal moves or it gets pushed off or stuck.</summary>
+    private void FollowRoute(SquadState s, Vec2 goal, float speedScale, float dt)
+    {
+        var march = s.March;
+        march.IsTravelling = true;
+        float moved = march.RouteGoal is { } planned ? planned.DistanceTo(goal) : float.MaxValue;
+        bool mayReplan = march.SinceRoutePlanned > 1f;
+        if (s.Waypoints.Count == 0 || moved > (s.Order == OrderKind.Attack && !s.IsRouted ? (mayReplan ? 3f : 12f) : 0.2f)
+            || (mayReplan && (OffRoute(s) > 3.5f || march.StuckTime > 3f)))
+            PlanRoute(s, goal);
+
+        while (s.WaypointIndex < s.Waypoints.Count - 1 && HasPassed(s, s.WaypointIndex)) s.WaypointIndex++;
+        Vec2 next = s.Waypoints[s.WaypointIndex];
+        MoveToward(s, next, EffectiveSpeed(s, (next - s.Position).Normalized()) * speedScale, dt, SquadMarch.RouteLeft(s));
+        march.StuckTime = s.CurrentSpeed < 0.25f && !s.IsPinned ? march.StuckTime + dt : 0f;
+    }
+
+    private static bool HasPassed(SquadState s, int index)
+    {
+        Vec2 point = s.Waypoints[index], off = s.Position - point;
+        Vec2 into = point - (index > 0 ? s.Waypoints[index - 1] : s.March.RouteStart);
+        return off.Length < 0.6f || (off.Length < 2.5f && off.X * into.X + off.Z * into.Z > 0f);
+    }
+
+    /// <summary>Distance from the squad to the stretch of route it should be on.</summary>
+    private static float OffRoute(SquadState s)
+    {
+        if (s.WaypointIndex == 0) return 0f;
+        Vec2 a = s.Waypoints[s.WaypointIndex - 1], b = s.Waypoints[s.WaypointIndex], ab = b - a, ap = s.Position - a;
+        float t = ab.LengthSq < 1e-4f ? 0f : Math.Clamp((ap.X * ab.X + ap.Z * ab.Z) / ab.LengthSq, 0f, 1f);
+        return (a + ab * t).DistanceTo(s.Position);
+    }
+
     /// <summary>Keeps the squad's line or column up to date with its march.</summary>
     private static void UpdateFormation(SquadState s, float dt)
     {
-        bool travelling = !s.IsInTrench && (s.IsRouted || s.Order is OrderKind.Move or OrderKind.Garrison or OrderKind.Assault or OrderKind.Attack);
-        s.March.Update(s, travelling, dt);
+        bool travelling = s.March.IsTravelling;
+        s.March.Update(s, dt);
+        if (s.March.InColumn && s.March.Blend < 1f) return; // the old line files straight off into column
 
         Vec2 front = s.HoldFacing ?? (s.Side == Alliance.Entente ? new Vec2(0f, 1f) : new Vec2(0f, -1f));
         Vec2 wanted = travelling ? s.Facing : front;
@@ -1126,29 +1181,10 @@ public sealed class BattleSim
         float sx = 0f, sz = 0f;
         if (!s.IsInTrench)
         {
-            // 1. Footprint-scaled squad-to-squad separation so friendly footprints do not overlap once settled.
-            for (int j = 0; j < Squads.Count; j++)
-            {
-                var other = Squads[j];
-                if (other.Id == s.Id || !other.IsAlive || other.IsInTrench) continue;
-                float dx = s.Position.X - other.Position.X;
-                float dz = s.Position.Z - other.Position.Z;
-                float dSq = dx * dx + dz * dz;
-                if (dSq < 1e-5f)
-                {
-                    float tie = string.CompareOrdinal(s.Id, other.Id) < 0 ? 1f : -1f;
-                    sx += tie * 1.1f;
-                    continue;
-                }
-                float d = MathF.Sqrt(dSq);
-                Vec2 unitDir = new(dx / d, dz / d);
-                float minSep = RequiredPairSeparation(s, other, unitDir, gap: forIdle ? 0.2f : 0.65f);
-                if (d >= minSep) continue;
-                float strength = (minSep - d) / MathF.Max(minSep, 0.5f);
-                float gain = forIdle ? 1.8f : 1.9f;
-                sx += unitDir.X * strength * gain;
-                sz += unitDir.Z * strength * gain;
-            }
+            // 1. Keep clear of other squads; friends turn a marching squad aside but never stop it.
+            Vec2 push = SquadSpacing.Push(s, Squads, desiredDir, forIdle);
+            sx += push.X;
+            sz += push.Z;
 
             // 2. Obstacle avoidance around reinforced concrete pillboxes
             if (Layout?.Pillboxes is { Length: > 0 } pillboxes)
@@ -1163,64 +1199,15 @@ public sealed class BattleSim
                     if (dSq >= avoidR * avoidR || dSq < 1e-5f) continue;
                     float d = MathF.Sqrt(dSq);
                     float strength = (avoidR - d) / avoidR;
-                    sx += (dx / d) * strength * 2.2f;
-                    sz += (dz / d) * strength * 2.2f;
-                }
-            }
-
-            // 3. Lateral bias toward nearest barbed-wire breach gap when approaching wire without an active gap waypoint
-            bool heavyCrusher = s.Def.Has(UnitTrait.WireCrusher) || s.Def.Has(UnitTrait.ColossusTerror);
-            if (!forIdle && !heavyCrusher && Layout is not null && Layout.IsInWire(s.Position.X + desiredDir.X * 1.5f, s.Position.Z + desiredDir.Z * 1.5f))
-            {
-                var gap = Layout.FindNearestWireGap(s.Position.X, s.Position.Z, 6.5f);
-                if (gap is { } g)
-                {
-                    float dx = g.X - s.Position.X;
-                    float len = MathF.Abs(dx);
-                    if (len > 0.35f)
-                        sx += MathF.Sign(dx) * Math.Clamp(len / 3.0f, 0.25f, 0.75f);
+                    Vec2 off = new(dx / d * strength * 2.2f, dz / d * strength * 2.2f);
+                    float back = forIdle ? 0f : off.X * desiredDir.X + off.Z * desiredDir.Z;
+                    if (back < 0f) off -= desiredDir * (back * 0.7f);
+                    sx += off.X;
+                    sz += off.Z;
                 }
             }
         }
         return new Vec2(sx, sz);
-    }
-
-    /// <summary>Returns 0..1 speed factor so a squad behind a crowded lane slows or waits instead of pushing through.</summary>
-    private float ComputeCrowdYieldFactor(SquadState s, Vec2 desiredDir)
-    {
-        if (s.IsInTrench || s.IsRouted) return 1f;
-        float factor = 1f;
-        for (int j = 0; j < Squads.Count; j++)
-        {
-            var other = Squads[j];
-            if (other.Id == s.Id || !other.IsAlive || other.Side != s.Side || other.IsInTrench) continue;
-            float dx = other.Position.X - s.Position.X;
-            float dz = other.Position.Z - s.Position.Z;
-            float dSq = dx * dx + dz * dz;
-            if (dSq < 1e-4f || dSq > 256f) continue;
-            float d = MathF.Sqrt(dSq);
-            Vec2 toOther = new(dx / d, dz / d);
-            float aheadDot = desiredDir.X * toOther.X + desiredDir.Z * toOther.Z;
-            if (aheadDot < 0.55f) continue;
-
-            float minSep = RequiredPairSeparation(s, other, toOther, gap: 0.6f);
-            float yieldRange = minSep + 2.2f;
-            if (d >= yieldRange) continue;
-
-            // Slow/wait only when the squad ahead is stationary or moving slower than us.
-            bool otherBlocking = other.CurrentSpeed < MathF.Max(0.45f, s.Def.Speed * 0.55f);
-            if (!otherBlocking) continue;
-
-            float gapRatio = Math.Clamp((d - minSep) / 2.2f, 0f, 1f);
-            float myGoalDist = s.Position.DistanceTo(s.TargetPos);
-            float otherGoalDist = other.Position.DistanceTo(s.TargetPos);
-            // If we are already close to our own final goal, ease down smoothly instead of stalling far away.
-            if (myGoalDist < otherGoalDist + 0.5f && d < minSep + 0.5f)
-                factor = MathF.Min(factor, 0.2f + 0.6f * gapRatio);
-            else
-                factor = MathF.Min(factor, gapRatio * 0.85f);
-        }
-        return factor;
     }
 
     private float EffectiveSpeed(SquadState s, Vec2 moveDir)
@@ -1251,7 +1238,7 @@ public sealed class BattleSim
         return Math.Max(minFloor, s.Def.Speed * supMult * wireMult * terrainMult * fatigueMult * stanceMult);
     }
 
-    private void MoveToward(SquadState s, Vec2 dest, float targetMaxSpeed, float dt)
+    private void MoveToward(SquadState s, Vec2 dest, float targetMaxSpeed, float dt, float routeLeft)
     {
         Vec2 diff = dest - s.Position;
         float dist = diff.Length;
@@ -1262,14 +1249,14 @@ public sealed class BattleSim
         }
         Vec2 dir = diff * (1f / dist);
         Vec2 steer = ComputeSteeringForce(s, dir, forIdle: false);
-        float yieldFactor = ComputeCrowdYieldFactor(s, dir);
+        float yieldFactor = SquadSpacing.Yield(s, Squads, dir);
         Vec2 combined = dir + steer;
         Vec2 steerDir = combined.Length > 1e-4f ? combined.Normalized() : dir;
         TurnToward(s, steerDir, dt);
 
         float dot = s.Facing.X * steerDir.X + s.Facing.Z * steerDir.Z;
         float turnFactor = Math.Clamp(0.35f + 0.65f * Math.Max(0f, dot), 0.35f, 1f);
-        float arriveFactor = dist < 1.35f ? Math.Clamp(dist / 1.35f, 0.25f, 1f) : 1f;
+        float arriveFactor = routeLeft < 1.35f ? Math.Clamp(routeLeft / 1.35f, 0.25f, 1f) : 1f;
         float desiredSpeed = targetMaxSpeed * turnFactor * arriveFactor * yieldFactor;
         Vec2 desiredVel = steerDir * desiredSpeed;
 
@@ -1285,7 +1272,7 @@ public sealed class BattleSim
             return;
         }
 
-        float maxStep = dist + 0.15f;
+        float maxStep = routeLeft + 0.15f;
         float stepLen = s.CurrentSpeed * dt;
         Vec2 moveVec = stepLen > maxStep && s.CurrentSpeed > 1e-4f
             ? s.Velocity * (maxStep / s.CurrentSpeed)

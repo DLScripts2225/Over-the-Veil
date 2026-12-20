@@ -720,14 +720,11 @@ public static class AiSquadDirector
 
         if (rearTrench is not null)
         {
-            // Issue garrison to the rear trench, prepending a nearby communication trench route when available within 14m.
+            // Issue garrison to the rear trench, walking through a nearby communication trench when one starts within 14m.
             sim.IssueGarrison(s.Id, rearTrench.Id);
-            var commEntry = FindNearestCommEntry(s.Position, rearTrench.Center, sim.Layout);
-            if (commEntry is { } entry && s.Position.DistanceTo(entry) > 2.2f && s.Position.DistanceTo(rearTrench.Center) > 8f)
-            {
-                s.Waypoints.Insert(0, entry);
-                s.WaypointIndex = 0;
-            }
+            if (s.Position.DistanceTo(rearTrench.Center) > 8f
+                && FindNearestCommTrench(s.Position, rearTrench.Center, sim.Layout) is { } commTrench)
+                sim.RouteThrough(s.Id, commTrench);
         }
         else
         {
@@ -738,10 +735,10 @@ public static class AiSquadDirector
         return true;
     }
 
-    private static Vec2? FindNearestCommEntry(Vec2 from, Vec2 to, BattlefieldLayout? layout)
+    private static TrenchLine? FindNearestCommTrench(Vec2 from, Vec2 to, BattlefieldLayout? layout)
     {
         if (layout?.AuxLines is null) return null;
-        Vec2? best = null;
+        TrenchLine? best = null;
         float bestDist = 14f;
         for (int i = 0; i < layout.AuxLines.Length; i++)
         {
@@ -758,7 +755,7 @@ public static class AiSquadDirector
             if (d < bestDist)
             {
                 bestDist = d;
-                best = entry;
+                best = line;
             }
         }
         return best;

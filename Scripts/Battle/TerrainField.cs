@@ -230,16 +230,21 @@ public static class TerrainField
             }
         }
 
+        float cut = 0f;
         foreach (var l in TrenchLines.All)
         {
             if (z < l.MinZ - 4.5f || z > l.MaxZ + 4.5f || x < l.MinX - 4f || x > l.MaxX + 4f) continue;
             var (dist, side) = l.Query(x, z);
             if (dist > 4.5f) continue;
-            float carve = 1f - Math.Clamp((dist - TrenchLines.FloorHalfWidth) / (TrenchLines.TopHalfWidth - TrenchLines.FloorHalfWidth), 0f, 1f);
+            float ramp = l.RampAt(x); // walls laid back so men can walk in and out
+            float topHalf = TrenchLines.TopHalfWidth + (TrenchCrossings.RampReach - TrenchLines.TopHalfWidth) * ramp;
+            float carve = 1f - Math.Clamp((dist - TrenchLines.FloorHalfWidth) / (topHalf - TrenchLines.FloorHalfWidth), 0f, 1f);
             bool frontSide = side == l.FrontDir;
             float mound = frontSide ? 0.55f * Bump(dist, TrenchLines.TopHalfWidth + 0.75f, 0.85f)
                                     : 0.32f * Bump(dist, TrenchLines.TopHalfWidth + 0.6f, 0.7f);
+            mound *= 1f - ramp;
             h += mound - TrenchLines.Depth * carve;
+            cut = MathF.Max(cut, TrenchLines.Depth * carve);
             wet += carve * 2.2f;
             earth += mound * 2.5f + (dist < 3.5f ? 0.6f : 0f);
             grass *= Math.Clamp(dist / 3.5f, 0f, 1f);
@@ -254,7 +259,9 @@ public static class TerrainField
             float topW = TrenchLines.TopHalfWidth * 0.78f;
             float carve = 1f - Math.Clamp((dist - floorW) / (topW - floorW), 0f, 1f);
             float mound = 0.28f * Bump(dist, topW + 0.5f, 0.6f);
-            h += mound - TrenchLines.Depth * 0.78f * carve;
+            // Where a side trench meets a fire trench the floors join instead of adding up to a pit.
+            mound *= 1f - MathF.Min(1f, cut / TrenchLines.Depth);
+            h += mound - MathF.Max(0f, TrenchLines.Depth * 0.78f * carve - cut);
             wet += carve * 1.8f;
             earth += mound * 2.0f + (dist < 2.6f ? 0.5f : 0f);
             grass *= Math.Clamp(dist / 2.8f, 0f, 1f);

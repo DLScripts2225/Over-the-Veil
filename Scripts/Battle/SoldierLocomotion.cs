@@ -40,6 +40,7 @@ public sealed class SoldierLocomotion
     private const float ApproachRate = 3.0f;     // 1/s: a man closes the last metre without rushing or creeping
     private const float SettleDistance = 0.06f;
     private const float WakeSpeed = 0.30f;
+    private const float RampSpeed = 3.2f;        // slow enough to turn on a trench floor without running up the far side
 
     public int Capacity { get; }
     public int SquadTag { get; }
@@ -62,6 +63,14 @@ public sealed class SoldierLocomotion
 
     /// <summary>When set, men who have stopped face this way (toward the enemy) instead of their place's direction.</summary>
     public float? FaceYaw { get; set; }
+
+    /// <summary>Men walk around trench walls and pillboxes instead of through them.</summary>
+    public bool AvoidWalls { get; init; }
+
+    /// <summary>Set while the squad is on the march: shows a man who has dropped behind the way it went.</summary>
+    public SquadMarch? Trail { get; set; }
+    /// <summary>In column men squeeze up instead of pushing each other out of the gap.</summary>
+    public bool PackedTight { get; set; }
 
     /// <summary>Number of places in use since the ranks last closed.</summary>
     public int PlacesInUse { get; private set; }
@@ -428,9 +437,25 @@ public sealed class SoldierLocomotion
         float dx = _targetX[slot] - sol.WorldX, dz = _targetZ[slot] - sol.WorldZ;
         float dist = MathF.Sqrt(dx * dx + dz * dz);
 
+        bool goingRound = false;
+        if (AvoidWalls && dist > 0.05f)
+        {
+            var behind = dist > (PackedTight ? 1.5f : 5f) ? Trail?.CatchUpPoint(sol.WorldX, sol.WorldZ) : null;
+            if (behind is { } b && !SoldierGround.InTheOpen(sol.WorldX, sol.WorldZ, b.X, b.Z)) behind = null;
+            float toX = behind?.X ?? _targetX[slot], toZ = behind?.Z ?? _targetZ[slot];
+            var (viaX, viaZ) = SoldierGround.StepToward(sol.WorldX, sol.WorldZ, toX, toZ, Trail?.CrossingXs);
+            goingRound = behind is not null || viaX != toX || viaZ != toZ;
+            if (goingRound)
+            {
+                dx = viaX - sol.WorldX;
+                dz = viaZ - sol.WorldZ;
+                if (viaX != toX || viaZ != toZ) maxSpeed = MathF.Min(maxSpeed, MathF.Max(RampSpeed, 3f * MathF.Sqrt(dx * dx + dz * dz)));
+            }
+        }
+
         // Speed of the place itself, ignored when the place jumped (new formation or new spot).
         float placeVx = 0f, placeVz = 0f;
-        if (_hasPrevTargets)
+        if (_hasPrevTargets && !goingRound)
         {
             placeVx = (_targetX[slot] - _prevTargetX[slot]) / dt;
             placeVz = (_targetZ[slot] - _prevTargetZ[slot]) / dt;
@@ -441,13 +466,14 @@ public sealed class SoldierLocomotion
         float pushX = 0f, pushZ = 0f;
         // Men in their places ignore their own neighbours; men on the move keep clear of everyone.
         grid?.ComputeSeparation(SquadTag, i, sol.WorldX, sol.WorldZ, PersonalRadius, out pushX, out pushZ,
-            Math.Clamp((dist - 0.15f) / 0.35f, 0f, 1f));
+            Math.Clamp((dist - 0.15f) / 0.35f, 0f, PackedTight ? 0.3f : 1f));
 
         float desVx = pushX * 2.0f, desVz = pushZ * 2.0f;
         if (squadMoving && sol.MoveOrderTimer < sol.ReactionDelay) sol.MoveOrderTimer += dt;
         if (!squadMoving || sol.MoveOrderTimer >= sol.ReactionDelay || dist >= 4f)
         {
-            float pull = dist > 1e-4f ? MathF.Min(maxSpeed, ApproachRate * dist) / dist : 0f;
+            float reach = goingRound ? MathF.Sqrt(dx * dx + dz * dz) : dist;
+            float pull = reach > 1e-4f ? MathF.Min(maxSpeed, ApproachRate * dist) / reach : 0f;
             desVx += placeVx + dx * pull;
             desVz += placeVz + dz * pull;
         }
@@ -485,8 +511,14 @@ public sealed class SoldierLocomotion
             sol.VelX = sol.VelZ = sol.Speed = 0f;
             sol.Asleep = true;
         }
+        if (sol.Speed <= 0f) return;
         sol.WorldX += sol.VelX * dt;
         sol.WorldZ += sol.VelZ * dt;
+        if (!AvoidWalls || !SoldierGround.KeepOut(sol.PrevX, sol.PrevZ, ref sol.WorldX, ref sol.WorldZ)) return;
+        // Pressed against a wall: walk at the speed he really makes along it.
+        sol.VelX = (sol.WorldX - sol.PrevX) / dt;
+        sol.VelZ = (sol.WorldZ - sol.PrevZ) / dt;
+        sol.Speed = MathF.Min(maxSpeed, MathF.Sqrt(sol.VelX * sol.VelX + sol.VelZ * sol.VelZ));
     }
 
     private void Turn(ref IndividualSoldier sol, int i, int slot, float dt)

@@ -160,6 +160,8 @@ public sealed class BattlefieldLayout
         aux.Add(TrenchLine.BuildConnectorLine(sapX1, entFront.CenterZ(sapX1), sapX1 + salientDir * 2.5f, entFront.CenterZ(sapX1) + 7.5f, TrenchKind.Sap, 0.55f, 2.6f));
         aux.Add(TrenchLine.BuildConnectorLine(sapX2, cpFront.CenterZ(sapX2), sapX2 - salientDir * 2.5f, cpFront.CenterZ(sapX2) - 7.5f, TrenchKind.Sap, 0.55f, 2.6f));
 
+        foreach (var line in fireLines) TrenchCrossings.AddMouths(line, aux);
+
         var hills = new List<HillFeature>();
         var woods = new List<WoodCluster>();
         var pillboxes = new List<PillboxDef>();

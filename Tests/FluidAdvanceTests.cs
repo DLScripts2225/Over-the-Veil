@@ -22,15 +22,16 @@ public sealed partial class FluidMovementTests
     }
 
     private readonly record struct AdvanceResult(
-        float Switches, int HeldInColumn, float WorstLag, float MeanLag, float StalledShare, float LongestStall, int Unarrived);
+        float Switches, int HeldInColumn, float WorstLag, float MeanLag, float StalledShare, float LongestStall, int Unarrived, float InWallShare, int InPillbox);
 
     private static AdvanceResult? _advance;
 
-    /// <summary>Seven squads cross the field to two sectors on each map; every soldier is followed for 60 s.</summary>
+    /// <summary>Seven squads cross the field to two sectors on each map; every soldier is followed for 75 s.</summary>
     private AdvanceResult Advance()
     {
         if (_advance is { } done) return done;
         int unarrivedSoFar = 0, switches = 0, squadsSeen = 0, holdSamples = 0, holdColumn = 0, placeSamples = 0;
+        int inWall = 0, inPillbox = 0;
         float worstLag = 0f, lagSum = 0f, stalled = 0f, ordered = 0f, longestStall = 0f;
         foreach (int seed in MapSeeds)
         {
@@ -42,8 +43,9 @@ public sealed partial class FluidMovementTests
             squadsSeen += squads.Count;
             var column = squads.ToDictionary(s => s.Id, probe.InColumn);
             var still = squads.ToDictionary(s => s.Id, _ => 0f);
-            probe.Run(60f, () =>
+            probe.Run(75f, () =>
             {
+                foreach (var o in sim.Objectives) o.CaptureProgress = 0f; // keep the battle going until everyone is there
                 foreach (var s in squads)
                 {
                     bool now = probe.InColumn(s);
@@ -69,6 +71,8 @@ public sealed partial class FluidMovementTests
                         lagSum += lag;
                         placeSamples++;
                         worstLag = MathF.Max(worstLag, lag);
+                        if (IsInWall(m.X, m.Z)) inWall++;
+                        if (IsInPillbox(sim.Layout, m.X, m.Z)) inPillbox++;
                     }
                 }
             });
@@ -78,8 +82,9 @@ public sealed partial class FluidMovementTests
         }
         float perSquad = switches / (float)squadsSeen;
         _out.WriteLine($"METRIC advance: switches/squad {perSquad:F2}, held in column {100f * holdColumn / Math.Max(1, holdSamples):F1}%, " +
-            $"lag worst {worstLag:F2} m mean {lagSum / placeSamples:F2} m, stalled {stalled:F0}/{ordered:F0} squad-s ({100f * stalled / ordered:F1}%), longest {longestStall:F1} s, not arrived {unarrivedSoFar}");
-        _advance = new AdvanceResult(perSquad, holdColumn, worstLag, lagSum / placeSamples, stalled / ordered, longestStall, unarrivedSoFar);
+            $"lag worst {worstLag:F2} m mean {lagSum / placeSamples:F2} m, stalled {stalled:F0}/{ordered:F0} squad-s ({100f * stalled / ordered:F1}%), longest {longestStall:F1} s, not arrived {unarrivedSoFar}, in walls {100f * inWall / placeSamples:F2}%, in pillboxes {inPillbox}");
+        _advance = new AdvanceResult(perSquad, holdColumn, worstLag, lagSum / placeSamples, stalled / ordered, longestStall, unarrivedSoFar,
+            inWall / (float)placeSamples, inPillbox);
         return _advance.Value;
     }
 
@@ -98,5 +103,44 @@ public sealed partial class FluidMovementTests
     {
         var r = Advance();
         Assert.True(r.WorstLag < 5f && r.MeanLag < 0.40f, $"men fall {r.WorstLag:F2} m behind (mean {r.MeanLag:F2} m)");
+    }
+
+    // 4. Nobody is stuck on the way.
+    [Fact]
+    public void Advance_SquadsDoNotStall()
+    {
+        var r = Advance();
+        Assert.True(r.LongestStall < 4f, $"a squad stood still for {r.LongestStall:F1} s while ordered to move");
+        Assert.True(r.StalledShare < 0.05f, $"squads stood still for {100f * r.StalledShare:F1}% of their march");
+        Assert.Equal(0, r.Unarrived);
+    }
+
+    // 8. Men go round walls. A ramp's edge may be brushed for a moment, hence not exactly zero.
+    [Fact]
+    public void Advance_MenKeepOutOfWallsAndPillboxes()
+    {
+        var r = Advance();
+        Assert.True(r.InWallShare < 0.005f, $"men were inside trench walls or sandbags {100f * r.InWallShare:F2}% of the time");
+        Assert.Equal(0, r.InPillbox);
+    }
+
+    private static bool IsInWall(float x, float z)
+    {
+        foreach (var line in TrenchLines.All)
+        {
+            var (dist, side) = line.Query(x, z);
+            if (dist > 0.85f && dist < 1.55f && !line.IsOpenAt(x, side)) return true;
+        }
+        return false;
+    }
+
+    private static bool IsInPillbox(BattlefieldLayout layout, float x, float z)
+    {
+        foreach (var pb in layout.Pillboxes)
+        {
+            float sin = MathF.Sin(pb.YawRad), cos = MathF.Cos(pb.YawRad), dx = x - pb.X, dz = z - pb.Z;
+            if (MathF.Abs(dx * cos - dz * sin) < pb.Width * 0.5f && MathF.Abs(dx * sin + dz * cos) < pb.Depth * 0.5f) return true;
+        }
+        return false;
     }
 }

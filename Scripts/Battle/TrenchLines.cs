@@ -25,9 +25,12 @@ public sealed class TrenchLine
     public float? GapStartX { get; }
     public float? GapEndX { get; }
     public IReadOnlyList<TrenchSeg> Segments => _segs;
+    /// <summary>Ramps, breaks and side-trench mouths where men can get in and out (fire trenches only).</summary>
+    public TrenchCrossing[] Crossings { get; internal set; } = Array.Empty<TrenchCrossing>();
 
     private readonly TrenchSeg[] _segs;
     private readonly bool _monotonicX;
+    private readonly bool _hasBreak;
 
     public TrenchLine(float baseZ, float frontDir)
         : this(baseZ, frontDir, TrenchKind.FireTrench, BuildDefaultSegments(baseZ), true, null, null)
@@ -50,6 +53,8 @@ public sealed class TrenchLine
         _monotonicX = monotonicX;
         GapStartX = gapStartX;
         GapEndX = gapEndX;
+        _hasBreak = gapStartX.HasValue;
+        if (kind == TrenchKind.FireTrench) Crossings = TrenchCrossings.Find(segs);
 
         if (segs.Length == 0)
         {
@@ -180,7 +185,14 @@ public sealed class TrenchLine
     /// <summary>Distance from (x,z) to the centreline, and which side (+1 = +Z side) the point is on.</summary>
     public (float Dist, float Side) Query(float x, float z)
     {
-        if (_segs.Length == 0) return (float.MaxValue, 1f);
+        var (dist, side, _) = Nearest(x, z);
+        return (dist, side);
+    }
+
+    /// <summary>As <see cref="Query"/>, with the nearest point on the centreline.</summary>
+    public (float Dist, float Side, Vec2 Point) Nearest(float x, float z)
+    {
+        if (_segs.Length == 0) return (float.MaxValue, 1f, default);
 
         int startIdx = 0;
         int endIdx = _segs.Length - 1;
@@ -197,6 +209,7 @@ public sealed class TrenchLine
         }
 
         float best = float.MaxValue, side = 1f;
+        Vec2 point = default;
         for (int i = startIdx; i <= endIdx; i++)
         {
             var s = _segs[i];
@@ -209,16 +222,57 @@ public sealed class TrenchLine
             if (d < best)
             {
                 best = d;
+                point = new Vec2(px, pz);
                 float cross = dx * (z - s.AZ) - dz * (x - s.AX);
                 side = cross >= 0f ? 1f : -1f;
             }
         }
-        return (best, side);
+        return (best, side, point);
     }
 
-    /// <summary>Centreline Z at x (for placing things on the trench floor).</summary>
+    /// <summary>How much the trench walls are laid back into a ramp at x: 1 inside a crossing, 0 away from one.</summary>
+    public float RampAt(float x)
+    {
+        float ramp = 0f;
+        foreach (var c in Crossings)
+            if (c.IsRamp) ramp = MathF.Max(ramp, 1f - Math.Clamp((MathF.Abs(x - c.X) - c.HalfWidth) / 0.5f, 0f, 1f));
+        return ramp;
+    }
+
+    /// <summary>True where men can walk through the lip on the given side (+1 = +Z side).</summary>
+    public bool IsOpenAt(float x, float side)
+    {
+        foreach (var c in Crossings)
+            if (MathF.Abs(x - c.X) <= c.HalfWidth && (c.Side == 0 || c.Side == (int)side)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// True when the point is within <paramref name="reach"/> of the centreline, counting a natural break in the trench
+    /// as part of it.
+    /// </summary>
+    public bool IsOnFloor(float x, float z, float reach)
+    {
+        if (_segs.Length == 0 || z > MaxZ + reach || z < MinZ - reach) return false;
+        if (Query(x, z).Dist < reach) return true;
+        return _hasBreak && x > MinX && x < MaxX && MathF.Abs(z - CenterZ(x)) < reach && !HasFloorAt(x);
+    }
+
+    private bool HasFloorAt(float x)
+    {
+        foreach (var s in _segs)
+            if (x >= s.AX && x <= s.BX) return true;
+        return false;
+    }
+
+    /// <summary>Centreline Z at x (for placing things on the trench floor). Runs straight across a break in the trench.</summary>
     public float CenterZ(float x)
     {
+        for (int i = 0; _monotonicX && i + 1 < _segs.Length; i++)
+        {
+            var (a, b) = (_segs[i], _segs[i + 1]);
+            if (x > a.BX && x < b.AX) return a.BZ + (b.AZ - a.BZ) * (x - a.BX) / (b.AX - a.BX);
+        }
         foreach (var s in _segs)
         {
             if (x >= s.AX && x <= s.BX)

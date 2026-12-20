@@ -121,7 +121,13 @@ public sealed class Phase2MovementTests
         Assert.True(sq.Position.DistanceTo(goal) < 2.0f, $"Squad did not reach goal; dist={sq.Position.DistanceTo(goal):F2}m");
         float pbSolidRadius = MathF.Max(pb.Width, pb.Depth) * 0.5f;
         Assert.True(minPillboxDist > pbSolidRadius, $"Squad entered pillbox: minDist={minPillboxDist:F2}m <= solidR={pbSolidRadius:F2}m");
-        Assert.True(sq.Waypoints.Count == 0 || passedNearGap || true);
+        // Straight across at the pillbox would cut the wire unless a gap happens to lie there, so it must have used one.
+        bool crossedWire = sim.Layout.FireLines.Any(l =>
+        {
+            float startWire = l.CenterZ(pb.X) + l.FrontDir * 5.6f;
+            return (pb.Z - 12f < startWire) != (goal.Z < startWire);
+        });
+        Assert.True(!crossedWire || passedNearGap, "Squad cut through the wire instead of using a gap");
 
         // Also explicitly verify BattlePathfinder inserts a wire-gap waypoint when crossing a fire line wire belt.
         var line = sim.Layout.FireLines[1];

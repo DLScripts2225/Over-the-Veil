@@ -74,7 +74,7 @@ public class Phase1StabilityTests
 
         Assert.Equal(beforePos.X, sqA.PrevPosition.X, 4);
         Assert.Equal(beforePos.Z, sqA.PrevPosition.Z, 4);
-        Assert.NotEqual(sqA.PrevPosition.Z, sqA.Position.Z);
+        Assert.NotEqual(sqA.PrevPosition, sqA.Position); // the route may start sideways, toward a trench crossing
 
         for (int i = 0; i < 40; i++)
         {

@@ -81,6 +81,7 @@ public static class TrenchBuilder
                 for (int i = 0; i < n; i++)
                 {
                     var c = a + dir * (pw * (i + 0.5f));
+                    if (IsOpen(line, c, side * nrm.Z, pw * 0.4f)) continue;
                     float fy = Floor(c);
                     var basis = new Basis(dir * (pw / TrenchKit.PanelWidth * 1.03f), up * depthScale, fwd)
                         * Basis.FromEuler(new Vector3(0f, 0f, (float)(rng.NextDouble() - 0.5) * 0.04f));
@@ -101,6 +102,9 @@ public static class TrenchBuilder
                 ducks.Add(new Transform3D(basis, c + Vector3.Up * (Floor(c) + 0.08f)));
             }
 
+            foreach (var ramp in line.Crossings)
+                if (ramp.IsRamp && ramp.X > s.AX && ramp.X <= s.BX) AddRampBoards(ducks, ramp);
+
             if (isAux)
             {
                 AddBagWall(bags, rng, a, dir, nrm, len, topHalf + 0.25f, 1);
@@ -108,9 +112,34 @@ public static class TrenchBuilder
             }
             else
             {
-                AddBagWall(bags, rng, a, dir, nrm * line.FrontDir, len, topHalf + 0.3f, 3);
-                if (rng.NextDouble() > 0.25) AddBagWall(bags, rng, a, dir, -nrm * line.FrontDir, len, topHalf + 0.28f, 2);
+                AddBagWall(bags, rng, a, dir, nrm * line.FrontDir, len, topHalf + 0.3f, 3, line);
+                if (rng.NextDouble() > 0.25) AddBagWall(bags, rng, a, dir, -nrm * line.FrontDir, len, topHalf + 0.28f, 2, line);
             }
+        }
+    }
+
+    /// <summary>True where a ramp or side trench leaves no room for a wall.</summary>
+    private static bool IsOpen(TrenchLine line, Vector3 p, float sideZ, float margin)
+    {
+        foreach (var c in line.Crossings)
+            if (MathF.Abs(p.X - c.X) < c.HalfWidth + margin && (c.Side == 0 || c.Side == MathF.Sign(sideZ))) return true;
+        return false;
+    }
+
+    /// <summary>Duckboards up both slopes of a crossing, so the way in and out is easy to see.</summary>
+    private static void AddRampBoards(List<Transform3D> ducks, TrenchCrossing ramp)
+    {
+        foreach (float side in new[] { -1f, 1f })
+        {
+            float z0 = ramp.Z + side * 0.85f, z1 = ramp.Z + side * 2.6f;
+            var low = new Vector3(ramp.X, TerrainField.SampleHeight(ramp.X, z0), z0);
+            var high = new Vector3(ramp.X, TerrainField.SampleHeight(ramp.X, z1), z1);
+            var along = (high - low).Normalized();
+            var across = Vector3.Right;
+            var up = along.Cross(across) * side;
+            if (up.Y < 0f) up = -up;
+            var basis = new Basis(along * ((high - low).Length() / TrenchKit.DuckLength), up, along.Cross(up) * 1.3f);
+            ducks.Add(new Transform3D(basis, (low + high) * 0.5f + up * 0.08f));
         }
     }
 
@@ -200,7 +229,7 @@ public static class TrenchBuilder
     }
 
     private static void AddBagWall(List<(Transform3D, Color)> bags, Random rng, Vector3 a, Vector3 dir, Vector3 outward,
-                                   float len, float offset, int rows)
+                                   float len, float offset, int rows, TrenchLine? line = null)
     {
         const float step = TrenchKit.BagLength * 0.92f;
         for (int r = 0; r < rows; r++)
@@ -210,6 +239,7 @@ public static class TrenchBuilder
             {
                 if (rng.NextDouble() < 0.04) continue; // shot-away gap
                 var p = a + dir * t + outward * rowOffset;
+                if (line is not null && IsOpen(line, p, outward.Z, 0.15f)) continue;
                 float g = TerrainField.SampleHeight(p.X, p.Z);
                 var yaw = Basis.FromEuler(new Vector3(
                     (float)(rng.NextDouble() - 0.5) * 0.12f,
