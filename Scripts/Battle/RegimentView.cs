@@ -24,6 +24,7 @@ public partial class RegimentView : Node3D
     private bool _isMounted; // riders move one by one too, but the leg shader is made for men on foot
     private MarkIvTankEffects? _tankEffects;
     private HeavyUnitMotion? _heavy;
+    private GolemRig? _golemRig;
     private float _crewYaw;
     private bool _crewYawInit;
 
@@ -165,7 +166,8 @@ public partial class RegimentView : Node3D
             _variants = new MultiMesh[variantCount];
             for (int v = 0; v < variantCount; v++)
             {
-                var baseMesh = UnitAssetLoader.GetUnitMesh(def, v);
+                // The golem's limbs are separate hinged pieces (GolemRig); its MultiMesh draws only the body.
+                var baseMesh = def.VisualTag == "ah_golem" ? GolemRig.BodyMesh : UnitAssetLoader.GetUnitMesh(def, v);
                 var mesh = _isAnimatedInfantry && !_isMounted ? UnitMaterials.AnimatedInfantryMesh(baseMesh, def.Has(UnitTrait.Armored)) : baseMesh;
                 _variants[v] = new MultiMesh
                 {
@@ -186,6 +188,12 @@ public partial class RegimentView : Node3D
                 _attachments.Add(a);
                 AddChild(a);
             }
+
+        if (def.VisualTag == "ah_golem")
+        {
+            _golemRig = new GolemRig { Name = "GolemRig" };
+            AddChild(_golemRig);
+        }
 
         if (def.VisualTag == "gb_tank")
         {
@@ -434,6 +442,7 @@ public partial class RegimentView : Node3D
                     {
                         xf = _heavy.Step(Squad, new Vector2(wx, wz), yaw, dt, t);
                         if (isGolem) xf.Basis = xf.Basis.Scaled(new Vector3(s.HeightScale, s.HeightScale, s.HeightScale));
+                        _golemRig?.Sync(xf, _heavy.Pose);
                         _soldierWorldPos[i] = new Vector3(xf.Origin.X, wy, xf.Origin.Z);
                         if (isTank) _tankEffects?.SyncTank(xf, _heavy.Yaw, Squad.IsAlive, _heavy.TrackTravel, _heavy.Speed);
                         if (_shadowStart >= 0)
@@ -507,6 +516,7 @@ public partial class RegimentView : Node3D
                         }
                     }
                     _variants[v].SetInstanceTransform(instIdx, xf);
+                    if (isGolem) _golemRig?.Sync(xf, GolemPose.Rest);
                     if (isTank) _tankEffects?.SyncTank(xf, _fallenYaw[i], false);
                     if (_shadowStart >= 0 && _shadowVisible[i])
                     {
@@ -520,6 +530,7 @@ public partial class RegimentView : Node3D
                     {
                         _variants[v].SetInstanceTransform(instIdx, new Transform3D(Basis.FromScale(Vector3.Zero), Vector3.Zero));
                         _hiddenWritten[i] = true;
+                        if (_golemRig is not null) _golemRig.Visible = false;
                     }
                     if (_shadowStart >= 0 && _shadowVisible[i])
                     {

@@ -145,20 +145,66 @@ public static class PragueGolemBuilder
     /// <summary>Object-space position of the smouldering core (particles, light, shader falloff).</summary>
     public static readonly Vector3 CoreLocal = new(0f, 2.25f, 0.5f);
 
+    /// <summary>Joint pivots (object space) the rig swings each limb piece about; x is mirrored per side.</summary>
+    public static Vector3 Hip(float sx) => new(sx * 0.42f, 1.58f, -0.02f);
+    public static Vector3 Knee(float sx) => new(sx * 0.47f, 0.82f, 0.06f);
+    public static Vector3 Shoulder(float sx) => new(sx * 1.02f, 2.7f, -0.05f);
+    public static Vector3 Elbow(float sx) => new(sx * 1.17f, 1.95f, 0.12f);
+
+    /// <summary>The whole statue in one mesh (portraits, previews).</summary>
     public static void Build(MeshPartBuilder b)
+    {
+        BuildBody(b);
+        foreach (float sx in new[] { -1f, 1f })
+        {
+            BuildThigh(b, sx);
+            BuildShin(b, sx);
+            BuildUpperArm(b, sx);
+            BuildForearm(b, sx);
+        }
+    }
+
+    public static void BuildThigh(MeshPartBuilder b, float sx) =>
+        b.AddLimb(UnitMaterials.GolemClay(), Hip(sx), Knee(sx), 0.31f, 0.27f, 0.95f, 12);
+
+    /// <summary>Shin, iron band and foot, sunk into the mud.</summary>
+    public static void BuildShin(MeshPartBuilder b, float sx)
+    {
+        var clay = UnitMaterials.GolemClay();
+        var ankle = new Vector3(sx * 0.46f, 0.2f, 0.02f);
+        b.AddLimb(clay, Knee(sx), ankle, 0.27f, 0.24f, 0.95f, 12);
+        b.AddLump(clay, new(0.29f, 0.15f, 0.42f), new(sx * 0.47f, 0.11f, 0.13f), 31 + (int)sx, 0.14f);
+        BandAround(b, UnitMaterials.RustIron(), Knee(sx), ankle, 0.35f, 0.29f, 0.07f);
+    }
+
+    public static void BuildUpperArm(MeshPartBuilder b, float sx)
+    {
+        var clay = UnitMaterials.GolemClay();
+        var sh = Shoulder(sx);
+        var el = Elbow(sx);
+        b.AddLimb(clay, sh, el, 0.27f, 0.23f, 0.95f, 12);
+        b.AddLump(clay, new(0.2f, 0.12f, 0.16f), el + new Vector3(sx * 0.1f, 0.25f, -0.05f), 54 + (int)sx, 0.25f); // stone inlay
+        BandAround(b, UnitMaterials.RustIron(), sh, el, 0.31f, 0.28f, 0.5f);
+    }
+
+    /// <summary>Forearm, wrist shackle and fist.</summary>
+    public static void BuildForearm(MeshPartBuilder b, float sx)
+    {
+        var clay = UnitMaterials.GolemClay();
+        var el = Elbow(sx);
+        var wr = new Vector3(sx * 1.12f, 1.28f, 0.34f);
+        b.AddLimb(clay, el, wr, 0.25f, 0.3f, 0.95f, 12);
+        b.AddLump(clay, new(0.28f, 0.3f, 0.28f), wr + new Vector3(0f, -0.25f, 0.06f), 52 + (int)sx, 0.14f);
+        BandAround(b, UnitMaterials.RustIron(), el, wr, 0.36f, 0.34f, 0.72f);
+    }
+
+    /// <summary>Pelvis, torso, shoulder boulders, head and core: everything that rides on the hips.</summary>
+    public static void BuildBody(MeshPartBuilder b)
     {
         var clay = UnitMaterials.GolemClay();
         var rust = UnitMaterials.RustIron();
         var soot = UnitMaterials.Plain(new Color(0.04f, 0.03f, 0.035f), 0.95f);
 
-        // Legs and feet: heavy, slightly bowed, sunk into the mud.
-        foreach (float sx in new[] { -1f, 1f })
-        {
-            b.AddLimb(clay, new(sx * 0.42f, 1.58f, -0.02f), new(sx * 0.47f, 0.82f, 0.06f), 0.31f, 0.27f, 0.95f, 12);
-            b.AddLimb(clay, new(sx * 0.47f, 0.82f, 0.06f), new(sx * 0.46f, 0.2f, 0.02f), 0.27f, 0.24f, 0.95f, 12);
-            b.AddLump(clay, new(0.29f, 0.15f, 0.42f), new(sx * 0.47f, 0.11f, 0.13f), 31 + (int)sx, 0.14f);
-            BandAround(b, rust, new(sx * 0.47f, 0.82f, 0.06f), new(sx * 0.46f, 0.2f, 0.02f), 0.35f, 0.29f, 0.07f);
-        }
         b.AddLump(clay, new(0.66f, 0.34f, 0.44f), new(0f, 1.6f, -0.05f), 40, 0.12f);
 
         // Barrel torso, pushed back so the chest is flat enough for the recessed core.
@@ -171,20 +217,9 @@ public static class PragueGolemBuilder
             Hoop(b, rust, y, 0.86f * k + 0.05f, 0.62f * k + 0.05f, -0.14f, 0.05f);
         }
 
-        // Shoulders, arms, fists and wrist shackles.
+        // Shoulder boulders (the arms hang from them; see BuildUpperArm).
         foreach (float sx in new[] { -1f, 1f })
-        {
             b.AddLump(clay, new(0.4f, 0.36f, 0.4f), new(sx * 0.95f, 2.78f, -0.05f), 50 + (int)sx, 0.15f);
-            var sh = new Vector3(sx * 1.02f, 2.7f, -0.05f);
-            var el = new Vector3(sx * 1.17f, 1.95f, 0.12f);
-            var wr = new Vector3(sx * 1.12f, 1.28f, 0.34f);
-            b.AddLimb(clay, sh, el, 0.27f, 0.23f, 0.95f, 12);
-            b.AddLimb(clay, el, wr, 0.25f, 0.3f, 0.95f, 12);
-            b.AddLump(clay, new(0.28f, 0.3f, 0.28f), wr + new Vector3(0f, -0.25f, 0.06f), 52 + (int)sx, 0.14f);
-            b.AddLump(clay, new(0.2f, 0.12f, 0.16f), el + new Vector3(sx * 0.1f, 0.25f, -0.05f), 54 + (int)sx, 0.25f); // stone inlay
-            BandAround(b, rust, el, wr, 0.36f, 0.34f, 0.72f);
-            BandAround(b, rust, sh, el, 0.31f, 0.28f, 0.5f);
-        }
 
         // Head sunk between the shoulders, iron collar, dim violet eyes beneath a heavy brow.
         b.AddLump(clay, new(0.27f, 0.3f, 0.29f), new(0f, 3.2f, 0.06f), 60, 0.12f);

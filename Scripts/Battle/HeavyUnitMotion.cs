@@ -36,20 +36,20 @@ public sealed class HeavyUnitMotion
     public HeavyUnitMotion(bool golem)
     {
         _golem = golem;
-        _stepLength = golem ? 1.7f : 0f;
+        _stepLength = golem ? 1.55f : 0f;
     }
 
     /// <summary>The model's drawn transform for this frame.</summary>
     public Transform3D Step(SquadState squad, Vector2 pos, float simYaw, float dt, float t)
     {
-        float groundY = TerrainTextures.SampleHeight(pos.X, pos.Y);
+        float groundY = _golem ? TerrainTextures.SampleHeight(pos.X, pos.Y) : 0f;
         float speed = squad.Velocity.Length;
         float targetYaw = speed > 0.45f ? MathF.Atan2(squad.Velocity.X, squad.Velocity.Z) : simYaw;
         if (!_init)
         {
             _init = true;
             _yaw = targetYaw;
-            _y = groundY;
+            _y = _golem ? groundY : TrackSupport(pos, targetYaw).Height;
             Speed = speed;
             _prevSpeed = speed;
         }
@@ -64,57 +64,81 @@ public sealed class HeavyUnitMotion
             _yaw = from + Math.Clamp(_yaw - from, -maxTurn * dt, maxTurn * dt);
             _yawVel = Math.Clamp(_yawVel, -maxTurn, maxTurn);
             _yaw = Mathf.Wrap(_yaw, -Mathf.Pi, Mathf.Pi);
-            Spring(ref _y, ref _yVel, groundY, _golem ? 9f : 6.5f, dt);
+            if (_golem) Spring(ref _y, ref _yVel, groundY, 9f, dt);
         }
 
         return _golem ? Golem(squad, pos, dt, t) : Tank(pos, dt, t);
     }
 
+    /// <summary>The golem's limb angles for the frame <see cref="Step"/> just drew.</summary>
+    public GolemPose Pose { get; private set; } = GolemPose.Rest;
+
+    // A heavy biped: one stride (two steps) per 2π of phase. The body vaults over each planted leg like an
+    // inverted pendulum (highest at mid-stance, lowest with both feet down), lists over the stance leg, and
+    // the arms counter-swing a beat behind the legs, so it lumbers rather than hops.
     private Transform3D Golem(SquadState squad, Vector2 pos, float dt, float t)
     {
         float ratio = Math.Clamp(Speed / Math.Max(1f, squad.Def.Speed), 0f, 1.2f);
         if (dt > 0f)
         {
-            _gaitAmp += (ratio - _gaitAmp) * (1f - MathF.Exp(-3f * dt));
-            int before = (int)MathF.Floor(_phase / Mathf.Pi);
-            _phase += Speed * dt / _stepLength * Mathf.Pi;
-            int after = (int)MathF.Floor(_phase / Mathf.Pi);
-            if (after != before && _gaitAmp > 0.25f)
+            _gaitAmp += (ratio - _gaitAmp) * (1f - MathF.Exp(-2.5f * dt));
+            float before = _phase;
+            // Cadence rises less than speed: a big creature lengthens its stride before it hurries.
+            float stepLen = _stepLength * (0.8f + 0.25f * Math.Min(ratio, 1.2f));
+            _phase += Speed * dt / (2f * stepLen) * Mathf.Tau;
+            // Heel strikes: left at φ ≡ π/2, right at φ ≡ 3π/2.
+            for (int k = (int)MathF.Floor((before - Mathf.Pi * 0.5f) / Mathf.Pi) + 1; k * Mathf.Pi + Mathf.Pi * 0.5f <= _phase; k++)
             {
-                float side = (after & 1) == 0 ? -1f : 1f;
-                var footSide = new Vector3(MathF.Cos(_yaw), 0f, -MathF.Sin(_yaw));
-                var foot = new Vector3(pos.X, _y, pos.Y) + footSide * (0.55f * side);
-                OnFootfall?.Invoke(foot, Math.Min(1f, _gaitAmp));
+                if (_gaitAmp < 0.25f) continue;
+                float side = (k & 1) == 0 ? -1f : 1f;
+                var right = new Vector3(MathF.Cos(_yaw), 0f, -MathF.Sin(_yaw));
+                var fwd = new Vector3(MathF.Sin(_yaw), 0f, MathF.Cos(_yaw));
+                OnFootfall?.Invoke(new Vector3(pos.X, _y, pos.Y) + right * (0.47f * side) + fwd * 0.6f, Math.Min(1f, _gaitAmp));
             }
+            _phase %= Mathf.Tau * 64f;
         }
 
         float a = _gaitAmp;
-        float u = _phase % Mathf.Pi;                    // 0 at a footfall, π at the next
-        float lift = MathF.Pow(MathF.Sin(u), 0.8f);     // body rises over the planted leg
-        float impact = MathF.Exp(-u * 7f);              // and sags as the next foot lands
-        float bob = (0.16f * lift - 0.07f * impact) * a;
-        float sway = MathF.Sin(_phase);                 // weight onto the stance leg, alternating
-        float roll = 0.075f * a * sway;
-        float twist = 0.05f * a * MathF.Sin(_phase + 0.6f);
-        float pitch = 0.07f * a + 0.03f * a * impact;   // leans into the march, nods on impact
-        float lateral = 0.12f * a * sway;
+        float ph = _phase;
+        float s = MathF.Sin(ph), c = MathF.Cos(ph);
+        float legSwing = 0.36f * a;                        // ±21° at the hip at full march
+        float hipL = legSwing * s, hipR = -legSwing * s;
+        // A leg folds its knee while it swings forward (its hip angle rising), and plants nearly straight.
+        float kneeL = 0.07f + 0.62f * a * MathF.Pow(Math.Max(0f, c), 1.6f);
+        float kneeR = 0.07f + 0.62f * a * MathF.Pow(Math.Max(0f, -c), 1.6f);
+        float lag = ph - 0.45f;                            // arms trail the legs
+        float armSwing = 0.24f * a;
+        float shL = -armSwing * MathF.Sin(lag), shR = armSwing * MathF.Sin(lag);
+        float elL = 0.14f + 0.22f * a * Math.Max(0f, MathF.Sin(lag - 0.5f));
+        float elR = 0.14f + 0.22f * a * Math.Max(0f, -MathF.Sin(lag - 0.5f));
 
-        float idle = 1f - Math.Clamp(a * 3f, 0f, 1f);   // slow heaving breath when standing
-        bob += idle * 0.035f * MathF.Sin(t * 0.9f);
-        roll += idle * 0.018f * MathF.Sin(t * 0.55f + 1.1f);
+        float s2 = s * s;                                   // 0 at mid-stance, 1 with both feet down
+        float bob = 0.075f * a * (0.5f - s2);
+        float stanceL = -c;                                 // +1 while the left leg carries the weight
+        float lateral = -0.13f * a * stanceL;               // shift over the stance foot (left is -X)
+        float roll = 0.065f * a * stanceL;                  // and list towards it
+        float twist = -0.06f * a * s;                       // shoulders turn against the striding hip
+        float pitch = 0.09f * a + 0.03f * a * s2;           // leans into the march, nods as each foot lands
 
-        float yaw = _yaw + twist;
-        var basis = Basis.FromEuler(new Vector3(pitch, yaw, roll));
-        var right = new Vector3(MathF.Cos(_yaw), 0f, -MathF.Sin(_yaw));
-        var origin = new Vector3(pos.X, _y + bob, pos.Y) + right * lateral;
-        return new Transform3D(basis, origin);
+        float idle = 1f - Math.Clamp(a * 3f, 0f, 1f);       // slow heaving breath when standing
+        float breath = MathF.Sin(t * 0.9f);
+        bob += idle * 0.03f * breath;
+        roll += idle * 0.015f * MathF.Sin(t * 0.55f + 1.1f);
+        shL += idle * 0.03f * breath;
+        shR += idle * 0.03f * MathF.Sin(t * 0.9f + 0.7f);
+
+        Pose = new GolemPose(hipL, hipR, kneeL, kneeR, shL, shR, elL, elR);
+        var right2 = new Vector3(MathF.Cos(_yaw), 0f, -MathF.Sin(_yaw));
+        var basis = Basis.FromEuler(new Vector3(pitch, _yaw + twist, roll));
+        return new Transform3D(basis, new Vector3(pos.X, _y + bob, pos.Y) + right2 * lateral);
     }
 
     private Transform3D Tank(Vector2 pos, float dt, float t)
     {
-        var (tPitch, tRoll) = MarkIvTankVisuals.ComputeTerrainPitchRoll(pos.X, pos.Y, _yaw);
+        var (supportY, tPitch, tRoll) = TrackSupport(pos, _yaw);
         if (dt > 0f)
         {
+            Spring(ref _y, ref _yVel, supportY, 6.5f, dt, 0.8f);
             TrackTravel += Speed * dt;
             float accel = (Speed - _prevSpeed) / dt;
             _prevSpeed = Speed;
@@ -127,6 +151,60 @@ public sealed class HeavyUnitMotion
         float rock = 0.012f * moving * MathF.Sin(TrackTravel * 2.3f); // track plates rolling under the hull
         var basis = Basis.FromEuler(new Vector3(_pitch + rock, _yaw, _roll + rumble * 0.6f));
         return new Transform3D(basis, new Vector3(pos.X, _y + rumble, pos.Y));
+    }
+
+    private const int TrackSamples = 9;
+    private const float TrackHalfLength = 1.9f, TrackHalfGauge = 1.24f;
+    private static readonly float[] Zs = new float[TrackSamples], Hs = new float[TrackSamples], Hl = new float[TrackSamples], Hr = new float[TrackSamples];
+
+    /// <summary>
+    /// How a rigid tracked hull rests on this ground: the tracks touch only the high points, so the hull lies on
+    /// the upper convex hull of the ground under them. Over a trench it bridges the gap on the near and far
+    /// lips; its nose only drops once its middle passes the lip, then tips up again as it climbs out.
+    /// </summary>
+    private static (float Height, float Pitch, float Roll) TrackSupport(Vector2 pos, float yaw)
+    {
+        float sin = MathF.Sin(yaw), cos = MathF.Cos(yaw);
+        for (int i = 0; i < TrackSamples; i++)
+        {
+            float z = -TrackHalfLength + 2f * TrackHalfLength * i / (TrackSamples - 1);
+            Zs[i] = z;
+            float cx = pos.X + sin * z, cz = pos.Y + cos * z;
+            Hl[i] = TerrainTextures.SampleHeight(cx - cos * TrackHalfGauge, cz + sin * TrackHalfGauge);
+            Hr[i] = TerrainTextures.SampleHeight(cx + cos * TrackHalfGauge, cz - sin * TrackHalfGauge);
+            Hs[i] = MathF.Max(Hl[i], Hr[i]);
+        }
+        var (h, slope) = RestingLine(Zs, Hs);
+        float left = RestingLine(Zs, Hl).Height, right = RestingLine(Zs, Hr).Height;
+        float pitch = Math.Clamp(-MathF.Atan(slope), -0.45f, 0.45f);
+        float roll = Math.Clamp(MathF.Atan2(left - right, 2f * TrackHalfGauge), -0.32f, 0.32f);
+        return (h, pitch, roll);
+    }
+
+    /// <summary>Height at z = 0 and slope of the upper-hull segment of (z, h) that spans the hull's middle.</summary>
+    private static (float Height, float Slope) RestingLine(float[] z, float[] h)
+    {
+        // Upper convex hull (monotone chain, left to right).
+        Span<int> hull = stackalloc int[TrackSamples];
+        int n = 0;
+        for (int i = 0; i < z.Length; i++)
+        {
+            while (n >= 2)
+            {
+                int a = hull[n - 2], b = hull[n - 1];
+                float cross = (z[b] - z[a]) * (h[i] - h[a]) - (h[b] - h[a]) * (z[i] - z[a]);
+                if (cross >= 0f) n--; else break;
+            }
+            hull[n++] = i;
+        }
+        for (int k = 0; k < n - 1; k++)
+        {
+            int a = hull[k], b = hull[k + 1];
+            if (z[b] < 0f) continue;
+            float slope = (h[b] - h[a]) / (z[b] - z[a]);
+            return (h[a] + slope * (0f - z[a]), slope);
+        }
+        return (h[hull[n - 1]], 0f);
     }
 
     /// <summary>Damped spring towards <paramref name="target"/> (zeta 1 = critically damped).</summary>
