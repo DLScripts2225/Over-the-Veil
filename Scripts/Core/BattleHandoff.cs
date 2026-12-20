@@ -5,6 +5,18 @@ public enum BattleFatigueTier { Fresh, Winded, Exhausted }
 /// <summary>Pure-C# handoff payload between Campaign and Battle layers via GameState.</summary>
 public sealed record BattleRegimentSpec(string UnitId, int ModelCount, float AverageHpRatio = 1f);
 
+/// <summary>Tunable rules for asymmetric Attacker vs. Defender trench battles.</summary>
+public sealed record BattleRulesConfig(
+    float FrontSectorCaptureSeconds = 12f,
+    float CommandTrenchCaptureSeconds = 15f,
+    float CaptureZoneRadius = 8.5f,
+    float BreakthroughRefundRatio = 0.15f,
+    float StalemateTimerSeconds = 900f,
+    float MomentumPerRegiment = 25f,
+    float MinStartingMomentum = 50f,
+    float CasualtyDrainMultiplier = 1.0f,
+    bool AllowSyntheticReserves = false);
+
 public sealed record BattleSetup(
     string SectorId,
     string SectorName,
@@ -25,7 +37,17 @@ public sealed record BattleSetup(
     float DefenderAetherBonus = 0f,
     IReadOnlyList<BattleRegimentSpec>? AttackerReserves = null,
     IReadOnlyList<BattleRegimentSpec>? DefenderReserves = null,
-    int BattleSeed = 0);
+    int BattleSeed = 0,
+    string AttackerName = "",
+    string DefenderName = "",
+    bool IsCityAssault = false,
+    BattleRulesConfig? Rules = null)
+{
+    public BattleRole PlayerRole => PlayerSide == AttackerAlliance ? BattleRole.Attacker : BattleRole.Defender;
+    public Alliance AiSide => NationInfo.Opponent(PlayerSide);
+    public BattleRole AiRole => AiSide == AttackerAlliance ? BattleRole.Attacker : BattleRole.Defender;
+    public BattleRole RoleOf(Alliance side) => side == AttackerAlliance ? BattleRole.Attacker : BattleRole.Defender;
+}
 
 public sealed record BattleOutcome(
     bool AttackerWon,

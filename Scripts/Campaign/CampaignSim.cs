@@ -226,10 +226,13 @@ public sealed class CampaignSim
         return garrison;
     }
 
+    public bool CanCancelPendingClash =>
+        PendingClash is not null && ArmyById(PendingClash.AttackerArmyId)?.Owner == _state.PlayerAlliance;
+
     public void RetreatPendingClash()
     {
-        if (PendingClash is null) return;
-        var clash = PendingClash;
+        if (!CanCancelPendingClash) return;
+        var clash = PendingClash!;
         var atk = ArmyById(clash.AttackerArmyId);
         if (atk is not null && clash.AttackerOrigin.HasValue)
         {
@@ -395,7 +398,10 @@ public sealed class CampaignSim
             AttackerFatigue: ToTier(atk.Fatigue),
             DefenderFatigue: ToTier(def.Fatigue),
             AttackerAetherBonus: atkAetherBonus,
-            DefenderAetherBonus: defAetherBonus);
+            DefenderAetherBonus: defAetherBonus,
+            AttackerName: atk.Name,
+            DefenderName: def.Name,
+            IsCityAssault: clash.IsCityAssault);
     }
 
     public AutoResolveResult ResolvePendingAuto()

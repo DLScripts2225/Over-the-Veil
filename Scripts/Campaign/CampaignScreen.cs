@@ -31,6 +31,7 @@ public partial class CampaignScreen : Node3D
     private PanelContainer _battleModal = null!;
     private Label _battleTitle = null!;
     private Label _battleInfo = null!;
+    private Button _cancelBattleBtn = null!;
     private PanelContainer _endCampaignModal = null!;
     private Label _endCampaignTitle = null!;
     private Label _endCampaignSummary = null!;
@@ -232,11 +233,11 @@ public partial class CampaignScreen : Node3D
 
         var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         btnRow.AddThemeConstantOverride("separation", 12);
-        var cancelBtn = UiKit.MakeButton("Cancel / Hold Position", OnRetreatClash, 210);
-        cancelBtn.CustomMinimumSize = new Vector2(210, 46);
-        cancelBtn.AddThemeFontSizeOverride("font_size", 16);
-        cancelBtn.TooltipText = "Call off the attack and hold position safely without penalty";
-        btnRow.AddChild(cancelBtn);
+        _cancelBattleBtn = UiKit.MakeButton("Cancel / Hold Position", OnRetreatClash, 210);
+        _cancelBattleBtn.CustomMinimumSize = new Vector2(210, 46);
+        _cancelBattleBtn.AddThemeFontSizeOverride("font_size", 16);
+        _cancelBattleBtn.TooltipText = "Call off the attack and hold position safely without penalty";
+        btnRow.AddChild(_cancelBattleBtn);
         btnRow.AddChild(UiKit.MakeButton("Auto-Resolve", OnAutoResolve, 165));
         btnRow.AddChild(UiKit.MakeButton("Fight Real-Time", OnCommandBattle, 195));
         modalBox.AddChild(btnRow);
@@ -366,7 +367,7 @@ public partial class CampaignScreen : Node3D
                     if (_fieldManualModal.Visible) _fieldManualModal.Close();
                     else if (_pauseMenuModal.Visible) _pauseMenuModal.Close();
                     else if (_quickStartModal.Visible) _quickStartModal.Close();
-                    else if (_battleModal.Visible) OnRetreatClash();
+                    else if (_battleModal.Visible && _sim.CanCancelPendingClash) OnRetreatClash();
                     SyncModalInputState();
                     break;
                 case EscapeAction.ClearSelection:
@@ -716,13 +717,19 @@ public partial class CampaignScreen : Node3D
         var def = _sim.ArmyById(clash.DefenderArmyId)!;
         var city = EuropeMapData.GetCity(clash.SectorId);
         var odds = _sim.EstimateCombatOdds(atk, def, clash.SectorId);
+        var player = GameStateNode.Instance.State.PlayerAlliance;
+        bool playerAttacking = atk.Owner == player;
+        string rolePrefix = playerAttacking ? "ATTACKING" : "DEFENDING";
+        string clashType = clash.IsCityAssault ? " (City Assault)" : "";
+        int playerWinChance = playerAttacking ? odds.WinChancePercent : 100 - odds.WinChancePercent;
         string fortTag = odds.FortLevel > 0 ? $" • Fort Lv{odds.FortLevel}" : "";
-        _battleTitle.Text = $"Battle near {city.Name}";
+        _battleTitle.Text = $"{rolePrefix}: {city.Name}{clashType}";
         _battleInfo.Text =
-            $"Est. Win Chance: {odds.WinChancePercent}% ({odds.Rating})  •  Terrain: {odds.TerrainName}{fortTag}\n\n" +
-            $"{atk.Name} ({atk.Regiments.Count} sqd, {atk.TotalModels} men, {atk.CarriedMunitions} Munitions)\n" +
+            $"Your Win Chance: {playerWinChance}% ({odds.Rating})  •  Terrain: {odds.TerrainName}{fortTag}\n\n" +
+            $"Attacker: {atk.Name} ({atk.Regiments.Count} sqd, {atk.TotalModels} men, {atk.CarriedMunitions} Munitions)\n" +
             $"vs\n" +
-            $"{def.Name} ({def.Regiments.Count} sqd, {def.TotalModels} men, {def.CarriedMunitions} Munitions)";
+            $"Defender: {def.Name} ({def.Regiments.Count} sqd, {def.TotalModels} men, {def.CarriedMunitions} Munitions)";
+        _cancelBattleBtn.Visible = _sim.CanCancelPendingClash;
     }
 
     private void RefreshEndCampaignModal()

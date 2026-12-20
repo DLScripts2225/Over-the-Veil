@@ -4,6 +4,8 @@ public enum Nation { France, Britain, Germany, AustriaHungary }
 
 public enum Alliance { Entente, CentralPowers }
 
+public enum BattleRole { Attacker, Defender }
+
 [Flags]
 public enum UnitTrait : long
 {
