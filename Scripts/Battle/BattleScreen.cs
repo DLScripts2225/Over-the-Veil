@@ -12,6 +12,13 @@ namespace OverTheVeil.Battle;
 /// </summary>
 public partial class BattleScreen : Node3D
 {
+    [Export(PropertyHint.Range, "10,15,0.5")] public float FrontSectorCaptureSeconds { get; set; } = 12f;
+    [Export(PropertyHint.Range, "10,20,0.5")] public float CommandTrenchCaptureSeconds { get; set; } = 15f;
+    [Export(PropertyHint.Range, "0.05,0.35,0.01")] public float BreakthroughRefundRatio { get; set; } = 0.15f;
+    [Export] public float MomentumPerRegiment { get; set; } = 25f;
+    [Export] public float CasualtyDrainMultiplier { get; set; } = 1.0f;
+    [Export] public float StalemateTimerSeconds { get; set; } = 900f;
+
     private BattleSim _sim = null!;
     private BattlefieldGenerator _field = null!;
     private RtsCamera _rtsCam = null!;
@@ -51,6 +58,14 @@ public partial class BattleScreen : Node3D
     private Control _boxOverlay = null!;
 
     private Label _topLabel = null!;
+    private Label _roleBadge = null!;
+    private Label _timerLabel = null!;
+    private Label _momentumLabel = null!;
+    private ProgressBar _momentumBar = null!;
+    private PanelContainer _refundToast = null!;
+    private Label _refundToastLabel = null!;
+    private float _refundToastTimer;
+    private readonly Dictionary<string, Label> _sectorBadges = new();
     private Label _munitionsLabel = null!;
     private PanelContainer _pauseBanner = null!;
     private Button _playPauseBtn = null!;
@@ -73,9 +88,26 @@ public partial class BattleScreen : Node3D
     {
         var state = GameStateNode.Instance.State;
         var setup = state.PendingBattle ?? CreateFallbackSetup();
+        if (setup.Rules is null)
+        {
+            setup = setup with
+            {
+                Rules = new BattleRulesConfig(
+                    FrontSectorCaptureSeconds: FrontSectorCaptureSeconds,
+                    CommandTrenchCaptureSeconds: CommandTrenchCaptureSeconds,
+                    CaptureZoneRadius: 8.5f,
+                    BreakthroughRefundRatio: BreakthroughRefundRatio,
+                    StalemateTimerSeconds: StalemateTimerSeconds,
+                    MomentumPerRegiment: MomentumPerRegiment,
+                    MinStartingMomentum: 50f,
+                    CasualtyDrainMultiplier: CasualtyDrainMultiplier,
+                    AllowSyntheticReserves: false),
+            };
+        }
         _playerSide = setup.PlayerSide;
 
         _sim = new BattleSim(setup, startPaused: true);
+        _sim.BreakthroughRefundTriggered += OnBreakthroughRefund;
         Playtest.PlaytestWatch.Attach(_sim);
         _field = new BattlefieldGenerator();
         AddChild(_field);
@@ -267,38 +299,97 @@ public partial class BattleScreen : Node3D
         hud.AddChild(_boxOverlay);
 
         // Top bar (unified 9-slice brass war-room bar)
-        var topPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 48) };
+        var topPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 72) };
         topPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
-        UiKit.StylePanel(topPanel, WarRoomTheme.FrameKind.Brass, padH: 10, padV: 6);
+        UiKit.StylePanel(topPanel, WarRoomTheme.FrameKind.Brass, padH: 10, padV: 5);
         hud.AddChild(topPanel);
+
+        var topCol = new VBoxContainer();
+        topCol.AddThemeConstantOverride("separation", 3);
+        topPanel.AddChild(topCol);
 
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 8);
-        topPanel.AddChild(row);
+        topCol.AddChild(row);
 
-        _topLabel = UiKit.MakeLabel("", 14, UiKit.Parchment, HorizontalAlignment.Left);
-        _topLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        bool playerAttacking = _sim.Setup.PlayerRole == BattleRole.Attacker;
+        var rolePanel = new PanelContainer();
+        UiKit.StylePanel(rolePanel, brassAccent: playerAttacking, padH: 8, padV: 2);
+        _roleBadge = UiKit.MakeLabel(
+            playerAttacking ? "ATTACKING" : "DEFENDING",
+            12,
+            playerAttacking ? new Color(1.0f, 0.72f, 0.42f) : new Color(0.64f, 0.84f, 1.0f));
+        rolePanel.AddChild(_roleBadge);
+        row.AddChild(rolePanel);
+
+        _topLabel = UiKit.MakeLabel("", 13, UiKit.Parchment, HorizontalAlignment.Left);
         row.AddChild(_topLabel);
+
+        _timerLabel = UiKit.MakeLabel("15:00", 14, UiKit.Parchment);
+        row.AddChild(_timerLabel);
+
+        var momBox = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        momBox.AddThemeConstantOverride("separation", 6);
+        _momentumBar = new ProgressBar
+        {
+            MinValue = 0,
+            MaxValue = Math.Max(1f, _sim.StartingAssaultMomentum),
+            Value = _sim.AssaultMomentum,
+            ShowPercentage = false,
+            CustomMinimumSize = new Vector2(140, 16),
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+        };
+        momBox.AddChild(_momentumBar);
+        _momentumLabel = UiKit.MakeLabel("", 12, UiKit.Parchment, HorizontalAlignment.Left);
+        momBox.AddChild(_momentumLabel);
+        row.AddChild(momBox);
 
         var (mPill, mVal) = UiKit.MakeResourcePill(UiIconId.Munitions, "Army Munitions stockpile for Artillery & Smoke");
         _munitionsLabel = mVal;
         row.AddChild(mPill);
 
-        _playPauseBtn = MakeBattleButton("Play", TogglePause, 96, 32, 12, UiIconId.Play, true, "Toggle Tactical Pause (Space)");
+        _playPauseBtn = MakeBattleButton("Play", TogglePause, 96, 30, 12, UiIconId.Play, true, "Toggle Tactical Pause (Space)");
         row.AddChild(_playPauseBtn);
-        row.AddChild(MakeBattleButton("1x", () => _sim.SetSpeed(1f), 56, 32, 12, UiIconId.Speed1x, false, "Normal battle speed"));
-        row.AddChild(MakeBattleButton("2x", () => _sim.SetSpeed(2f), 56, 32, 12, UiIconId.Speed2x, false, "Fast battle speed"));
-        row.AddChild(MakeBattleButton("", () => OpenBattleModal(() => _fieldManualModal.Open(3)), 38, 32, 12, UiIconId.Help, false, "Field Manual"));
-        row.AddChild(MakeBattleButton("Menu", () => OpenBattleModal(() => _pauseMenuModal.Open()), 82, 32, 12, UiIconId.Menu, false, "Game Menu (Esc)"));
-        row.AddChild(MakeBattleButton("Retreat", () => FinishBattle(false), 90, 32, 12, UiIconId.Retreat, false, "Withdraw to Campaign"));
+        row.AddChild(MakeBattleButton("1x", () => _sim.SetSpeed(1f), 52, 30, 12, UiIconId.Speed1x, false, "Normal battle speed"));
+        row.AddChild(MakeBattleButton("2x", () => _sim.SetSpeed(2f), 52, 30, 12, UiIconId.Speed2x, false, "Fast battle speed"));
+        row.AddChild(MakeBattleButton("", () => OpenBattleModal(() => _fieldManualModal.Open(3)), 36, 30, 12, UiIconId.Help, false, "Field Manual"));
+        row.AddChild(MakeBattleButton("Menu", () => OpenBattleModal(() => _pauseMenuModal.Open()), 78, 30, 12, UiIconId.Menu, false, "Game Menu (Esc)"));
+        row.AddChild(MakeBattleButton("Retreat", () => FinishBattle(false), 86, 30, 12, UiIconId.Retreat, false, "Withdraw to Campaign"));
+
+        // Second top row: live control & contested status for the 3 front sectors + Command Trench
+        var sectorRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        sectorRow.AddThemeConstantOverride("separation", 10);
+        topCol.AddChild(sectorRow);
+        foreach (var obj in _sim.Objectives)
+        {
+            var pill = new PanelContainer();
+            UiKit.StylePanel(pill, brassAccent: obj.Kind == ObjectiveKind.CommandTrench, padH: 8, padV: 2);
+            var lbl = UiKit.MakeLabel(obj.Kind == ObjectiveKind.CommandTrench ? "CMD" : obj.Name, 11, UiKit.Parchment);
+            pill.AddChild(lbl);
+            sectorRow.AddChild(pill);
+            _sectorBadges[obj.Id] = lbl;
+        }
+
+        // Transient +15% Breakthrough Refund toast
+        _refundToast = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _refundToast.SetAnchorsPreset(Control.LayoutPreset.TopWide);
+        _refundToast.AnchorLeft = 0.28f;
+        _refundToast.AnchorRight = 0.72f;
+        _refundToast.OffsetTop = 114;
+        _refundToast.OffsetBottom = 148;
+        UiKit.StylePanel(_refundToast, brassAccent: true, padH: 12, padV: 4);
+        _refundToastLabel = UiKit.MakeLabel("", 15, new Color(1.0f, 0.88f, 0.36f));
+        _refundToastLabel.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _refundToast.AddChild(_refundToastLabel);
+        hud.AddChild(_refundToast);
 
         // Non-blocking Tactical Pause banner
         _pauseBanner = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         _pauseBanner.SetAnchorsPreset(Control.LayoutPreset.TopWide);
         _pauseBanner.AnchorLeft = 0.24f;
         _pauseBanner.AnchorRight = 0.76f;
-        _pauseBanner.OffsetTop = 54;
-        _pauseBanner.OffsetBottom = 86;
+        _pauseBanner.OffsetTop = 78;
+        _pauseBanner.OffsetBottom = 108;
         UiKit.StylePanel(_pauseBanner, brassAccent: true, padH: 12, padV: 4);
         var pLbl = UiKit.MakeLabel("TACTICAL PAUSE — Issue orders, then press SPACE or click PLAY", 14, UiKit.Parchment);
         pLbl.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -308,7 +399,7 @@ public partial class BattleScreen : Node3D
         // Danger zone warning banner
         _dangerLabel = UiKit.MakeLabel("⚠ DANGER: FRIENDLY TROOPS IN ACTIVE BARRAGE ZONE!", 16, new Color(1f, 0.28f, 0.22f));
         _dangerLabel.SetAnchorsPreset(Control.LayoutPreset.TopWide);
-        _dangerLabel.OffsetTop = 90;
+        _dangerLabel.OffsetTop = 152;
         _dangerLabel.Visible = false;
         _dangerLabel.MouseFilter = Control.MouseFilterEnum.Ignore;
         hud.AddChild(_dangerLabel);
@@ -478,13 +569,14 @@ public partial class BattleScreen : Node3D
             _spellButtons[id] = btn;
         }
 
-        // Row 3: Behind-the-lines Reinforcements bar
-        var reserveRow = new HBoxContainer();
+        // Row 3: Behind-the-lines Reinforcements bar (hidden in Fixed-Army battles with no explicit reserves)
+        var playerReserves = _sim.Reserves.Where(r => r.Side == _playerSide).ToList();
+        var reserveRow = new HBoxContainer { Visible = playerReserves.Count > 0 };
         reserveRow.AddThemeConstantOverride("separation", 6);
         botCol.AddChild(reserveRow);
         reserveRow.AddChild(UiKit.MakeLabel("Reinforcements:", 12, UiKit.BorderBrass, HorizontalAlignment.Left));
 
-        foreach (var res in _sim.Reserves.Where(r => r.Side == _playerSide))
+        foreach (var res in playerReserves)
         {
             var resId = res.Id;
             var def = UnitRoster.Get(res.UnitId);
@@ -629,6 +721,13 @@ public partial class BattleScreen : Node3D
         _shadowPool.EndFrame();
         _orderOverlay.Sync(_sim, _playerSide, _selection.SelectedIds);
         _field.UpdateObjectiveVisuals();
+
+        if (_refundToastTimer > 0f)
+        {
+            _refundToastTimer = Math.Max(0f, _refundToastTimer - dt);
+            _refundToast.Visible = _refundToastTimer > 0f;
+            _refundToast.Modulate = new Color(1f, 1f, 1f, Math.Clamp(_refundToastTimer, 0f, 1f));
+        }
 
         _hudTimer += dt;
         if (_hudTimer >= 0.1f || _sim.IsPaused)
@@ -860,12 +959,54 @@ public partial class BattleScreen : Node3D
         if (sq is not null && sq.IsAlive) _rtsCam.PanTo(sq.Position.X, sq.Position.Z);
     }
 
+    private void OnBreakthroughRefund(BattleObjective obj, float refund)
+    {
+        int pct = (int)MathF.Round(_sim.Rules.BreakthroughRefundRatio * 100f);
+        _refundToastLabel.Text = $"BREAKTHROUGH! {obj.Name} captured — +{pct}% Assault Momentum (+{refund:0})";
+        _refundToastTimer = 3.5f;
+        _refundToast.Visible = true;
+    }
+
     private void UpdateHud()
     {
         string spd = _sim.IsPaused ? "PAUSED" : $"{_sim.SpeedMultiplier:0}x";
-        int entObj = _sim.Objectives.Count(o => o.Controller == Alliance.Entente);
-        int cpObj = _sim.Objectives.Count(o => o.Controller == Alliance.CentralPowers);
-        _topLabel.Text = $"  {_sim.Setup.SectorName}  |  {_sim.ElapsedTime:0}s ({spd})  |  Obj {entObj}-{cpObj}  |  Tickets: Ent {_sim.EntenteTickets:0} - {_sim.CentralTickets:0} CP";
+        _topLabel.Text = $"{_sim.Setup.SectorName} ({spd})";
+
+        int secsLeft = (int)MathF.Ceiling(_sim.TimeRemaining);
+        int mm = secsLeft / 60;
+        int ss = secsLeft % 60;
+        _timerLabel.Text = $"{mm:00}:{ss:00}";
+        _timerLabel.Modulate = secsLeft <= 120 ? new Color(1.0f, 0.72f, 0.28f) : UiKit.Parchment;
+
+        _momentumBar.MaxValue = Math.Max(1f, _sim.StartingAssaultMomentum);
+        _momentumBar.Value = _sim.AssaultMomentum;
+        _momentumBar.Modulate = _refundToastTimer > 0f ? new Color(1.0f, 0.9f, 0.35f) : Colors.White;
+        _momentumLabel.Text = $"Momentum {_sim.AssaultMomentum:0}/{_sim.StartingAssaultMomentum:0}";
+
+        foreach (var obj in _sim.Objectives)
+        {
+            if (!_sectorBadges.TryGetValue(obj.Id, out var lbl)) continue;
+            string shortName = obj.Kind == ObjectiveKind.CommandTrench ? "CMD" : obj.Name;
+            string ownerTag = obj.Controller == _playerSide ? "OURS" : "ENEMY";
+            if (obj.CaptureState == ObjectiveCaptureState.Contested)
+            {
+                lbl.Text = $"{shortName}: CONTESTED";
+                lbl.Modulate = new Color(1.0f, 0.78f, 0.24f);
+            }
+            else if (obj.CaptureState == ObjectiveCaptureState.Capturing)
+            {
+                lbl.Text = $"{shortName}: {obj.CaptureProgress * 100f:0}%";
+                lbl.Modulate = new Color(1.0f, 0.85f, 0.45f);
+            }
+            else
+            {
+                lbl.Text = $"{shortName}: {ownerTag}";
+                lbl.Modulate = obj.Controller == _playerSide
+                    ? new Color(0.58f, 0.84f, 1.0f)
+                    : new Color(0.95f, 0.56f, 0.48f);
+            }
+        }
+
         _munitionsLabel.Text = $"{_sim.Artillery.GetMunitions(_playerSide)}";
         _pauseBanner.Visible = _sim.IsPaused && !AnyBattleModalOpen;
         _playPauseBtn.Text = _sim.IsPaused ? "Play" : "Pause";
@@ -1039,7 +1180,11 @@ public partial class BattleScreen : Node3D
         {
             var outcome = useWinner
                 ? _sim.BuildOutcome()
-                : _sim.BuildOutcome() with { AttackerWon = _sim.Setup.AttackerAlliance != _playerSide };
+                : _sim.BuildOutcome() with
+                {
+                    AttackerWon = _sim.Setup.AttackerAlliance != _playerSide,
+                    WinReason = "Tactical Withdrawal",
+                };
             state.PendingBattle.OnCompleted(outcome);
             state.PendingBattle = null;
             SceneRouter.GoToCampaign(this);

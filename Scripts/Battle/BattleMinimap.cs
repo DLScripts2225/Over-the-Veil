@@ -76,7 +76,7 @@ public partial class BattleMinimap : Control
             DrawLine(a, b, new Color(0.25f, 0.25f, 0.25f), 2.5f);
         }
 
-        // Objectives
+        // Objectives (3 Front Trench Sectors + rear Command Trench diamond)
         foreach (var obj in _sim.Objectives)
         {
             var p = ToMap(obj.Position);
@@ -86,7 +86,25 @@ public partial class BattleMinimap : Control
                 Alliance.CentralPowers => new Color(0.90f, 0.32f, 0.28f),
                 _ => UiKit.Parchment,
             };
-            DrawRect(new Rect2(p - new Vector2(3.5f, 3.5f), new Vector2(7f, 7f)), oc, true);
+            bool active = obj.CaptureState is ObjectiveCaptureState.Contested or ObjectiveCaptureState.Capturing;
+            Color outline = active ? new Color(1f, 0.78f, 0.24f) : WarRoomTheme.Brass;
+            if (obj.Kind == ObjectiveKind.CommandTrench)
+            {
+                Vector2[] pts =
+                {
+                    p + new Vector2(0f, -6f),
+                    p + new Vector2(6f, 0f),
+                    p + new Vector2(0f, 6f),
+                    p + new Vector2(-6f, 0f),
+                };
+                DrawColoredPolygon(pts, oc);
+                DrawPolyline(new[] { pts[0], pts[1], pts[2], pts[3], pts[0] }, outline, 1.5f);
+            }
+            else
+            {
+                DrawRect(new Rect2(p - new Vector2(4f, 4f), new Vector2(8f, 8f)), oc, true);
+                if (active) DrawRect(new Rect2(p - new Vector2(5.5f, 5.5f), new Vector2(11f, 11f)), outline, false, 1.5f);
+            }
         }
 
         // Squads
