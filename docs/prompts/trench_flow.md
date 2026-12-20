@@ -2,6 +2,14 @@
 
 You are working in `C:\Over the Veil` (Godot 4.8 .NET, C#, net10.0). Read `AGENTS.md` and the top of `docs/PROGRESS.md` first and follow their rules. Simulation classes stay free of `Godot.*`, and visuals stay procedural with no imported assets.
 
+## Status: start at Phase 2
+
+Phase 1 is finished and committed as `af9d621`. Do not redo, rewrite or revert it. Read its entry in `docs/PROGRESS.md`, then build on what it added: `BattleClock`, `SoldierMotionFeedback`, `BadgeStackSolver`, the block-based `UnitGroundShadowPool` and `Tests/Phase1StabilityTests.cs`. Later phases may extend these files where needed, but their behaviour and tests must keep working. If you find a Phase 1 bug, make the smallest fix and report it.
+
+Phase 0 was only partly done. Before starting Phase 2, run the full playtest once on the current code and use it as the baseline for Phases 2-4. Label it "after Phase 1". For frame time, use the before and after figures already recorded in the Phase 1 entry, and repeat that same `conquest` measurement at the end.
+
+If `docs/PROGRESS.md` shows that later phases are also complete, skip those too and continue from the first unfinished one.
+
 ## Goal
 
 Make trench battles read like a polished real-time strategy game. Squads should advance as distinct formations, soldiers should walk as individuals, trenches should be manned along their real shape, and the enemy should look like it has a plan. Nothing should flicker, snap, slide or pile up.
@@ -37,7 +45,7 @@ In the code:
 
 ## How to work
 
-Complete the baseline, all four phases and the final playtest in one run, in order. For this task, that replaces the project's "one phase per session" rule. Do not stop for review between phases.
+Complete the missing baseline runs, Phases 2-4 and the final playtest in one run, in order. For this task, that replaces the project's "one phase per session" rule. Do not stop for review between phases.
 
 Put new logic in small files instead of growing `BattleSim.cs` or `RegimentView.cs`.
 
@@ -69,11 +77,14 @@ Full playtest (baseline and final) is the quick playtest plus these two:
 
 `Doctrine` runs the shipping battle AI. These headless runs measure results and balance only. They cannot show flicker or soldier animation, so the final playtest also includes filmed battles.
 
-### Phase 0: Baseline
+### Phase 0: Baseline (partly done, see Status)
 
-Before changing code, run the full playtest and keep the reports. Measure frame time in a rendered battle of 200 or more soldiers, and write down the scene, graphics setting and camera so it can be repeated. Use `over_the_veil_trailer_v2.mp4` as the "before" footage.
+Run the full playtest before changing more code, and keep the reports. Use `over_the_veil_trailer_v2.mp4` as the "before" footage and `over_the_veil_trailer_phase1.mp4` as the "after Phase 1" footage.
 
-### Phase 1: Stable time and no flicker (causes 9, 10, 11, 12)
+### Phase 1: Stable time and no flicker (causes 9, 10, 11, 12) - DONE, do not redo
+
+Kept for reference only:
+
 
 - Drive battle visuals from the frame `delta` and the battle speed, not the wall clock. Soldiers freeze while paused.
 - In `BattleScreen`, advance the sim in fixed ticks through an accumulator and interpolate squad position and facing between the last two ticks. Faster battle speeds run more ticks, not longer ones. Keep `BattleSim.Step` callable directly, because the tests, playtests and trailer shots use it.
@@ -151,4 +162,4 @@ After Phase 4 passes its checkpoint:
 
 Do not call a visual problem fixed unless you have seen it fixed in footage.
 
-Start with Phase 0 and continue through the final playtest.
+Start with the missing baseline runs, then Phase 2, and continue through the final playtest.
