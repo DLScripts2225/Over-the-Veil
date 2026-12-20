@@ -78,7 +78,7 @@ public static class BattleAi
                     && !s.Def.Has(UnitTrait.Armored) && !s.Def.Has(UnitTrait.ColossusTerror)
                     && !shiftedIds.Contains(s.Id))
                 .Where(s => !threatenedSectors.Any(ts => s.Position.DistanceTo(ts.Position) <= 12f))
-                .OrderBy(s => s.IsInTrench ? 1 : 0)
+                .OrderBy(s => s.HasGarrisonOrder ? 1 : 0)
                 .ThenBy(s => s.Position.DistanceTo(openGuardTrench.Center))
                 .FirstOrDefault();
 
@@ -100,16 +100,18 @@ public static class BattleAi
                     && s.Suppression < 50f
                     && s.TotalHp / Math.Max(1f, s.Def.TotalHp) > 0.45f
                     && s.Position.Z * defSign > 0f)
-                .OrderBy(s => s.IsInTrench ? 1 : 0)
+                .OrderBy(s => s.HasGarrisonOrder ? 1 : 0)
                 .ThenBy(s => s.Position.DistanceTo(reclaimTarget.Position))
                 .Take(2)
                 .ToList();
 
+            var defFacing = aiSide == Alliance.Entente ? new Vec2(0f, 1f) : new Vec2(0f, -1f);
             foreach (var c in candidates)
             {
                 counterPushers.Add(c.Id);
-                if (c.Position.DistanceTo(reclaimTarget.Position) > sim.Rules.CaptureZoneRadius * 0.7f)
-                    sim.IssueMove(c.Id, reclaimTarget.Position);
+                var spot = sim.SlotPlanner.ReserveSpot(c.Id, reclaimTarget.Position, defFacing, c.FootprintHalfWidth, c.FootprintHalfDepth, sim, $"def_cp_{reclaimTarget.Id}");
+                if (c.Position.DistanceTo(spot) > 1.8f && c.TargetPos.DistanceTo(spot) > 1.5f)
+                    sim.IssueMove(c.Id, spot, keepSlotReservation: true);
             }
         }
 
@@ -140,12 +142,15 @@ public static class BattleAi
                     sim.TryOrderSquadMortar(s.Id, SquadMortarKind.HighExplosive, digger.Position);
             }
 
-            // 3. Garrisoned defenders hold fortified trenches and fire from cover (never charge into No Man's Land).
-            if (s.IsInTrench)
+            // 3. Garrisoned defenders hold fortified trenches (and squads ordered to garrison keep walking in).
+            if (s.HasGarrisonOrder)
             {
-                var target = SelectBestTarget(sim, s);
-                if (target is not null && s.Position.DistanceTo(target.Position) <= s.Def.Range)
-                    s.TargetSquadId = target.Id;
+                if (s.IsInTrench)
+                {
+                    var target = SelectBestTarget(sim, s);
+                    if (target is not null && s.Position.DistanceTo(target.Position) <= s.Def.Range)
+                        s.TargetSquadId = target.Id;
+                }
                 continue;
             }
 
@@ -293,12 +298,14 @@ public static class BattleAi
             bool readyToPush = hasPrep || sim.ElapsedTime >= 6f || s.Def.Has(UnitTrait.Armored) || s.Def.Has(UnitTrait.TrenchRaiders);
             if (!readyToPush) continue;
 
-            // Keep squads pressing all the way inside the capture zone so they capture sectors cleanly.
-            float distToObj = s.Position.DistanceTo(objTarget.Position);
-            if (distToObj > sim.Rules.CaptureZoneRadius * 0.65f)
+            // Keep squads pressing into their reserved non-overlapping spots inside the capture zone.
+            var atkFacing = aiSide == Alliance.Entente ? new Vec2(0f, 1f) : new Vec2(0f, -1f);
+            var spot = sim.SlotPlanner.ReserveSpot(s.Id, objTarget.Position, atkFacing, s.FootprintHalfWidth, s.FootprintHalfDepth, sim, $"atk_{objTarget.Id}");
+            float distToObj = s.Position.DistanceTo(spot);
+            if (distToObj > 1.8f)
             {
-                if (s.Order == OrderKind.Hold || s.TargetPos.DistanceTo(objTarget.Position) > 6f)
-                    sim.IssueMove(s.Id, objTarget.Position);
+                if (s.Order == OrderKind.Hold || s.TargetPos.DistanceTo(spot) > 1.5f)
+                    sim.IssueMove(s.Id, spot, keepSlotReservation: true);
             }
             else
             {
@@ -315,7 +322,7 @@ public static class BattleAi
         float hpRatio = s.TotalHp / Math.Max(1f, s.Def.TotalHp);
         if (hpRatio >= 0.28f && s.Morale >= 24f) return false;
 
-        if (s.IsInTrench && MathF.Abs(s.Position.Z) >= 24f) return true;
+        if (s.HasGarrisonOrder && MathF.Abs(s.TargetPos.Z) >= 24f) return true;
         var rearTrench = sim.Trenches.FirstOrDefault(t =>
             t.Side == aiSide && !t.IsDestroyed && t.OccupantSquadId is null && MathF.Abs(t.Center.Z) >= 24f);
         if (rearTrench is not null)

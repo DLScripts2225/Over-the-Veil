@@ -53,12 +53,16 @@ public sealed class SectorAssaultPlan
             foreach (var s in assault)
                 sim.TryOrderSquadMortar(s.Id, SquadMortarKind.Smoke, s.Position + (a.Position - s.Position) * 0.55f);
         }
+        var atkFacing = _side == Alliance.Entente ? new Vec2(0f, 1f) : new Vec2(0f, -1f);
         for (int i = 0; i < assault.Count; i++)
         {
             bool toFirst = _concentrate ? !firstTaken || i == assault.Count - 1 : i % 2 == 0;
-            var goal = (toFirst ? a : b).Position;
+            var obj = toFirst ? a : b;
             var s = assault[i];
-            if (s.Position.DistanceTo(goal) > 5f && s.TargetPos.DistanceTo(goal) > 1f) sim.IssueAssault(s.Id, goal);
+            var spot = sim.SlotPlanner.ReserveSpot(
+                s.Id, obj.Position, atkFacing, s.FootprintHalfWidth, s.FootprintHalfDepth, sim, $"plan_{obj.Id}");
+            if (s.Position.DistanceTo(spot) > 1.8f && (s.Order == OrderKind.Hold || s.TargetPos.DistanceTo(spot) > 1.2f))
+                sim.IssueAssault(s.Id, spot, keepSlotReservation: true);
         }
     }
 }

@@ -120,6 +120,12 @@ public sealed class SquadState
     public UnitStance Stance { get; set; } = UnitStance.Standard;
     public string? TargetSquadId { get; set; }
     public string? GarrisonTrenchId { get; set; }
+    public bool IsGarrisoned { get; set; }
+    public bool HasGarrisonOrder => GarrisonTrenchId is not null;
+    public float FootprintHalfWidth { get; }
+    public float FootprintHalfDepth { get; }
+    public List<Vec2> Waypoints { get; } = new();
+    public int WaypointIndex { get; set; }
 
     public int AliveModels { get; set; }
     public float CurrentModelHp { get; set; }
@@ -151,8 +157,8 @@ public sealed class SquadState
     public bool IsAlive => AliveModels > 0;
     public bool IsCombatEffective => IsAlive && !IsRouted;
     public bool IsPinned => Suppression >= 85f && HexSurgeTimer <= 0f;
-    public bool IsInTrench => GarrisonTrenchId is not null;
-    public bool IsStationary => Order == OrderKind.Hold || (Order == OrderKind.Garrison && Position.DistanceTo(TargetPos) <= 0.4f);
+    public bool IsInTrench => GarrisonTrenchId is not null && IsGarrisoned;
+    public bool IsStationary => Order == OrderKind.Hold || (Order == OrderKind.Garrison && IsGarrisoned);
     public bool FlankAssigned { get; set; }
     public bool IsConcealed => ConcealedTimer > 0f || (Def.Has(UnitTrait.ShroudStep) && Suppression < 35f);
     public CoverState CurrentCover { get; set; } = CoverState.Open;
@@ -172,6 +178,10 @@ public sealed class SquadState
         TargetPos = pos;
         Facing = facing;
         PrevFacing = facing;
+        bool isLarge = def.Has(UnitTrait.Armored) || def.Has(UnitTrait.Artillery) || def.Has(UnitTrait.ColossusTerror);
+        var fp = FormationLayout.ComputeFootprint(def.ModelCount, FormationLayout.Seed(id), isLarge);
+        FootprintHalfWidth = fp.HalfWidth;
+        FootprintHalfDepth = fp.HalfDepth;
         if (HasFrontlineMortar)
         {
             HeMortarAmmo = 3;

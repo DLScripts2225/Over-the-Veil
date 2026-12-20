@@ -24,6 +24,7 @@ public sealed class BattleSim
     public List<PendingSpellOrder> QueuedSpells { get; } = new();
     public List<DynamicCraterEntry> DynamicCraters { get; } = new();
     public AiTacticalMemory AiMemory { get; } = new();
+    public SquadSlotPlanner SlotPlanner { get; } = new();
     private readonly Dictionary<(Alliance, string), float> _cooldowns = new();
     private readonly Dictionary<Alliance, float> _reserveCooldowns = new();
     private readonly List<(Alliance, string)> _spellCooldownKeyBuf = new();
@@ -144,7 +145,7 @@ public sealed class BattleSim
     public CoverState EvaluateCoverFor(SquadState sq)
     {
         if (sq.IsDiggingHastyTrench) return CoverState.Open;
-        if (sq.IsInTrench && sq.Position.DistanceTo(sq.TargetPos) <= 2.2f)
+        if (sq.HasGarrisonOrder && sq.Position.DistanceTo(sq.TargetPos) <= 2.2f)
         {
             for (int i = 0; i < Trenches.Count; i++)
             {
@@ -160,7 +161,7 @@ public sealed class BattleSim
     public static CoverState EvaluateCover(SquadState sq)
     {
         if (sq.IsDiggingHastyTrench) return CoverState.Open;
-        if (sq.IsInTrench && sq.Position.DistanceTo(sq.TargetPos) <= 2.2f) return CoverState.Trench;
+        if (sq.HasGarrisonOrder && sq.Position.DistanceTo(sq.TargetPos) <= 2.2f) return CoverState.Trench;
         if (TerrainField.IsInCrater(sq.Position.X, sq.Position.Z)) return CoverState.Crater;
         return CoverState.Open;
     }
@@ -190,6 +191,7 @@ public sealed class BattleSim
         if (sq.Morale <= 0f)
         {
             sq.IsRouted = true;
+            SlotPlanner.Release(sq.Id);
             CancelDigHastyTrench(sq);
             LeaveTrench(sq);
         }
@@ -366,6 +368,7 @@ public sealed class BattleSim
                     {
                         Order = OrderKind.Garrison,
                         GarrisonTrenchId = tr.Id,
+                        IsGarrisoned = true,
                         TargetPos = tr.Center,
                         CurrentCover = CoverState.Trench,
                     };
@@ -411,15 +414,17 @@ public sealed class BattleSim
 
     public SquadState? GetSquad(string id) => _squadsById.TryGetValue(id, out var sq) ? sq : null;
 
-    public void IssueMove(string squadId, Vec2 pos, Vec2? facing = null)
+    public void IssueMove(string squadId, Vec2 pos, Vec2? facing = null, bool keepSlotReservation = false)
     {
         var s = GetSquad(squadId);
         if (s is null || !s.IsCombatEffective) return;
+        if (!keepSlotReservation) SlotPlanner.Release(s.Id);
         CancelDigHastyTrench(s);
         LeaveTrench(s);
         s.Order = OrderKind.Move;
         s.TargetSquadId = null;
         s.TargetPos = ClampToField(pos);
+        PlanSquadPath(s);
         if (facing is not null) s.Facing = facing.Value.Normalized();
     }
 
@@ -428,6 +433,7 @@ public sealed class BattleSim
         var s = GetSquad(squadId);
         var t = GetSquad(targetId);
         if (s is null || t is null || !s.IsCombatEffective || s.Side == t.Side) return;
+        SlotPlanner.Release(s.Id);
         CancelDigHastyTrench(s);
         // Keep garrisoned ranged squads in cover if target is already within firing range
         bool keepCover = s.IsInTrench && s.Def.HasRanged && s.Position.DistanceTo(t.Position) <= s.Def.Range;
@@ -435,6 +441,8 @@ public sealed class BattleSim
         {
             LeaveTrench(s);
             s.Order = OrderKind.Attack;
+            s.Waypoints.Clear();
+            s.WaypointIndex = 0;
         }
         s.TargetSquadId = targetId;
     }
@@ -445,12 +453,16 @@ public sealed class BattleSim
         var tr = Trenches.FirstOrDefault(x => x.Id == trenchId);
         if (s is null || tr is null || tr.IsDestroyed || !s.IsCombatEffective) return;
         if (tr.OccupantSquadId is not null && tr.OccupantSquadId != s.Id) return;
+        SlotPlanner.Release(s.Id);
         CancelDigHastyTrench(s);
         LeaveTrench(s);
         s.Order = OrderKind.Garrison;
         s.GarrisonTrenchId = trenchId;
         s.TargetPos = tr.Center;
+        s.IsGarrisoned = s.Position.DistanceTo(tr.Center) <= 1.2f;
         tr.OccupantSquadId = s.Id;
+        if (!s.IsGarrisoned) PlanSquadPath(s);
+        else { s.Waypoints.Clear(); s.WaypointIndex = 0; }
         s.CurrentCover = EvaluateCoverFor(s);
     }
 
@@ -470,20 +482,28 @@ public sealed class BattleSim
             if (idx < available.Count)
                 IssueGarrison(id, available[idx++].Id);
             else
-                IssueMove(id, primaryTrench.Center + new Vec2((idx++ - available.Count) * 6f, 0f));
+            {
+                var sq = GetSquad(id);
+                if (sq is null) continue;
+                var facing = primaryTrench.Side == Alliance.Entente ? new Vec2(0f, 1f) : new Vec2(0f, -1f);
+                var spot = SlotPlanner.ReserveSpot(id, primaryTrench.Center, facing, sq.FootprintHalfWidth, sq.FootprintHalfDepth, this, $"garrison_{primaryTrench.Id}");
+                IssueMove(id, spot, keepSlotReservation: true);
+            }
         }
     }
 
-    public void IssueAssault(string squadId, Vec2 targetPos)
+    public void IssueAssault(string squadId, Vec2 targetPos, bool keepSlotReservation = false)
     {
         var s = GetSquad(squadId);
         if (s is null || !s.IsCombatEffective) return;
+        if (!keepSlotReservation) SlotPlanner.Release(s.Id);
         CancelDigHastyTrench(s);
         LeaveTrench(s);
         s.Stance = UnitStance.Charge;
         s.Order = OrderKind.Assault;
         s.TargetSquadId = null;
         s.TargetPos = ClampToField(targetPos);
+        PlanSquadPath(s);
         var dir = s.TargetPos - s.Position;
         if (dir.Length > 0.1f) s.Facing = dir.Normalized();
     }
@@ -495,12 +515,20 @@ public sealed class BattleSim
         s.Stance = stance;
         if (stance == UnitStance.FallBack)
         {
+            SlotPlanner.Release(s.Id);
             CancelDigHastyTrench(s);
             LeaveTrench(s);
             s.Order = OrderKind.Move;
             s.TargetSquadId = null;
             s.TargetPos = new Vec2(s.Position.X, s.Side == Alliance.Entente ? -FieldHalfDepth + 6f : FieldHalfDepth - 6f);
+            PlanSquadPath(s);
         }
+    }
+
+    private void PlanSquadPath(SquadState s)
+    {
+        BattlePathfinder.PlanPath(s.Position, s.TargetPos, s, Layout, s.Waypoints);
+        s.WaypointIndex = 0;
     }
 
     public bool TryResolveHastyTrenchSpot(Vec2 requested, out Vec2 resolved, out string reason)
@@ -581,6 +609,7 @@ public sealed class BattleSim
         if (HastyTrenchesAvailableToOrder <= 0) { reason = "No hasty trench charges left"; return false; }
         if (!TryResolveHastyTrenchSpot(requestedPos, out var spot, out reason)) return false;
 
+        SlotPlanner.Release(sq.Id);
         LeaveTrench(sq);
         sq.IsDiggingHastyTrench = true;
         sq.DigTargetPos = spot;
@@ -588,6 +617,7 @@ public sealed class BattleSim
         sq.DigDuration = Math.Max(1f, Rules.HastyTrenchDigSeconds);
         sq.Order = OrderKind.Move;
         sq.TargetPos = spot;
+        PlanSquadPath(sq);
         sq.TargetSquadId = null;
         sq.Stance = UnitStance.Standard;
         sq.CurrentCover = EvaluateCoverFor(sq);
@@ -633,9 +663,12 @@ public sealed class BattleSim
                 };
                 Trenches.Add(tr);
                 sq.GarrisonTrenchId = tr.Id;
+                sq.IsGarrisoned = true;
                 sq.Order = OrderKind.Garrison;
                 sq.TargetPos = tr.Center;
                 sq.Position = tr.Center;
+                sq.Waypoints.Clear();
+                sq.WaypointIndex = 0;
                 sq.Facing = Setup.AttackerAlliance == Alliance.Entente ? new Vec2(0f, 1f) : new Vec2(0f, -1f);
                 sq.CurrentCover = CoverState.HastyTrench;
                 HastyTrenchConstructed?.Invoke(tr);
@@ -655,6 +688,7 @@ public sealed class BattleSim
             if (occ is not null && occ.GarrisonTrenchId == trenchId)
             {
                 occ.GarrisonTrenchId = null;
+                occ.IsGarrisoned = false;
                 if (occ.Order == OrderKind.Garrison) occ.Order = OrderKind.Hold;
                 occ.CurrentCover = EvaluateCoverFor(occ);
             }
@@ -668,6 +702,7 @@ public sealed class BattleSim
         var tr = Trenches.FirstOrDefault(x => x.Id == s.GarrisonTrenchId);
         if (tr is not null && tr.OccupantSquadId == s.Id) tr.OccupantSquadId = null;
         s.GarrisonTrenchId = null;
+        s.IsGarrisoned = false;
         s.CurrentCover = EvaluateCoverFor(s);
     }
 
@@ -970,6 +1005,7 @@ public sealed class BattleSim
             if (s.FireFlashTimer > 0f) s.FireFlashTimer = Math.Max(0f, s.FireFlashTimer - dt);
             if (!s.IsAlive)
             {
+                SlotPlanner.Release(s.Id);
                 s.CurrentSpeed = 0f;
                 s.Velocity = default;
                 continue;
@@ -977,6 +1013,7 @@ public sealed class BattleSim
 
             if (s.IsRouted)
             {
+                SlotPlanner.Release(s.Id);
                 Vec2 retreat = new(s.Position.X, s.Side == Alliance.Entente ? -FieldHalfDepth - 5f : FieldHalfDepth + 5f);
                 Vec2 retreatDir = (retreat - s.Position).Normalized();
                 MoveToward(s, retreat, EffectiveSpeed(s, retreatDir) * 1.25f, dt);
@@ -1005,16 +1042,38 @@ public sealed class BattleSim
             }
             else if (s.Order is OrderKind.Move or OrderKind.Garrison or OrderKind.Assault)
             {
-                if (s.Position.DistanceTo(s.TargetPos) > 0.35f)
+                // Advance through planned waypoints around pillboxes / through wire gaps.
+                Vec2 steerTarget = s.TargetPos;
+                if (s.Waypoints.Count > 0 && s.WaypointIndex < s.Waypoints.Count)
                 {
-                    Vec2 moveDir = (s.TargetPos - s.Position).Normalized();
-                    MoveToward(s, s.TargetPos, EffectiveSpeed(s, moveDir), dt);
+                    while (s.WaypointIndex < s.Waypoints.Count - 1 &&
+                           s.Position.DistanceTo(s.Waypoints[s.WaypointIndex]) <= 1.45f)
+                    {
+                        s.WaypointIndex++;
+                    }
+                    steerTarget = s.Waypoints[s.WaypointIndex];
+                }
+
+                float arriveRadius = s.Order == OrderKind.Garrison ? 0.75f : 0.35f;
+                if (s.Position.DistanceTo(s.TargetPos) > arriveRadius)
+                {
+                    if (s.Order == OrderKind.Garrison) s.IsGarrisoned = false;
+                    Vec2 moveDir = (steerTarget - s.Position).Normalized();
+                    MoveToward(s, steerTarget, EffectiveSpeed(s, moveDir), dt);
                 }
                 else
                 {
-                    if (s.Order is OrderKind.Move or OrderKind.Assault)
+                    if (s.Order == OrderKind.Garrison)
+                    {
+                        s.IsGarrisoned = true;
+                        s.Waypoints.Clear();
+                        s.WaypointIndex = 0;
+                    }
+                    else if (s.Order is OrderKind.Move or OrderKind.Assault)
                     {
                         s.Order = OrderKind.Hold;
+                        s.Waypoints.Clear();
+                        s.WaypointIndex = 0;
                         if (s.Stance == UnitStance.Charge) s.Stance = UnitStance.Standard;
                     }
                     Decelerate(s, dt);
@@ -1025,54 +1084,70 @@ public sealed class BattleSim
                 Decelerate(s, dt);
             }
         }
-
-        // Movement, velocity-blended steering, separation, pillbox avoidance & wire-gap bias
-        // (handled inside MoveToward / ApplyIdleSeparation so units never snap sideways)
     }
 
-    private Vec2 ComputeSteeringForce(SquadState s, Vec2 desiredDir)
+    public static float FootprintExtentAlong(SquadState sq, Vec2 dir)
+    {
+        var fwd = sq.Facing.LengthSq > 1e-4f ? sq.Facing.Normalized() : new Vec2(0f, 1f);
+        var right = new Vec2(fwd.Z, -fwd.X);
+        float dR = MathF.Abs(dir.X * right.X + dir.Z * right.Z);
+        float dF = MathF.Abs(dir.X * fwd.X + dir.Z * fwd.Z);
+        return dR * sq.FootprintHalfWidth + dF * sq.FootprintHalfDepth;
+    }
+
+    public static float RequiredPairSeparation(SquadState a, SquadState b, Vec2 unitDir, float gap = 0.5f)
+        => FootprintExtentAlong(a, unitDir) + FootprintExtentAlong(b, unitDir) + gap;
+
+    private Vec2 ComputeSteeringForce(SquadState s, Vec2 desiredDir, bool forIdle = false)
     {
         float sx = 0f, sz = 0f;
         if (!s.IsInTrench)
         {
-            bool sLarge = s.Def.ModelCount > 6;
-            // 1. Soft squad-to-squad separation scaled by formation footprint
+            // 1. Footprint-scaled squad-to-squad separation so friendly footprints do not overlap once settled.
             for (int j = 0; j < Squads.Count; j++)
             {
                 var other = Squads[j];
                 if (other.Id == s.Id || !other.IsAlive || other.IsInTrench) continue;
-                float minSep = (sLarge && other.Def.ModelCount > 6) ? 4.6f : 3.5f;
                 float dx = s.Position.X - other.Position.X;
                 float dz = s.Position.Z - other.Position.Z;
                 float dSq = dx * dx + dz * dz;
-                if (dSq >= minSep * minSep || dSq < 1e-5f) continue;
+                if (dSq < 1e-5f)
+                {
+                    float tie = string.CompareOrdinal(s.Id, other.Id) < 0 ? 1f : -1f;
+                    sx += tie * 1.1f;
+                    continue;
+                }
                 float d = MathF.Sqrt(dSq);
-                float strength = (minSep - d) / minSep;
-                sx += (dx / d) * strength * 1.15f;
-                sz += (dz / d) * strength * 1.15f;
+                Vec2 unitDir = new(dx / d, dz / d);
+                float minSep = RequiredPairSeparation(s, other, unitDir, gap: forIdle ? 0.2f : 0.65f);
+                if (d >= minSep) continue;
+                float strength = (minSep - d) / MathF.Max(minSep, 0.5f);
+                float gain = forIdle ? 1.8f : 1.9f;
+                sx += unitDir.X * strength * gain;
+                sz += unitDir.Z * strength * gain;
             }
 
-            // 2. Gentle obstacle avoidance around reinforced concrete pillboxes
+            // 2. Obstacle avoidance around reinforced concrete pillboxes
             if (Layout?.Pillboxes is { Length: > 0 } pillboxes)
             {
                 for (int p = 0; p < pillboxes.Length; p++)
                 {
                     var pb = pillboxes[p];
-                    float avoidR = MathF.Max(pb.Width, pb.Depth) * 0.65f + 1.4f;
+                    float avoidR = MathF.Max(pb.Width, pb.Depth) * 0.58f + MathF.Min(s.FootprintHalfWidth, 2.0f) + 0.85f;
                     float dx = s.Position.X - pb.X;
                     float dz = s.Position.Z - pb.Z;
                     float dSq = dx * dx + dz * dz;
                     if (dSq >= avoidR * avoidR || dSq < 1e-5f) continue;
                     float d = MathF.Sqrt(dSq);
                     float strength = (avoidR - d) / avoidR;
-                    sx += (dx / d) * strength * 1.4f;
-                    sz += (dz / d) * strength * 1.4f;
+                    sx += (dx / d) * strength * 2.2f;
+                    sz += (dz / d) * strength * 2.2f;
                 }
             }
 
-            // 3. Subtle lateral bias toward nearest barbed-wire breach gap when approaching wire
+            // 3. Lateral bias toward nearest barbed-wire breach gap when approaching wire without an active gap waypoint
             bool heavyCrusher = s.Def.Has(UnitTrait.WireCrusher) || s.Def.Has(UnitTrait.ColossusTerror);
-            if (!heavyCrusher && Layout is not null && Layout.IsInWire(s.Position.X + desiredDir.X * 1.5f, s.Position.Z + desiredDir.Z * 1.5f))
+            if (!forIdle && !heavyCrusher && Layout is not null && Layout.IsInWire(s.Position.X + desiredDir.X * 1.5f, s.Position.Z + desiredDir.Z * 1.5f))
             {
                 var gap = Layout.FindNearestWireGap(s.Position.X, s.Position.Z, 6.5f);
                 if (gap is { } g)
@@ -1085,6 +1160,44 @@ public sealed class BattleSim
             }
         }
         return new Vec2(sx, sz);
+    }
+
+    /// <summary>Returns 0..1 speed factor so a squad behind a crowded lane slows or waits instead of pushing through.</summary>
+    private float ComputeCrowdYieldFactor(SquadState s, Vec2 desiredDir)
+    {
+        if (s.IsInTrench || s.IsRouted) return 1f;
+        float factor = 1f;
+        for (int j = 0; j < Squads.Count; j++)
+        {
+            var other = Squads[j];
+            if (other.Id == s.Id || !other.IsAlive || other.Side != s.Side || other.IsInTrench) continue;
+            float dx = other.Position.X - s.Position.X;
+            float dz = other.Position.Z - s.Position.Z;
+            float dSq = dx * dx + dz * dz;
+            if (dSq < 1e-4f || dSq > 256f) continue;
+            float d = MathF.Sqrt(dSq);
+            Vec2 toOther = new(dx / d, dz / d);
+            float aheadDot = desiredDir.X * toOther.X + desiredDir.Z * toOther.Z;
+            if (aheadDot < 0.55f) continue;
+
+            float minSep = RequiredPairSeparation(s, other, toOther, gap: 0.6f);
+            float yieldRange = minSep + 2.2f;
+            if (d >= yieldRange) continue;
+
+            // Slow/wait only when the squad ahead is stationary or moving slower than us.
+            bool otherBlocking = other.CurrentSpeed < MathF.Max(0.45f, s.Def.Speed * 0.55f);
+            if (!otherBlocking) continue;
+
+            float gapRatio = Math.Clamp((d - minSep) / 2.2f, 0f, 1f);
+            float myGoalDist = s.Position.DistanceTo(s.TargetPos);
+            float otherGoalDist = other.Position.DistanceTo(s.TargetPos);
+            // If we are already close to our own final goal, ease down smoothly instead of stalling far away.
+            if (myGoalDist < otherGoalDist + 0.5f && d < minSep + 0.5f)
+                factor = MathF.Min(factor, 0.2f + 0.6f * gapRatio);
+            else
+                factor = MathF.Min(factor, gapRatio * 0.85f);
+        }
+        return factor;
     }
 
     private float EffectiveSpeed(SquadState s, Vec2 moveDir)
@@ -1125,7 +1238,8 @@ public sealed class BattleSim
             return;
         }
         Vec2 dir = diff * (1f / dist);
-        Vec2 steer = ComputeSteeringForce(s, dir);
+        Vec2 steer = ComputeSteeringForce(s, dir, forIdle: false);
+        float yieldFactor = ComputeCrowdYieldFactor(s, dir);
         Vec2 combined = dir + steer;
         Vec2 steerDir = combined.Length > 1e-4f ? combined.Normalized() : dir;
         TurnToward(s, steerDir, dt);
@@ -1133,7 +1247,7 @@ public sealed class BattleSim
         float dot = s.Facing.X * steerDir.X + s.Facing.Z * steerDir.Z;
         float turnFactor = Math.Clamp(0.35f + 0.65f * Math.Max(0f, dot), 0.35f, 1f);
         float arriveFactor = dist < 1.35f ? Math.Clamp(dist / 1.35f, 0.25f, 1f) : 1f;
-        float desiredSpeed = targetMaxSpeed * turnFactor * arriveFactor;
+        float desiredSpeed = targetMaxSpeed * turnFactor * arriveFactor * yieldFactor;
         Vec2 desiredVel = steerDir * desiredSpeed;
 
         float blend = 1f - MathF.Exp(-6.5f * dt);
@@ -1141,6 +1255,12 @@ public sealed class BattleSim
             s.Velocity.X + (desiredVel.X - s.Velocity.X) * blend,
             s.Velocity.Z + (desiredVel.Z - s.Velocity.Z) * blend);
         s.CurrentSpeed = s.Velocity.Length;
+        if (s.CurrentSpeed < 0.03f && yieldFactor <= 0.05f)
+        {
+            s.Velocity = default;
+            s.CurrentSpeed = 0f;
+            return;
+        }
 
         float maxStep = dist + 0.15f;
         float stepLen = s.CurrentSpeed * dt;
@@ -1152,21 +1272,22 @@ public sealed class BattleSim
 
     private void Decelerate(SquadState s, float dt)
     {
-        Vec2 steer = ComputeSteeringForce(s, s.Facing);
-        Vec2 desiredVel = steer.Length > 0.05f ? steer * 0.9f : default;
-        float blend = 1f - MathF.Exp(-6.5f * dt);
+        Vec2 steer = ComputeSteeringForce(s, s.Facing, forIdle: true);
+        float steerMag = steer.Length;
+        Vec2 desiredVel = steerMag > 0.06f ? steer * MathF.Min(steerMag * 0.9f, 1.1f) * (1f / MathF.Max(steerMag, 1e-4f)) : default;
+        float blend = 1f - MathF.Exp(-8.0f * dt);
         s.Velocity = new Vec2(
             s.Velocity.X + (desiredVel.X - s.Velocity.X) * blend,
             s.Velocity.Z + (desiredVel.Z - s.Velocity.Z) * blend);
         float spd = s.Velocity.Length;
-        if (spd < 0.03f)
+        if (spd < 0.04f && steerMag <= 0.06f)
         {
             s.Velocity = default;
             s.CurrentSpeed = 0f;
             return;
         }
         s.CurrentSpeed = spd;
-        if (steer.Length > 0.05f && !s.IsInTrench)
+        if (steerMag > 0.06f && !s.IsInTrench)
             s.Position = ClampToField(s.Position + s.Velocity * dt);
     }
 

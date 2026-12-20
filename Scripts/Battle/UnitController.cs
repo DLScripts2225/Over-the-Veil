@@ -32,7 +32,7 @@ public sealed class UnitController
                 .FirstOrDefault();
         }
 
-        if (enemy is not null)
+                if (enemy is not null)
         {
             foreach (var id in selectedIds)
                 sim.IssueAttack(id, enemy.Id);
@@ -52,23 +52,45 @@ public sealed class UnitController
                 sim.IssueGarrisonGroup(selectedIds, trench);
             else
             {
-                // Enemy trench: Over the Top assault!
-                int idx = 0;
-                foreach (var id in selectedIds)
+                // Enemy trench: Over the Top assault! Single squad keeps exact spot; group spreads via SlotPlanner.
+                if (selectedIds.Count == 1)
                 {
-                    float offset = (idx++ - (selectedIds.Count - 1) * 0.5f) * 6f;
-                    sim.IssueAssault(id, new Vec2(trench.Center.X + offset, trench.Center.Z));
+                    sim.IssueAssault(selectedIds.First(), trench.Center);
+                }
+                else
+                {
+                    var facing = playerSide == Alliance.Entente ? new Vec2(0f, 1f) : new Vec2(0f, -1f);
+                    string groupKey = $"assault_{trench.Id}";
+                    sim.SlotPlanner.ReleaseGroup(groupKey);
+                    foreach (var id in selectedIds)
+                    {
+                        var sq = sim.GetSquad(id);
+                        if (sq is null) continue;
+                        var spot = sim.SlotPlanner.ReserveSpot(id, trench.Center, facing, sq.FootprintHalfWidth, sq.FootprintHalfDepth, sim, groupKey);
+                        sim.IssueAssault(id, spot, keepSlotReservation: true);
+                    }
                 }
             }
             return;
         }
 
-        // 3. Open terrain move
-        int i = 0;
-        foreach (var id in selectedIds)
+        // 3. Open terrain move: single squad keeps exact clicked destination; group spreads via SlotPlanner.
+        if (selectedIds.Count == 1)
         {
-            float offset = (i++ - (selectedIds.Count - 1) * 0.5f) * 8f;
-            sim.IssueMove(id, new Vec2(hit.Value.X + offset, hit.Value.Z));
+            sim.IssueMove(selectedIds.First(), hit.Value);
+        }
+        else
+        {
+            var facing = playerSide == Alliance.Entente ? new Vec2(0f, 1f) : new Vec2(0f, -1f);
+            string groupKey = $"move_{(int)MathF.Round(hit.Value.X)}_{(int)MathF.Round(hit.Value.Z)}";
+            sim.SlotPlanner.ReleaseGroup(groupKey);
+            foreach (var id in selectedIds)
+            {
+                var sq = sim.GetSquad(id);
+                if (sq is null) continue;
+                var spot = sim.SlotPlanner.ReserveSpot(id, hit.Value, facing, sq.FootprintHalfWidth, sq.FootprintHalfDepth, sim, groupKey);
+                sim.IssueMove(id, spot, keepSlotReservation: true);
+            }
         }
     }
 

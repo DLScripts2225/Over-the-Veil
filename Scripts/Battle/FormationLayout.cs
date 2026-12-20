@@ -12,6 +12,8 @@ public readonly record struct SoldierSlot(
 /// Deterministic loose-order formation: a staggered grid with per-soldier jitter seeded from the regiment
 /// id, so every client and every frame sees the same squad. Pure C# (no Godot types) and unit tested.
 /// </summary>
+public readonly record struct SquadFootprint(float HalfWidth, float HalfDepth);
+
 public static class FormationLayout
 {
     public const float MaxYawJitter = 0.16f;   // ~9 degrees
@@ -20,6 +22,20 @@ public static class FormationLayout
     public static float Spacing(int modelCount) => modelCount <= 6 ? 2.6f : 1.05f;
 
     public static int Columns(int modelCount) => Math.Max(1, (int)MathF.Ceiling(MathF.Sqrt(modelCount * 2.4f)));
+
+    /// <summary>Computes the actual formation bounding footprint from slot positions plus body padding.</summary>
+    public static SquadFootprint ComputeFootprint(int modelCount, uint seed, bool isLargeUnit = false)
+    {
+        var slots = Build(Math.Max(1, modelCount), seed, 2);
+        float maxX = 0f, maxZ = 0f;
+        for (int i = 0; i < slots.Length; i++)
+        {
+            maxX = MathF.Max(maxX, MathF.Abs(slots[i].X));
+            maxZ = MathF.Max(maxZ, MathF.Abs(slots[i].Z));
+        }
+        float pad = isLargeUnit ? 1.35f : 0.45f;
+        return new SquadFootprint(MathF.Max(1.6f, maxX + pad), MathF.Max(1.6f, maxZ + pad));
+    }
 
     /// <summary>Stable FNV-1a seed (string.GetHashCode is randomised per process).</summary>
     public static uint Seed(string id)
