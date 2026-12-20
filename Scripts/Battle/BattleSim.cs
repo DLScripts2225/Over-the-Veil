@@ -191,6 +191,7 @@ public sealed class BattleSim
         if (sq.Morale <= 0f)
         {
             sq.IsRouted = true;
+            AiMemory.GetPlan(sq.Side).HasAnyUrgent = true;
             SlotPlanner.Release(sq.Id);
             CancelDigHastyTrench(sq);
             LeaveTrench(sq);
@@ -682,6 +683,7 @@ public sealed class BattleSim
         var tr = Trenches.FirstOrDefault(x => x.Id == trenchId);
         if (tr is null || tr.IsDestroyed) return;
         tr.IsDestroyed = true;
+        AiMemory.GetPlan(tr.Side).HasAnyUrgent = true;
         if (tr.OccupantSquadId is not null)
         {
             var occ = GetSquad(tr.OccupantSquadId);
@@ -1763,6 +1765,14 @@ public sealed class AiTacticalMemory
 {
     private readonly Dictionary<Alliance, float> _lastPrepFire = new();
     private readonly Dictionary<Alliance, int> _initialCounts = new();
+    private readonly Dictionary<Alliance, AiSidePlanState> _plans = new();
+
+    public AiSidePlanState GetPlan(Alliance side)
+    {
+        if (!_plans.TryGetValue(side, out var p))
+            _plans[side] = p = new AiSidePlanState();
+        return p;
+    }
 
     public void RecordInitialCount(Alliance side, int count)
     {

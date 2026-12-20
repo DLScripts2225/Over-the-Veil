@@ -18,10 +18,7 @@ public static class BattleAi
         sim.AiMemory.RecordInitialCount(aiSide, aiEffectiveCount);
 
         bool isDefender = aiSide == sim.Setup.DefenderAlliance;
-        if (isDefender)
-            UpdateDefenderAi(sim, aiSide);
-        else
-            UpdateAttackerAi(sim, aiSide);
+        AiSquadDirector.UpdateSide(sim, aiSide);
 
         // Deploy explicit reserves if available (Fixed-Army default has none unless provided).
         if (sim.ElapsedTime >= 8f && sim.GetReserveCooldown(aiSide) <= 0f)
@@ -372,7 +369,7 @@ public static class BattleAi
         return false;
     }
 
-    private static void UpdateArtillery(BattleSim sim, SquadState s, Alliance aiSide, bool prioritizeThreatenedObjectives)
+    internal static void UpdateArtillery(BattleSim sim, SquadState s, Alliance aiSide, bool prioritizeThreatenedObjectives)
     {
         var spec = ArtillerySystem.SpecFor(s.Def);
         if (sim.Artillery.GetBatteryState(s.Id) != ArtilleryBatteryState.Ready) return;
