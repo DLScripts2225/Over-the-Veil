@@ -12,14 +12,16 @@ fs.copyFileSync(path.join(process.env.WINDIR || 'C:/Windows', 'Fonts/georgiab.tt
 const ff = (...a) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a], { stdio: ['ignore', 'inherit', 'inherit'] });
 const dur = (f) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString());
 
-const TOTAL = 60, OUTRO = 3.4, FPS = 30;
 const scenes = JSON.parse(fs.readFileSync(path.join(__dirname, 'scenes.json'), 'utf8'));
+// A scene's "hold" is extra seconds on screen after its narration; holds lengthen the trailer instead of rushing the rest.
+const hold = scenes.map((s) => s.hold || 0), HOLDS = hold.reduce((a, b) => a + b, 0);
+const BASE = 60, TOTAL = BASE + HOLDS, OUTRO = 3.4, FPS = 30;
 
 // Narration: trim silence, warm it up, and time-compress only as much as needed to fit.
 const trim = 'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse';
 const trimmed = scenes.map((_, i) => { const o = `${TMP}/v${i}.wav`; ff('-i', `${voiceDir}/${String(i).padStart(2, '0')}.wav`, '-af', trim, '-ar', '48000', '-ac', '1', o); return o; });
 const raw = trimmed.map(dur);
-const LEAD = 0.3, MIN_TAIL = 0.25, body = TOTAL - OUTRO;
+const LEAD = 0.3, MIN_TAIL = 0.25, body = BASE - OUTRO;
 const n = scenes.length - 1; // the last line plays over the logo
 const speech = raw.slice(0, n).reduce((a, b) => a + b, 0);
 const tempo = Math.max(1, speech / (body - n * (LEAD + MIN_TAIL)));
@@ -29,8 +31,8 @@ const voice = trimmed.map((f, i) => { const o = `${TMP}/voice${i}.wav`; ff('-i',
 
 // Scene boundaries snapped to whole frames.
 const starts = [0];
-for (let i = 0; i < n; i++) starts.push(starts[i] + LEAD + raw[i] / tempo + tail);
-starts[n] = body;
+for (let i = 0; i < n; i++) starts.push(starts[i] + LEAD + raw[i] / tempo + tail + hold[i]);
+starts[n] = TOTAL - OUTRO;
 const frameAt = starts.map((s) => Math.round(s * FPS)).concat(TOTAL * FPS);
 
 const marks = {};
@@ -81,7 +83,8 @@ scenes.forEach((sc, i) => {
     const f = upto - used; used = upto;
     const mark = marks[c.src][c.mark];
     if (mark === undefined) throw new Error(`no mark ${c.src}/${c.mark}`);
-    const ss = mark / FPS + (c.off || 0), d = f / FPS, o = `${TMP}/s${i}_${k}.mkv`;
+    const d = f / FPS, o = `${TMP}/s${i}_${k}.mkv`;
+    const ss = mark / FPS + (c.until ? -d : c.off || 0); // "until" ends the clip exactly at its mark
     if (ss + d > dur(`${RAW}/${c.src}.avi`)) throw new Error(`clip ${c.src}/${c.mark} runs past the end of its footage`);
     const vf = ['scale=1920:1080', ...((/entente|central|defeat/.test(c.src) || /^(plan|advance|sector)/.test(c.mark)) ? ['eq=gamma=1.6:contrast=1.08:saturation=1.2'] : []), GRADE];
     if (c.label) vf.push(label(c.label, 0.1, d + 1, c.size));

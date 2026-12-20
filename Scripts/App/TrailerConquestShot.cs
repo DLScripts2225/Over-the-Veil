@@ -21,7 +21,7 @@ public static class TrailerConquestShot
         var campaign = game.EnsureCampaign();
         var (screen, view) = await OpenCampaignAsync(game);
 
-        await TrailerShotRunner.Film(game, "metz_before", 45, t => MetzCamera(view, t));
+        await TrailerShotRunner.Film(game, "metz_before", 75, t => MetzCamera(view, t));
         await MarchAsync(game, screen, view, campaign);
         if (campaign.PendingClash is null) throw new InvalidOperationException("The march on Metz did not start a battle.");
 
@@ -33,7 +33,7 @@ public static class TrailerConquestShot
         game.State.PendingBattle = null;
         GD.Print($"[Trailer] metz owner={campaign.Provinces.GetCity(CityId).OwnerAlliance}");
         (screen, view) = await OpenCampaignAsync(game);
-        await TrailerShotRunner.Film(game, "metz_after", 75, t => MetzCamera(view, t));
+        await TrailerShotRunner.Film(game, "metz_after", 105, t => MetzCamera(view, t));
 
         var plan = new FrontAdvancePlan(game.State, campaign);
         for (int turn = 0; turn < 20 && !campaign.IsCampaignOver; turn++)
@@ -41,7 +41,7 @@ public static class TrailerConquestShot
             plan.PlayTurn();
             screen.RefreshAll();
             string mark = campaign.IsCampaignOver ? "campaign_won" : $"turn_{game.State.Turn}";
-            await TrailerShotRunner.Film(game, mark, campaign.IsCampaignOver ? 105 : 14, _ => view.SetCameraView(new Vector3(1f, 0f, 1f), 44f));
+            await TrailerShotRunner.Film(game, mark, campaign.IsCampaignOver ? 150 : 20, _ => view.SetCameraView(new Vector3(1f, 0f, 1f), 44f));
         }
         foreach (var line in plan.BattleLog) GD.Print($"[Trailer] {line}");
         int cities = campaign.Provinces.Cities.Count(c => c.OwnerAlliance == Alliance.Entente);
@@ -63,7 +63,7 @@ public static class TrailerConquestShot
         void Camera() => view.SetCameraView(new Vector3(-4.2f, 0f, 0.8f), 15f);
         screen.OnArmyClicked(ArmyId);
         int frame = 0;
-        await TrailerShotRunner.Film(game, "recruit", 75, _ =>
+        await TrailerShotRunner.Film(game, "recruit", 105, _ =>
         {
             Camera();
             int next = frame / 15 - 1;
@@ -74,9 +74,9 @@ public static class TrailerConquestShot
             }
         });
         var metz = FrontAdvancePlan.PointOf(CityId);
-        await TrailerShotRunner.Film(game, "orders", 60, _ => { Camera(); screen.OnTerrainHovered(new Vector3(metz.X, 0f, metz.Z)); });
+        await TrailerShotRunner.Film(game, "orders", 90, _ => { Camera(); screen.OnTerrainHovered(new Vector3(metz.X, 0f, metz.Z)); });
         screen.OnCityRightClicked(CityId);
-        await TrailerShotRunner.Film(game, "march", 90, _ => Camera());
+        await TrailerShotRunner.Film(game, "march", 105, _ => Camera());
     }
 
     private static async Task CaptureSectorsAsync(GameStateNode game, BattleScreen battle)

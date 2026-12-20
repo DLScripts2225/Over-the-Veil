@@ -1,4 +1,4 @@
-# Films the current build of the game and cuts the 60-second trailer. See README.md.
+# Films the current build of the game and cuts the trailer. See README.md.
 #   .\Tools\Trailer\reshoot.ps1                        film everything, record narration, edit
 #   .\Tools\Trailer\reshoot.ps1 -Shots central,defeat  refilm only those shots, then edit
 #   .\Tools\Trailer\reshoot.ps1 -EditOnly              re-edit existing footage (new voice, labels or script)

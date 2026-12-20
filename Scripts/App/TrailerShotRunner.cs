@@ -79,9 +79,9 @@ public static class TrailerShotRunner
         var screen = (CampaignScreen)game.GetTree().CurrentScene;
         var view = screen.GetChildren().OfType<CampaignView>().First();
 
-        await Film(game, "map_wide", 120, t =>
+        await Film(game, "map_wide", 210, t =>
             view.SetCameraView(new Vector3(Mathf.Lerp(-6f, 4f, t), 0f, 0f), Mathf.Lerp(72f, 62f, t)));
-        await Film(game, "map_zoom", 90, t =>
+        await Film(game, "map_zoom", 150, t =>
         {
             float s = Mathf.SmoothStep(0f, 1f, t);
             view.SetCameraView(new Vector3(Mathf.Lerp(4f, -6f, s), 0f, Mathf.Lerp(0f, 0.5f, s)), Mathf.Lerp(62f, 18f, s));
