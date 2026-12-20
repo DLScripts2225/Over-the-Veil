@@ -528,8 +528,7 @@ public sealed class ArtillerySystem
             bool directHit = d < p.Spec.ExplosionRadius * 0.25f;
             var (dmgMult, supMult) = BattleSim.ArtilleryCoverMultipliers(cover, directHit);
             int lost = sq.ApplyDamage(p.Spec.Damage * falloff * dmgMult);
-            sim.Aether.OnModelsLost(sq.Side, lost, sq.Def.Has(UnitTrait.MassConscription));
-            sim.ApplyCasualtyMoraleShock(sq, lost);
+            sim.OnModelsLost(sq, lost);
 
             if (sq.HexSurgeTimer <= 0f)
                 sq.Suppression = Math.Min(100f, sq.Suppression + p.Spec.Suppression * falloff * supMult);

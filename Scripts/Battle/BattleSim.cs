@@ -26,9 +26,10 @@ public sealed class BattleSim
     private readonly Dictionary<(Alliance, string), float> _cooldowns = new();
     private readonly Dictionary<Alliance, float> _reserveCooldowns = new();
 
-    public float EntenteTickets { get; private set; } = 100f;
-    public float CentralTickets { get; private set; } = 100f;
-    public string WinReason { get; private set; } = "Elimination";
+    public float StartingAssaultMomentum { get; private set; }
+    public float AssaultMomentum { get; private set; }
+    public float TimeRemaining => Math.Max(0f, Rules.StalemateTimerSeconds - ElapsedTime);
+    public string WinReason { get; private set; } = "Defenders Broken";
 
     private float _resumeSpeed = 1f;
     public float SpeedMultiplier { get; set; } = 1f; // 0 = paused, 1 = 1x, 2 = 2x
@@ -45,6 +46,7 @@ public sealed class BattleSim
     public event Action<Vec2, float, float, bool>? ImpactTelegraphed;
     public event Action<float, float, float, float>? CraterSpawned;
     public event Action<SquadState>? ReinforcementDeployed;
+    public event Action<BattleObjective, float>? BreakthroughRefundTriggered;
 
     public const float FrontlineMortarRange = 46f;
     public const float FrontlineMortarCooldown = 8f;
@@ -66,8 +68,37 @@ public sealed class BattleSim
         SpawnSide(setup.DefenderAlliance, setup.DefenderRegiments, setup.DefenderFatigue, isDefender: true);
         SeedReserves(setup.AttackerAlliance, setup.AttackerRegiments, setup.AttackerReserves);
         SeedReserves(setup.DefenderAlliance, setup.DefenderRegiments, setup.DefenderReserves);
+        InitializeAssaultMomentum(setup.AttackerRegiments);
         Artillery.SyncBatteryStatusTags(this);
         UpdateCoverStates();
+    }
+
+    private void InitializeAssaultMomentum(IReadOnlyList<BattleRegimentSpec> attackerSpecs)
+    {
+        float totalWeight = 0f;
+        foreach (var spec in attackerSpecs)
+        {
+            var def = UnitRoster.Get(spec.UnitId);
+            float ratio = Math.Clamp((float)spec.ModelCount / Math.Max(1, def.ModelCount), 0.1f, 1f);
+            totalWeight += ratio * Rules.MomentumPerRegiment;
+        }
+        StartingAssaultMomentum = Math.Max(Rules.MinStartingMomentum, totalWeight);
+        AssaultMomentum = StartingAssaultMomentum;
+    }
+
+    /// <summary>Unified casualty hook: updates Aether gain, morale shock, and attacker Assault Momentum drain.</summary>
+    public void OnModelsLost(SquadState squad, int modelsLost)
+    {
+        if (modelsLost <= 0) return;
+        Aether.OnModelsLost(squad.Side, modelsLost, squad.Def.Has(UnitTrait.MassConscription));
+        ApplyCasualtyMoraleShock(squad, modelsLost);
+        if (squad.Side == Setup.AttackerAlliance)
+        {
+            float drain = ((float)modelsLost / Math.Max(1, squad.Def.ModelCount))
+                * Rules.MomentumPerRegiment
+                * Rules.CasualtyDrainMultiplier;
+            AssaultMomentum = Math.Max(0f, AssaultMomentum - drain);
+        }
     }
 
     public void RegisterDynamicCrater(float x, float z, float radius, float depth)
@@ -519,8 +550,7 @@ public sealed class BattleSim
                     bool directHit = d < m.Radius * 0.25f;
                     var (dmgMult, supMult) = ArtilleryCoverMultipliers(cover, directHit);
                     int lost = enemy.ApplyDamage(125f * falloff * dmgMult);
-                    Aether.OnModelsLost(enemy.Side, lost, enemy.Def.Has(UnitTrait.MassConscription));
-                    ApplyCasualtyMoraleShock(enemy, lost);
+                    OnModelsLost(enemy, lost);
                     if (enemy.HexSurgeTimer <= 0f)
                         enemy.Suppression = Math.Min(100f, enemy.Suppression + 45f * falloff * supMult);
                 }
@@ -580,15 +610,13 @@ public sealed class BattleSim
                     break;
                 case "gb_arc_tempest" when !ally && sq.IsAlive:
                     int lost = sq.ApplyDamage(240f);
-                    Aether.OnModelsLost(sq.Side, lost, sq.Def.Has(UnitTrait.MassConscription));
-                    ApplyCasualtyMoraleShock(sq, lost);
+                    OnModelsLost(sq, lost);
                     if (sq.HexSurgeTimer <= 0f)
                         sq.Suppression = Math.Min(100f, sq.Suppression + 30f);
                     break;
                 case "de_viridian_barrage" when !ally && sq.IsAlive:
                     int vLost = sq.ApplyDamage(160f);
-                    Aether.OnModelsLost(sq.Side, vLost, sq.Def.Has(UnitTrait.MassConscription));
-                    ApplyCasualtyMoraleShock(sq, vLost);
+                    OnModelsLost(sq, vLost);
                     sq.CorrodedTimer = Math.Max(sq.CorrodedTimer, zone.Remaining);
                     break;
                 case "de_iron_hex_surge" when ally && sq.IsAlive:
@@ -680,8 +708,7 @@ public sealed class BattleSim
                 {
                     case "de_viridian_barrage" when !ally:
                         int lost = sq.ApplyDamage(28f * dt);
-                        Aether.OnModelsLost(sq.Side, lost, sq.Def.Has(UnitTrait.MassConscription));
-                        ApplyCasualtyMoraleShock(sq, lost);
+                        OnModelsLost(sq, lost);
                         sq.CorrodedTimer = Math.Max(sq.CorrodedTimer, 2f);
                         break;
                     case "fr_aegis_sigil" when ally:
@@ -963,8 +990,7 @@ public sealed class BattleSim
                 float parapetMult = target.CurrentCover == CoverState.Trench ? 0.65f : 1f;
                 float meleeDps = atk.Def.MeleeDps * scale * supPenalty * wardMult * elanMult * chargeMult * colossusMult * flankDmgMult * parapetMult;
                 int lost = target.ApplyDamage(meleeDps * dt);
-                Aether.OnModelsLost(target.Side, lost, target.Def.Has(UnitTrait.MassConscription));
-                ApplyCasualtyMoraleShock(target, lost);
+                OnModelsLost(target, lost);
                 if (target.HexSurgeTimer <= 0f)
                     target.Suppression = Math.Min(100f, target.Suppression + (atk.Def.Has(UnitTrait.BlindingCharge) ? 24f : 12f) * dt);
                 atk.FireFlashTimer = 0.15f;
@@ -1001,8 +1027,7 @@ public sealed class BattleSim
                 float moveFireMult = (!atk.IsStationary && !atk.Def.Has(UnitTrait.Armored)) ? 0.72f : 1f;
                 float dps = atk.Def.RangedDps * scale * supPenalty * armorMult * coverMult * wardMult * concealMult * smokeMult * bombardMult * rapidMult * madMinuteMult * volleyMult * bracedFireMult * moveFireMult * flankDmgMult * blindMult;
                 int lost = target.ApplyDamage(dps * dt);
-                Aether.OnModelsLost(target.Side, lost, target.Def.Has(UnitTrait.MassConscription));
-                ApplyCasualtyMoraleShock(target, lost);
+                OnModelsLost(target, lost);
 
                 if ((isFlank || isRear) && !target.Def.IsUnbreakable && !target.IsRouted)
                 {
@@ -1023,7 +1048,7 @@ public sealed class BattleSim
                     foreach (var splash in Squads.Where(e => e.Side == target.Side && e.Id != target.Id && e.IsAlive && e.Position.DistanceTo(target.Position) <= 8f))
                     {
                         int sLost = splash.ApplyDamage(dps * 0.45f * dt);
-                        Aether.OnModelsLost(splash.Side, sLost, splash.Def.Has(UnitTrait.MassConscription));
+                        OnModelsLost(splash, sLost);
                     }
                 }
 
@@ -1034,7 +1059,7 @@ public sealed class BattleSim
                     if (chain is not null)
                     {
                         int cLost = chain.ApplyDamage(dps * 0.4f * dt);
-                        Aether.OnModelsLost(chain.Side, cLost, chain.Def.Has(UnitTrait.MassConscription));
+                        OnModelsLost(chain, cLost);
                     }
                 }
                 if (atk.Def.Has(UnitTrait.ViridianHazard))
@@ -1114,50 +1139,135 @@ public sealed class BattleSim
 
     private void UpdateObjectives(float dt)
     {
-        int entHeld = 0, cpHeld = 0;
+        int atkHeld = 0, defHeld = 0;
+        float radius = Rules.CaptureZoneRadius;
+
         foreach (var obj in Objectives)
         {
-            int ent = Squads.Count(s => s.Side == Alliance.Entente && s.IsCombatEffective && s.Position.DistanceTo(obj.Position) < 8f);
-            int cp = Squads.Count(s => s.Side == Alliance.CentralPowers && s.IsCombatEffective && s.Position.DistanceTo(obj.Position) < 8f);
-            if (ent > cp) obj.CaptureProgress = Math.Min(1f, obj.CaptureProgress + 0.25f * dt);
-            else if (cp > ent) obj.CaptureProgress = Math.Max(-1f, obj.CaptureProgress - 0.25f * dt);
+            // Routing squads have IsCombatEffective == false and never contest or hold a sector.
+            int atk = Squads.Count(s => s.Side == Setup.AttackerAlliance && s.IsCombatEffective && s.Position.DistanceTo(obj.Position) <= radius);
+            int def = Squads.Count(s => s.Side == Setup.DefenderAlliance && s.IsCombatEffective && s.Position.DistanceTo(obj.Position) <= radius);
+            obj.AttackersInZone = atk;
+            obj.DefendersInZone = def;
 
-            if (obj.CaptureProgress >= 0.99f) obj.Controller = Alliance.Entente;
-            else if (obj.CaptureProgress <= -0.99f) obj.Controller = Alliance.CentralPowers;
+            float duration = Math.Max(1f, obj.Kind == ObjectiveKind.CommandTrench
+                ? Rules.CommandTrenchCaptureSeconds
+                : Rules.FrontSectorCaptureSeconds);
 
-            if (obj.Controller == Alliance.Entente) entHeld++;
-            else if (obj.Controller == Alliance.CentralPowers) cpHeld++;
+            if (atk > def)
+            {
+                if (obj.CaptureProgress < 1f || obj.Controller != Setup.AttackerAlliance)
+                {
+                    obj.CaptureProgress = Math.Min(1f, obj.CaptureProgress + dt / duration);
+                    if (obj.CaptureProgress >= 1f)
+                    {
+                        if (obj.Controller != Setup.AttackerAlliance)
+                        {
+                            obj.Controller = Setup.AttackerAlliance;
+                            if (obj.Kind == ObjectiveKind.FrontSector && !obj.BreakthroughRefundClaimed)
+                            {
+                                obj.BreakthroughRefundClaimed = true;
+                                float refund = StartingAssaultMomentum * Rules.BreakthroughRefundRatio;
+                                AssaultMomentum = Math.Min(StartingAssaultMomentum, AssaultMomentum + refund);
+                                BreakthroughRefundTriggered?.Invoke(obj, refund);
+                            }
+                        }
+                        obj.CaptureState = ObjectiveCaptureState.Held;
+                    }
+                    else
+                    {
+                        obj.CaptureState = ObjectiveCaptureState.Capturing;
+                    }
+                }
+                else
+                {
+                    obj.CaptureState = ObjectiveCaptureState.Held;
+                }
+            }
+            else if (atk > 0 && def >= atk)
+            {
+                // Equal or greater defender presence pauses capture progress without resetting it.
+                obj.CaptureState = ObjectiveCaptureState.Contested;
+            }
+            else if (atk == 0 && def > 0 && obj.Controller == Setup.AttackerAlliance)
+            {
+                obj.CaptureProgress = Math.Max(0f, obj.CaptureProgress - dt / duration);
+                if (obj.CaptureProgress <= 0f)
+                {
+                    obj.Controller = Setup.DefenderAlliance;
+                    obj.CaptureState = ObjectiveCaptureState.Held;
+                }
+                else
+                {
+                    obj.CaptureState = ObjectiveCaptureState.Reclaiming;
+                }
+            }
+            else
+            {
+                obj.CaptureState = ObjectiveCaptureState.Held;
+            }
+
+            if (obj.Controller == Setup.AttackerAlliance) atkHeld++;
+            else if (obj.Controller == Setup.DefenderAlliance) defHeld++;
         }
 
-        if (entHeld >= 2)
-        {
-            CentralTickets = Math.Max(0f, CentralTickets - (entHeld == 3 ? 5.5f : 3.0f) * dt);
-            Aether.Add(Alliance.Entente, 0.6f * dt);
-        }
-        else if (cpHeld >= 2)
-        {
-            EntenteTickets = Math.Max(0f, EntenteTickets - (cpHeld == 3 ? 5.5f : 3.0f) * dt);
-            Aether.Add(Alliance.CentralPowers, 0.6f * dt);
-        }
+        if (atkHeld > 0) Aether.Add(Setup.AttackerAlliance, atkHeld * 0.25f * dt);
+        if (defHeld > 0) Aether.Add(Setup.DefenderAlliance, defHeld * 0.25f * dt);
     }
 
     private void CheckVictory()
     {
-        if (EntenteTickets <= 0f || CentralTickets <= 0f)
+        // Attacker victory conditions
+        bool cmdCaptured = Objectives.Any(o => o.Kind == ObjectiveKind.CommandTrench && o.Controller == Setup.AttackerAlliance);
+        if (cmdCaptured)
         {
             IsFinished = true;
-            Winner = EntenteTickets > 0f ? Alliance.Entente : Alliance.CentralPowers;
-            WinReason = "Objectives Captured";
+            Winner = Setup.AttackerAlliance;
+            WinReason = "Command Trench Captured";
+            return;
+        }
+
+        int atkFrontSectors = Objectives.Count(o => o.Kind == ObjectiveKind.FrontSector && o.Controller == Setup.AttackerAlliance);
+        if (atkFrontSectors >= 2)
+        {
+            IsFinished = true;
+            Winner = Setup.AttackerAlliance;
+            WinReason = "Trench Sectors Captured";
+            return;
+        }
+
+        bool defAlive = Squads.Any(s => s.Side == Setup.DefenderAlliance && s.IsCombatEffective);
+        if (!defAlive)
+        {
+            IsFinished = true;
+            Winner = Setup.AttackerAlliance;
+            WinReason = "Defenders Broken";
+            return;
+        }
+
+        // Defender victory conditions
+        if (AssaultMomentum <= 0f)
+        {
+            IsFinished = true;
+            Winner = Setup.DefenderAlliance;
+            WinReason = "Assault Momentum Exhausted";
             return;
         }
 
         bool atkAlive = Squads.Any(s => s.Side == Setup.AttackerAlliance && s.IsCombatEffective);
-        bool defAlive = Squads.Any(s => s.Side == Setup.DefenderAlliance && s.IsCombatEffective);
-        if (!atkAlive || !defAlive)
+        if (!atkAlive)
         {
             IsFinished = true;
-            Winner = atkAlive ? Setup.AttackerAlliance : Setup.DefenderAlliance;
-            WinReason = "Enemy Broken";
+            Winner = Setup.DefenderAlliance;
+            WinReason = "Attackers Broken";
+            return;
+        }
+
+        if (ElapsedTime >= Rules.StalemateTimerSeconds)
+        {
+            IsFinished = true;
+            Winner = Setup.DefenderAlliance;
+            WinReason = "Time Expired — Line Held";
         }
     }
 
