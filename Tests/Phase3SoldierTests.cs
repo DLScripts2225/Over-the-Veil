@@ -119,16 +119,17 @@ public sealed class Phase3SoldierTests
         float startX = loco.Soldiers[10].WorldX, startZ = loco.Soldiers[10].WorldZ;
         float startPhase = loco.Soldiers[10].StridePhase;
         loco.UpdateLocalTargets(FormationMode.OpenLine, 0f, 10f, 0f, slots);
-        float totalDist = 0f;
+        float totalDist = 0f, expectedPhaseDelta = 0f;
         float px = startX, pz = startZ;
         for (int t = 0; t < 45; t++)
         {
             loco.Step(BattleClock.FixedTick, 3.8f, true, false, false, null, (_, _) => 0f);
             float nx = loco.Soldiers[10].WorldX, nz = loco.Soldiers[10].WorldZ;
-            totalDist += MathF.Sqrt((nx - px) * (nx - px) + (nz - pz) * (nz - pz));
+            float moved = MathF.Sqrt((nx - px) * (nx - px) + (nz - pz) * (nz - pz));
+            totalDist += moved;
+            expectedPhaseDelta += SoldierGait.PhaseAdvance(moved, loco.Soldiers[10].StepLength); // one step per step length
             px = nx; pz = nz;
         }
-        float expectedPhaseDelta = totalDist * SoldierLocomotion.StrideRadiansPerMeter;
         float actualPhaseDelta = loco.Soldiers[10].StridePhase - startPhase;
         Assert.True(totalDist > 1.0f);
         Assert.Equal(expectedPhaseDelta, actualPhaseDelta, precision: 3);

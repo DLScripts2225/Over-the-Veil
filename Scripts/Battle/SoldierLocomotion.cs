@@ -1,91 +1,5 @@
 namespace OverTheVeil.Battle;
 
-/// <summary>
-/// Spatial hash grid (1 m cells) for O(1) neighbor personal-space separation across all squads.
-/// Pure C# — no Godot types.
-/// </summary>
-public sealed class SoldierSpatialGrid
-{
-    public const float CellSize = 1.0f;
-    private readonly Dictionary<long, List<int>> _buckets = new();
-    private readonly List<float> _posX = new();
-    private readonly List<float> _posZ = new();
-    private readonly List<float> _radius = new();
-    private readonly List<int> _squadTag = new();
-    private readonly List<int> _soldierIdx = new();
-
-    public int Count => _posX.Count;
-
-    public void Clear()
-    {
-        foreach (var list in _buckets.Values) list.Clear();
-        _posX.Clear();
-        _posZ.Clear();
-        _radius.Clear();
-        _squadTag.Clear();
-        _soldierIdx.Clear();
-    }
-
-    private static long Key(int cx, int cz) => ((long)cx << 32) ^ (uint)cz;
-
-    public void Insert(int squadTag, int soldierIndex, float x, float z, float radius)
-    {
-        int id = _posX.Count;
-        _posX.Add(x);
-        _posZ.Add(z);
-        _radius.Add(radius);
-        _squadTag.Add(squadTag);
-        _soldierIdx.Add(soldierIndex);
-
-        long k = Key((int)MathF.Floor(x / CellSize), (int)MathF.Floor(z / CellSize));
-        if (!_buckets.TryGetValue(k, out var list))
-        {
-            list = new List<int>(4);
-            _buckets[k] = list;
-        }
-        list.Add(id);
-    }
-
-    /// <summary>Computes personal-space push vector away from neighboring alive soldiers (same or other squads).</summary>
-    public void ComputeSeparation(
-        int selfSquadTag, int selfSoldierIdx, float x, float z, float selfRadius,
-        out float pushX, out float pushZ)
-    {
-        pushX = 0f;
-        pushZ = 0f;
-        int cx = (int)MathF.Floor(x / CellSize);
-        int cz = (int)MathF.Floor(z / CellSize);
-
-        for (int oz = -1; oz <= 1; oz++)
-        {
-            for (int ox = -1; ox <= 1; ox++)
-            {
-                if (!_buckets.TryGetValue(Key(cx + ox, cz + oz), out var list)) continue;
-                for (int i = 0; i < list.Count; i++)
-                {
-                    int id = list[i];
-                    if (_squadTag[id] == selfSquadTag && _soldierIdx[id] == selfSoldierIdx) continue;
-                    float minDist = selfRadius + _radius[id];
-                    float dx = x - _posX[id];
-                    float dz = z - _posZ[id];
-                    float dSq = dx * dx + dz * dz;
-                    if (dSq >= minDist * minDist) continue;
-                    if (dSq < 1e-6f)
-                    {
-                        float sign = ((selfSoldierIdx + selfSquadTag) & 1) == 0 ? 1f : -1f;
-                        pushX += sign * 0.45f;
-                        continue;
-                    }
-                    float d = MathF.Sqrt(dSq);
-                    float w = (minDist - d) / minDist;
-                    pushX += (dx / d) * w;
-                    pushZ += (dz / d) * w;
-                }
-            }
-        }
-    }
-}
-
 /// <summary>Individual soldier state used for fluid, non-teleporting visual motion and shader limb animation.</summary>
 public struct IndividualSoldier
 {
@@ -102,24 +16,30 @@ public struct IndividualSoldier
     public float MoveOrderTimer;  // counts up while moving so line ripples into motion
     public int AssignedSlot;      // -1 if dead
     public bool Alive;
-    public float WalkWeight;
-    public float RunWeight;
+    public float StepLength;      // metres per step, drives the leg swing
     public float CrouchWeight;
     public float AimWeight;
     public bool HasInitializedY;
+    public bool FacesTravel;      // facing his walking direction rather than his place's direction
+    public bool Asleep;           // settled in his place until something moves him
+    public float StillTimer;
+    public float PrevX, PrevZ, PrevY, PrevHeading, PrevStridePhase, PrevStepLength; // last step, for interpolation
 }
 
 /// <summary>
 /// Pure C# per-soldier locomotion engine. Each soldier walks independently toward his assigned slot
 /// with bounded speed, acceleration, turn rate, personal-space separation, non-rear-rank casualties,
-/// and stride phase strictly proportional to distance covered. Visual only.
+/// and stride phase strictly tied to distance covered. Step it at a fixed rate. Visual only.
 /// </summary>
 public sealed class SoldierLocomotion
 {
     public const float MaxAccel = 14.0f;
     public const float MaxTurnRate = 7.5f;
     public const float MaxClimbRate = 2.8f;
-    public const float StrideRadiansPerMeter = MathF.PI / 0.65f;
+    public const float CloseRanksDelay = 0.8f;
+    private const float ApproachRate = 3.0f;     // 1/s: a man closes the last metre without rushing or creeping
+    private const float SettleDistance = 0.06f;
+    private const float WakeSpeed = 0.30f;
 
     public int Capacity { get; }
     public int SquadTag { get; }
@@ -135,6 +55,13 @@ public sealed class SoldierLocomotion
     private int _aliveCount;
     private int _casualtySeedCounter;
     private bool _wasSquadMoving;
+    private readonly float[] _prevTargetX;
+    private readonly float[] _prevTargetZ;
+    private bool _hasPrevTargets;
+    private float _closeRanksTimer;
+
+    /// <summary>When set, men who have stopped face this way (toward the enemy) instead of their place's direction.</summary>
+    public float? FaceYaw { get; set; }
 
     public SoldierLocomotion(string squadId, int modelCount, float startX, float startZ, float startYaw, SoldierSlot[] initialSlots, float personalRadius = 0.34f)
     {
@@ -146,6 +73,8 @@ public sealed class SoldierLocomotion
         _targetX = new float[Capacity];
         _targetZ = new float[Capacity];
         _targetYaw = new float[Capacity];
+        _prevTargetX = new float[Capacity];
+        _prevTargetZ = new float[Capacity];
         _aliveCount = Capacity;
         _lastAssignYaw = startYaw;
 
@@ -168,11 +97,22 @@ public sealed class SoldierLocomotion
                 StridePhase = FormationLayout.Hash01(_seed, i, 29) * MathF.Tau,
                 AssignedSlot = i,
                 Alive = true,
+                PrevX = wx,
+                PrevZ = wz,
+                PrevHeading = startYaw + initialSlots[i].Yaw,
             };
+            Soldiers[i].PrevStridePhase = Soldiers[i].StridePhase;
         }
     }
 
     public int AliveCount => _aliveCount;
+
+    /// <summary>Where soldier <paramref name="i"/> is currently meant to stand.</summary>
+    public (float X, float Z) PlaceOf(int i)
+    {
+        int slot = Math.Clamp(Soldiers[i].AssignedSlot, 0, Capacity - 1);
+        return (_targetX[slot], _targetZ[slot]);
+    }
 
     /// <summary>Registers all living soldiers into the shared spatial grid.</summary>
     public void RegisterInGrid(SoldierSpatialGrid grid)
@@ -208,6 +148,7 @@ public sealed class SoldierLocomotion
                 _aliveCount--;
                 outDied?.Add(victim);
             }
+            if (_closeRanksTimer <= 0f) _closeRanksTimer = CloseRanksDelay;
             return true;
         }
         else
@@ -217,11 +158,13 @@ public sealed class SoldierLocomotion
             {
                 if (Soldiers[i].Alive) continue;
                 Soldiers[i].Alive = true;
-                Soldiers[i].AssignedSlot = i;
+                Soldiers[i].AssignedSlot = Capacity; // given a free place when the ranks close
+                Soldiers[i].Asleep = false;
                 _aliveCount++;
                 toRevive--;
                 outRevived?.Add(i);
             }
+            CloseRanks();
             return true;
         }
     }
@@ -321,24 +264,74 @@ public sealed class SoldierLocomotion
             Soldiers[si].AssignedSlot = bestSlot;
         }
 
-        // Single 2-opt pass to eliminate crossing assignments.
-        for (int a = 0; a < n; a++)
+        UncrossPlaces(aliveIndices, n);
+    }
+
+    /// <summary>
+    /// Fills places left by the fallen. Men already in a wanted place keep it; the rest step up from the rear
+    /// as a chain of short moves rather than one man crossing the whole formation.
+    /// </summary>
+    public void CloseRanks()
+    {
+        int wanted = Math.Min(_aliveCount, Capacity);
+        var taken = new bool[wanted];
+        var alive = new List<int>(wanted);
+        var loose = new List<int>();
+        for (int i = 0; i < Capacity; i++)
         {
-            int ia = aliveIndices[a];
+            if (!Soldiers[i].Alive) continue;
+            alive.Add(i);
+            int slot = Soldiers[i].AssignedSlot;
+            if (slot >= 0 && slot < wanted && !taken[slot]) taken[slot] = true;
+            else loose.Add(i);
+        }
+        if (loose.Count == 0) return;
+        foreach (int man in loose)
+        {
+            int best = -1;
+            for (int slot = 0; slot < wanted; slot++)
+                if (!taken[slot] && (best < 0 || DistSq(man, slot) < DistSq(man, best))) best = slot;
+            taken[best] = true;
+            Soldiers[man].AssignedSlot = best;
+        }
+        for (int pass = 0; pass < 4 && UncrossPlaces(alive, alive.Count); pass++) { }
+    }
+
+    /// <summary>Swaps pairs of places whenever that shortens the walk. Returns true if anything changed.</summary>
+    private bool UncrossPlaces(List<int> men, int count)
+    {
+        bool changed = false;
+        for (int a = 0; a < count; a++)
+        {
+            int ia = men[a];
             int sa = Soldiers[ia].AssignedSlot;
-            for (int b = a + 1; b < n; b++)
+            for (int b = a + 1; b < count; b++)
             {
-                int ib = aliveIndices[b];
+                int ib = men[b];
                 int sb = Soldiers[ib].AssignedSlot;
-                float curCost = DistSq(ia, sa) + DistSq(ib, sb);
-                float swapCost = DistSq(ia, sb) + DistSq(ib, sa);
-                if (swapCost + 0.02f < curCost)
-                {
-                    Soldiers[ia].AssignedSlot = sb;
-                    Soldiers[ib].AssignedSlot = sa;
-                    sa = sb;
-                }
+                if (DistSq(ia, sb) + DistSq(ib, sa) + 0.02f >= DistSq(ia, sa) + DistSq(ib, sb)) continue;
+                Soldiers[ia].AssignedSlot = sb;
+                Soldiers[ib].AssignedSlot = sa;
+                sa = sb;
+                changed = true;
             }
+        }
+        return changed;
+    }
+
+    /// <summary>Puts every living man straight into his place (battle start only).</summary>
+    public void SnapToPlaces(Func<float, float, float> sampleHeight)
+    {
+        for (int i = 0; i < Capacity; i++)
+        {
+            ref var m = ref Soldiers[i];
+            if (!m.Alive) continue;
+            int slot = Math.Clamp(m.AssignedSlot, 0, Capacity - 1);
+            m.WorldX = m.PrevX = _targetX[slot];
+            m.WorldZ = m.PrevZ = _targetZ[slot];
+            m.Heading = m.PrevHeading = _targetYaw[slot];
+            m.VisualY = m.PrevY = sampleHeight(m.WorldX, m.WorldZ);
+            m.HasInitializedY = true;
         }
     }
 
@@ -349,7 +342,10 @@ public sealed class SoldierLocomotion
         return dx * dx + dz * dz;
     }
 
-    /// <summary>Steps all living soldiers forward by <paramref name="dt"/>, strictly clamping speed and updating stride phase.</summary>
+    /// <summary>
+    /// Advances all living soldiers by one fixed step. A man matches the speed of his moving place, eases into it
+    /// without a minimum speed, then stands still until his place moves or someone crowds him.
+    /// </summary>
     public void Step(
         float dt,
         float baseMaxSpeed,
@@ -363,150 +359,140 @@ public sealed class SoldierLocomotion
         {
             for (int i = 0; i < Capacity; i++)
             {
-                if (!Soldiers[i].Alive) continue;
-                if (!Soldiers[i].HasInitializedY)
-                {
-                    Soldiers[i].VisualY = sampleHeight(Soldiers[i].WorldX, Soldiers[i].WorldZ);
-                    Soldiers[i].HasInitializedY = true;
-                }
+                ref var m = ref Soldiers[i];
+                if (!m.Alive || m.HasInitializedY) continue;
+                m.VisualY = m.PrevY = sampleHeight(m.WorldX, m.WorldZ);
+                m.HasInitializedY = true;
             }
             return;
         }
 
+        if (_closeRanksTimer > 0f && (_closeRanksTimer -= dt) <= 0f) CloseRanks();
         if (squadMoving && !_wasSquadMoving)
-        {
-            for (int i = 0; i < Capacity; i++)
-                Soldiers[i].MoveOrderTimer = 0f;
-        }
+            for (int i = 0; i < Capacity; i++) Soldiers[i].MoveOrderTimer = 0f;
         _wasSquadMoving = squadMoving;
-
-        float weightBlend = 1f - MathF.Exp(-8.0f * dt);
-        float maxClimbStep = MaxClimbRate * dt;
 
         for (int i = 0; i < Capacity; i++)
         {
             ref var sol = ref Soldiers[i];
             if (!sol.Alive) continue;
+            sol.PrevX = sol.WorldX;
+            sol.PrevZ = sol.WorldZ;
+            sol.PrevY = sol.VisualY;
+            sol.PrevHeading = sol.Heading;
+            sol.PrevStridePhase = sol.StridePhase;
+            sol.PrevStepLength = sol.StepLength;
 
-            int sl = sol.AssignedSlot;
-            if (sl < 0 || sl >= Capacity) sl = Math.Clamp(i, 0, Math.Max(0, Capacity - 1));
-
-            float tx = _targetX[sl];
-            float tz = _targetZ[sl];
-            float tyaw = _targetYaw[sl];
-
-            float dx = tx - sol.WorldX;
-            float dz = tz - sol.WorldZ;
-            float dist = MathF.Sqrt(dx * dx + dz * dz);
-
+            int slot = Math.Clamp(sol.AssignedSlot, 0, Capacity - 1);
             float maxSpeed = MathF.Max(0.4f, baseMaxSpeed * sol.PaceScale);
-            if (dist > 0.08f && sol.MoveOrderTimer < sol.ReactionDelay && squadMoving)
-                sol.MoveOrderTimer += dt;
-            bool waitingReaction = squadMoving && sol.MoveOrderTimer < sol.ReactionDelay && dist < 4.0f;
+            Walk(ref sol, i, slot, dt, maxSpeed, squadMoving, grid);
+            Turn(ref sol, i, slot, dt);
 
-            float desVx = 0f, desVz = 0f;
-            if (!waitingReaction && dist > 0.04f)
+            if (!sol.Asleep || !sol.HasInitializedY)
             {
-                float arriveScale = dist < 0.75f ? Math.Clamp(dist / 0.75f, 0.25f, 1f) : 1f;
-                float spd = maxSpeed * arriveScale;
-                desVx = (dx / dist) * spd;
-                desVz = (dz / dist) * spd;
+                float groundY = sampleHeight(sol.WorldX, sol.WorldZ);
+                if (!sol.HasInitializedY)
+                {
+                    sol.VisualY = sol.PrevY = groundY;
+                    sol.HasInitializedY = true;
+                }
+                // Smooth trench climb instead of instant height snapping.
+                sol.VisualY += Math.Clamp(groundY - sol.VisualY, -MaxClimbRate * dt, MaxClimbRate * dt);
             }
 
-            // Personal-space separation via spatial grid (scaled softly so settled trench men stay on the floor).
-            if (grid is not null)
-            {
-                grid.ComputeSeparation(SquadTag, i, sol.WorldX, sol.WorldZ, PersonalRadius, out float px, out float pz);
-                float sepScale = CurrentMode == FormationMode.TrenchGarrison ? 0.55f : 2.6f;
-                desVx += px * sepScale;
-                desVz += pz * sepScale;
-            }
-
-            // Clamp desired velocity magnitude to maxSpeed.
-            float desMag = MathF.Sqrt(desVx * desVx + desVz * desVz);
-            if (desMag > maxSpeed)
-            {
-                desVx *= maxSpeed / desMag;
-                desVz *= maxSpeed / desMag;
-            }
-
-            // Limit acceleration.
-            float dvx = desVx - sol.VelX;
-            float dvz = desVz - sol.VelZ;
-            float dvMag = MathF.Sqrt(dvx * dvx + dvz * dvz);
-            float maxDv = MaxAccel * dt;
-            if (dvMag > maxDv)
-            {
-                sol.VelX += dvx * (maxDv / dvMag);
-                sol.VelZ += dvz * (maxDv / dvMag);
-            }
-            else
-            {
-                sol.VelX = desVx;
-                sol.VelZ = desVz;
-            }
-
-            // Strict per-tick displacement clamp so no soldier ever exceeds maxSpeed even on formation swaps or deaths.
-            float stepX = sol.VelX * dt;
-            float stepZ = sol.VelZ * dt;
-            float stepLen = MathF.Sqrt(stepX * stepX + stepZ * stepZ);
-            float maxStep = maxSpeed * dt;
-            if (stepLen > maxStep && stepLen > 1e-6f)
-            {
-                float s = maxStep / stepLen;
-                stepX *= s;
-                stepZ *= s;
-                sol.VelX = stepX / dt;
-                sol.VelZ = stepZ / dt;
-                stepLen = maxStep;
-            }
-
-            if (stepLen < 0.0005f && dist < 0.045f)
-            {
-                sol.VelX = 0f;
-                sol.VelZ = 0f;
-                sol.Speed = 0f;
-                stepLen = 0f;
-            }
-            else
-            {
-                sol.WorldX += stepX;
-                sol.WorldZ += stepZ;
-                sol.Speed = stepLen / dt;
-                // Stride phase strictly tracks real ground distance moved so feet do not slide.
-                sol.StridePhase += stepLen * StrideRadiansPerMeter;
-            }
-
-            // Smooth limited turn rate: face travel direction while moving, else target formation yaw.
-            float targetHeading = sol.Speed > 0.25f ? MathF.Atan2(sol.VelX, sol.VelZ) : tyaw;
-            float hDelta = AngleDelta(targetHeading, sol.Heading);
-            float maxTurn = MaxTurnRate * dt;
-            sol.Heading += Math.Clamp(hDelta, -maxTurn, maxTurn);
-
-            // Smooth trench climb instead of instant height snapping.
-            float groundY = sampleHeight(sol.WorldX, sol.WorldZ);
-            if (!sol.HasInitializedY)
-            {
-                sol.VisualY = groundY;
-                sol.HasInitializedY = true;
-            }
-            else
-            {
-                float dy = groundY - sol.VisualY;
-                sol.VisualY += Math.Clamp(dy, -maxClimbStep, maxClimbStep);
-            }
-
-            // Smooth animation blend weights.
-            float walkTarget = Math.Clamp(sol.Speed / 2.6f, 0f, 1.35f);
-            float runTarget = sol.Speed > 3.2f ? Math.Clamp((sol.Speed - 3.0f) / 2.0f, 0f, 1f) : 0f;
-            float crouchTarget = isCrouched ? 1f : 0f;
-            float aimTarget = (isAiming && sol.Speed < 1.2f) ? 1f : 0f;
-
-            sol.WalkWeight += (walkTarget - sol.WalkWeight) * weightBlend;
-            sol.RunWeight += (runTarget - sol.RunWeight) * weightBlend;
-            sol.CrouchWeight += (crouchTarget - sol.CrouchWeight) * weightBlend;
-            sol.AimWeight += (aimTarget - sol.AimWeight) * weightBlend;
+            float blend = 1f - MathF.Exp(-8.0f * dt);
+            sol.CrouchWeight += ((isCrouched ? 1f : 0f) - sol.CrouchWeight) * blend;
+            sol.AimWeight += ((isAiming && sol.Speed < 1.2f ? 1f : 0f) - sol.AimWeight) * blend;
         }
+
+        Array.Copy(_targetX, _prevTargetX, Capacity);
+        Array.Copy(_targetZ, _prevTargetZ, Capacity);
+        _hasPrevTargets = true;
+    }
+
+    private void Walk(ref IndividualSoldier sol, int i, int slot, float dt, float maxSpeed, bool squadMoving, SoldierSpatialGrid? grid)
+    {
+        float dx = _targetX[slot] - sol.WorldX, dz = _targetZ[slot] - sol.WorldZ;
+        float dist = MathF.Sqrt(dx * dx + dz * dz);
+
+        // Speed of the place itself, ignored when the place jumped (new formation or new spot).
+        float placeVx = 0f, placeVz = 0f;
+        if (_hasPrevTargets)
+        {
+            placeVx = (_targetX[slot] - _prevTargetX[slot]) / dt;
+            placeVz = (_targetZ[slot] - _prevTargetZ[slot]) / dt;
+            if (placeVx * placeVx + placeVz * placeVz > maxSpeed * maxSpeed) placeVx = placeVz = 0f;
+        }
+        bool placeStill = placeVx * placeVx + placeVz * placeVz < 0.0025f;
+
+        float pushX = 0f, pushZ = 0f;
+        // Men in their places ignore their own neighbours; men on the move keep clear of everyone.
+        grid?.ComputeSeparation(SquadTag, i, sol.WorldX, sol.WorldZ, PersonalRadius, out pushX, out pushZ,
+            Math.Clamp((dist - 0.15f) / 0.35f, 0f, 1f));
+
+        float desVx = pushX * 2.0f, desVz = pushZ * 2.0f;
+        if (squadMoving && sol.MoveOrderTimer < sol.ReactionDelay) sol.MoveOrderTimer += dt;
+        if (!squadMoving || sol.MoveOrderTimer >= sol.ReactionDelay || dist >= 4f)
+        {
+            float pull = dist > 1e-4f ? MathF.Min(maxSpeed, ApproachRate * dist) / dist : 0f;
+            desVx += placeVx + dx * pull;
+            desVz += placeVz + dz * pull;
+        }
+
+        float desired = MathF.Sqrt(desVx * desVx + desVz * desVz);
+        if (sol.Asleep)
+        {
+            if (placeStill && desired < WakeSpeed) return;
+            sol.Asleep = false;
+            sol.StillTimer = 0f;
+        }
+        if (desired > maxSpeed)
+        {
+            desVx *= maxSpeed / desired;
+            desVz *= maxSpeed / desired;
+        }
+
+        float dvx = desVx - sol.VelX, dvz = desVz - sol.VelZ;
+        float dv = MathF.Sqrt(dvx * dvx + dvz * dvz);
+        float scale = dv > MaxAccel * dt ? MaxAccel * dt / dv : 1f;
+        sol.VelX += dvx * scale;
+        sol.VelZ += dvz * scale;
+        sol.Speed = MathF.Sqrt(sol.VelX * sol.VelX + sol.VelZ * sol.VelZ);
+        if (sol.Speed > maxSpeed)
+        {
+            sol.VelX *= maxSpeed / sol.Speed;
+            sol.VelZ *= maxSpeed / sol.Speed;
+            sol.Speed = maxSpeed;
+        }
+
+        sol.StillTimer = placeStill && sol.Speed < 0.08f ? sol.StillTimer + dt : 0f;
+        bool arrived = placeStill && dist < SettleDistance && sol.Speed < 0.25f && desired < WakeSpeed;
+        if (arrived || sol.StillTimer > 0.4f)
+        {
+            sol.VelX = sol.VelZ = sol.Speed = 0f;
+            sol.Asleep = true;
+        }
+        sol.WorldX += sol.VelX * dt;
+        sol.WorldZ += sol.VelZ * dt;
+    }
+
+    private void Turn(ref IndividualSoldier sol, int i, int slot, float dt)
+    {
+        // Two thresholds, so a man hovering around one speed does not swing back and forth.
+        if (sol.Speed > 0.7f) sol.FacesTravel = true;
+        else if (sol.Speed < 0.35f) sol.FacesTravel = false;
+
+        float wanted = sol.FacesTravel
+            ? MathF.Atan2(sol.VelX, sol.VelZ)
+            : FaceYaw is { } face ? face + (FormationLayout.Hash01(_seed, i, 37) - 0.5f) * 0.3f : _targetYaw[slot];
+        float delta = AngleDelta(wanted, sol.Heading);
+        float step = Math.Clamp(delta * MathF.Min(1f, 9f * dt), -MaxTurnRate * dt, MaxTurnRate * dt);
+        sol.Heading += MathF.Abs(delta) < 0.01f ? delta : step;
+
+        float stepTarget = SoldierGait.StepLengthAt(sol.Speed);
+        sol.StepLength += (stepTarget - sol.StepLength) * (1f - MathF.Exp(-12f * dt));
+        if (sol.Speed <= 0f && sol.StepLength < 0.01f) sol.StepLength = 0f;
+        sol.StridePhase += SoldierGait.PhaseAdvance(sol.Speed * dt, sol.StepLength);
     }
 
     private static float AngleDelta(float target, float current) =>

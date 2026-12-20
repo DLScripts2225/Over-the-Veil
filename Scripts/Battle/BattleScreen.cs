@@ -38,7 +38,7 @@ public partial class BattleScreen : Node3D
     private readonly BattleSelectionManager _selection = new();
     private readonly UnitController _unitCtrl = new();
     private readonly BattleClock _clock = new();
-    private readonly SoldierSpatialGrid _spatialGrid = new();
+    private readonly SoldierMotion _soldierMotion = new();
     private readonly List<RegimentView> _views = new();
     private readonly Dictionary<string, RegimentView> _viewsById = new();
     private readonly Dictionary<string, Button> _spellButtons = new();
@@ -199,7 +199,7 @@ public partial class BattleScreen : Node3D
 
         foreach (var sq in _sim.Squads)
         {
-            var view = new RegimentView(sq, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f), _shadowPool, _spatialGrid, _sim.Trenches, _sim.Layout);
+            var view = new RegimentView(sq, _sim, _soldierMotion, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f), _shadowPool);
             AddChild(view);
             _views.Add(view);
             _viewsById[sq.Id] = view;
@@ -214,7 +214,7 @@ public partial class BattleScreen : Node3D
 
     private void OnReinforcementDeployed(SquadState sq)
     {
-        var view = new RegimentView(sq, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f), _shadowPool, _spatialGrid, _sim.Trenches, _sim.Layout);
+        var view = new RegimentView(sq, _sim, _soldierMotion, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f), _shadowPool);
         AddChild(view);
         _views.Add(view);
         _viewsById[sq.Id] = view;
@@ -773,7 +773,10 @@ public partial class BattleScreen : Node3D
         float dt = (float)delta;
         int ticks = _clock.Advance(dt, _sim.SpeedMultiplier, out float simDt);
         for (int i = 0; i < ticks; i++)
+        {
             _sim.StepFixed(BattleClock.FixedTick);
+            _soldierMotion.Tick(_sim);
+        }
 
         float vfxScale = _sim.IsFinished ? 0f : _sim.SpeedMultiplier;
         _lightPool.TimeScale = vfxScale;
@@ -781,8 +784,6 @@ public partial class BattleScreen : Node3D
         _combatVfx.UpdateFromSim(_sim, dt);
         float alpha = _clock.Alpha;
         float battleTime = _clock.VisualTime;
-        _spatialGrid.Clear();
-        foreach (var v in _views) v.RegisterInSpatialGrid();
         foreach (var v in _views)
             v.Sync(_selection.SelectedIds.Contains(v.Squad.Id) || _artilleryCtrl.SelectedBatteryId == v.Squad.Id, simDt, battleTime, alpha);
         _orderOverlay.Sync(_sim, _playerSide, _selection.SelectedIds);
