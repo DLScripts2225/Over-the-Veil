@@ -148,7 +148,10 @@ public static class TrailerShotRunner
             var sq = mine.FirstOrDefault(s => s.Def.Id == id && s.IsAlive);
             if (sq is null) { GD.Print($"[Trailer] {id} already lost"); continue; }
             float yaw = Mathf.RadToDeg(Mathf.Atan2(sq.Facing.X, sq.Facing.Z));
-            await Film(game, $"hero_{id}", 90, t => cam.SetView(Ground(sq, 1.3f), Mathf.Lerp(12f, 8.5f, t), 18f, yaw + Mathf.Lerp(48f, 18f, t)));
+            // Infantry stand among shelters and wire: film them steeply, from the side away from the golem.
+            bool crowded = id is "de_ironhex" or "ah_muddead";
+            float pitch = crowded ? 36f : 18f, turn = crowded ? -1f : 1f;
+            await Film(game, $"hero_{id}", 90, t => cam.SetView(Ground(sq, 1.3f), Mathf.Lerp(12f, 8.5f, t), pitch, yaw + turn * Mathf.Lerp(48f, 18f, t)));
         }
         SetHud(battle, true);
         battle.SelectSquads(mine.Select(s => s.Id));
@@ -175,7 +178,7 @@ public static class TrailerShotRunner
             await Film(game, spell, 105, t =>
             {
                 if (!cast && t > 0.12f) { cast = true; GD.Print($"[Trailer] cast {spell}: {sim.TryCastSpell(side, spell, victim.Position)}"); }
-                cam.SetView(focus, Mathf.Lerp(30f, 24f, t), 26f, back + Mathf.Lerp(-30f, 10f, t));
+                cam.SetView(focus, Mathf.Lerp(30f, 24f, t), 46f, back + Mathf.Lerp(-30f, 10f, t));
             });
         }
 

@@ -56,11 +56,11 @@ public static class TrailerConquestShot
         return (screen, screen.GetChildren().OfType<CampaignView>().First());
     }
 
-    private static void MetzCamera(CampaignView view, float _) => view.SetCameraView(new Vector3(-2.5f, 0f, 1.2f), 17f);
+    private static void MetzCamera(CampaignView view, float _) => view.SetCameraView(new Vector3(-2.5f, 0f, -2.2f), 17f);
 
     private static async Task MarchAsync(GameStateNode game, CampaignScreen screen, CampaignView view, CampaignSim campaign)
     {
-        void Camera() => view.SetCameraView(new Vector3(-4.2f, 0f, 0.8f), 15f);
+        void Camera() => view.SetCameraView(new Vector3(-3.6f, 0f, -2.2f), 15f);
         screen.OnArmyClicked(ArmyId);
         int frame = 0;
         await TrailerShotRunner.Film(game, "recruit", 105, _ =>
@@ -86,9 +86,11 @@ public static class TrailerConquestShot
         var fronts = sim.Objectives.Where(o => o.Kind == ObjectiveKind.FrontSector).ToList();
         var mine = sim.Squads.Where(s => s.Side == Alliance.Entente && !s.Def.Has(UnitTrait.Artillery)).ToList();
 
-        foreach (var sq in mine) sim.IssueAssault(sq.Id, fronts[2].Position);
+        var first = fronts[FrontAdvancePlan.FirstSector];
+        var second = fronts[FrontAdvancePlan.SecondSector];
+        foreach (var sq in mine) sim.IssueAssault(sq.Id, first.Position);
         battle.SelectSquads(mine.Select(s => s.Id));
-        await TrailerShotRunner.Film(game, "plan", 75, t => cam.SetView(new Vector3(8f, 0f, -14f), Mathf.Lerp(56f, 48f, t), 40f, 180f));
+        await TrailerShotRunner.Film(game, "plan", 75, t => cam.SetView(new Vector3(MathF.Sign(first.Position.X) * 8f, 0f, -14f), Mathf.Lerp(56f, 48f, t), 40f, 180f));
 
         sim.AiOverride = FrontAdvancePlan.OpeningAssault().AgainstDoctrine();
         sim.SpeedMultiplier = 1f;
@@ -101,7 +103,7 @@ public static class TrailerConquestShot
             cam.SetView(centre, 34f, 26f, 180f + Mathf.Lerp(22f, -10f, t));
         });
 
-        foreach (var (sector, name) in new[] { (fronts[2], "sector1"), (fronts[1], "sector2") })
+        foreach (var (sector, name) in new[] { (first, "sector1"), (second, "sector2") })
         {
             await SkipUntilAsync(game, sim, () => sector.CaptureProgress > 0.6f);
             var focus = new Vector3(sector.Position.X, 1.5f, sector.Position.Z);

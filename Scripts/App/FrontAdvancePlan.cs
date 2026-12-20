@@ -16,8 +16,10 @@ public sealed class FrontAdvancePlan(GameState state, CampaignSim campaign)
 
     public List<string> BattleLog { get; } = new();
 
-    /// <summary>The filmed plan: storm the east sector behind smoke and shellfire, then roll up the centre.</summary>
-    public static SectorAssaultPlan OpeningAssault() => new(Alliance.Entente, 2, 1, 0f, concentrate: true);
+    public const int FirstSector = 0, SecondSector = 1;
+
+    /// <summary>The filmed plan: storm the west sector behind smoke and shellfire, then roll up the centre.</summary>
+    public static SectorAssaultPlan OpeningAssault() => new(Alliance.Entente, FirstSector, SecondSector, 8f, concentrate: true);
 
     public static SectorPoint PointOf(string cityId)
     {
