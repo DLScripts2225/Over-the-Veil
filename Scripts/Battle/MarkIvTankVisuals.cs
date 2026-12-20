@@ -56,9 +56,7 @@ public static class MarkIvTankVisuals
             // Steel armored side skirts flanking inner tracks
             b.AddBox(armor, new Vector3(0.10f, 0.92f, 3.20f), new Vector3(sx + MathF.Sign(sx) * 0.30f, 0.82f, 0.04f));
 
-            // Segmented steel track cleats across top & lower runs
-            for (int c = -5; c <= 5; c++)
-                b.AddBox(cleatMat, new Vector3(0.60f, 0.06f, 0.11f), new Vector3(sx, 1.22f, c * 0.34f));
+            // Top-run cleats are drawn by MarkIvTankEffects so they can roll with the track.
             for (int c = 0; c < 4; c++)
                 b.AddBox(cleatMat, new Vector3(0.60f, 0.06f, 0.11f), new Vector3(sx, 0.92f + c * 0.16f, 1.42f + c * 0.28f), new Vector3(-0.56f, 0f, 0f));
 
@@ -113,6 +111,9 @@ public partial class MarkIvTankEffects : Node3D
     private Vector3 _lastStampPos;
     private bool _stampInit;
     private GpuParticles3D _exhaust = null!;
+    private MultiMeshInstance3D _cleats = null!;
+    private const int CleatsPerSide = 11;
+    private const float CleatPitch = 0.34f, TrackX = 1.24f, TrackTop = 1.22f;
     private static ImageTexture? _smokeTex;
     private static ImageTexture? _treadTex;
 
@@ -120,6 +121,14 @@ public partial class MarkIvTankEffects : Node3D
     {
         _exhaust = BuildExhaustSmoke();
         AddChild(_exhaust);
+        var cleatMesh = new BoxMesh { Size = new Vector3(0.60f, 0.06f, 0.11f), Material = UnitMaterials.RustIron() };
+        _cleats = new MultiMeshInstance3D
+        {
+            Name = "TrackCleats",
+            TopLevel = true,
+            Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = cleatMesh, InstanceCount = CleatsPerSide * 2 },
+        };
+        AddChild(_cleats);
 
         var treadTex = GetTreadTexture();
         for (int i = 0; i < TreadPoolSize; i++)
@@ -139,9 +148,14 @@ public partial class MarkIvTankEffects : Node3D
         }
     }
 
-    public void SyncTank(Transform3D tankXf, float yawRad, bool alive)
+    /// <param name="trackTravel">Metres the tracks have rolled; the top-run cleats slide forward with it.</param>
+    /// <param name="speed">Ground speed, m/s: the exhaust thickens as the engine works.</param>
+    public void SyncTank(Transform3D tankXf, float yawRad, bool alive, float trackTravel = 0f, float speed = 0f)
     {
         _exhaust.Emitting = alive;
+        _exhaust.SpeedScale = 1f + Math.Clamp(speed, 0f, 2.5f) * 0.35f;
+        _exhaust.AmountRatio = Math.Clamp(0.45f + speed * 0.3f, 0.45f, 1f);
+        SyncCleats(tankXf, trackTravel);
         _exhaust.GlobalTransform = new Transform3D(tankXf.Basis.Orthonormalized(), tankXf * new Vector3(0f, 2.08f, -1.16f));
         if (!alive) return;
 
@@ -160,6 +174,21 @@ public partial class MarkIvTankEffects : Node3D
             StampTread(pos + side, yawRad);
             _lastStampPos = pos;
         }
+    }
+
+    private void SyncCleats(Transform3D tankXf, float travel)
+    {
+        float span = CleatsPerSide * CleatPitch;
+        float shift = travel % CleatPitch;
+        var mm = _cleats.Multimesh;
+        for (int side = 0; side < 2; side++)
+            for (int c = 0; c < CleatsPerSide; c++)
+            {
+                float z = (c + 0.5f) * CleatPitch - span * 0.5f + shift;
+                if (z > span * 0.5f) z -= span;
+                var local = new Transform3D(Basis.Identity, new Vector3(side == 0 ? -TrackX : TrackX, TrackTop, z));
+                mm.SetInstanceTransform(side * CleatsPerSide + c, tankXf * local);
+            }
     }
 
     private void StampTread(Vector3 wp, float yawRad)

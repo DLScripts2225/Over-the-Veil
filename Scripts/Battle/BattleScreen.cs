@@ -199,7 +199,8 @@ public partial class BattleScreen : Node3D
 
         foreach (var sq in _sim.Squads)
         {
-            var view = new RegimentView(sq, _sim, _soldierMotion, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f), _shadowPool);
+            var view = new RegimentView(sq, _sim, _soldierMotion, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f), _shadowPool)
+            { Footfall = (p, s) => _combatVfx.SpawnMudBurst(p, 3, 0.35f + 0.35f * s) };
             AddChild(view);
             _views.Add(view);
             _viewsById[sq.Id] = view;
@@ -214,7 +215,8 @@ public partial class BattleScreen : Node3D
 
     private void OnReinforcementDeployed(SquadState sq)
     {
-        var view = new RegimentView(sq, _sim, _soldierMotion, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f), _shadowPool);
+        var view = new RegimentView(sq, _sim, _soldierMotion, pos => _combatVfx.SpawnMudBurst(pos, 6, 0.9f), _shadowPool)
+            { Footfall = (p, s) => _combatVfx.SpawnMudBurst(p, 3, 0.35f + 0.35f * s) };
         AddChild(view);
         _views.Add(view);
         _viewsById[sq.Id] = view;

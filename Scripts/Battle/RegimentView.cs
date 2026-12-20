@@ -23,6 +23,10 @@ public partial class RegimentView : Node3D
     private bool _isAnimatedInfantry;
     private bool _isMounted; // riders move one by one too, but the leg shader is made for men on foot
     private MarkIvTankEffects? _tankEffects;
+    private HeavyUnitMotion? _heavy;
+
+    /// <summary>Called on each golem footfall with the foot position and stride strength (0..1).</summary>
+    public Action<Vector3, float>? Footfall;
     private float _prevTotalHp;
     private MultiMesh[] _variants = Array.Empty<MultiMesh>();
     private bool _isRigged;
@@ -85,7 +89,18 @@ public partial class RegimentView : Node3D
         uint seed = FormationLayout.Seed(Squad.Id);
         _openSlots = FormationLayout.Build(def.ModelCount, seed, variantCount);
         _trenchSlots = FormationLayout.BuildTrenchLine(def.ModelCount, seed, variantCount);
+        if (def.ModelCount == 1)
+        {
+            // FormationLayout puts a lone model half a file off-centre; a heavy unit stands on its squad's spot.
+            _openSlots[0] = _openSlots[0] with { X = 0f, Z = 0f };
+            if (_trenchSlots.Length > 0) _trenchSlots[0] = _trenchSlots[0] with { X = 0f, Z = 0f };
+        }
         _slots = _openSlots;
+        if (def.VisualTag is "gb_tank" or "ah_golem")
+        {
+            _heavy = new HeavyUnitMotion(golem: def.VisualTag == "ah_golem");
+            _heavy.OnFootfall = (p, s) => Footfall?.Invoke(p, s);
+        }
         _isAnimatedInfantry = SquadSoldiers.MovesAsMen(def);
         _isMounted = def.Has(UnitTrait.Cavalry);
         if (_isAnimatedInfantry)
@@ -400,7 +415,20 @@ public partial class RegimentView : Node3D
                     _soldierWorldPos[i] = new Vector3(wx, wy, wz);
 
                     Transform3D xf;
-                    if (isTank)
+                    if (_heavy is not null && i == 0)
+                    {
+                        xf = _heavy.Step(Squad, new Vector2(wx, wz), yaw, dt, t);
+                        if (isGolem) xf.Basis = xf.Basis.Scaled(new Vector3(s.HeightScale, s.HeightScale, s.HeightScale));
+                        _soldierWorldPos[i] = new Vector3(xf.Origin.X, wy, xf.Origin.Z);
+                        if (isTank) _tankEffects?.SyncTank(xf, _heavy.Yaw, Squad.IsAlive, _heavy.TrackTravel, _heavy.Speed);
+                        if (_shadowStart >= 0)
+                        {
+                            if (isTank) _shadowPool?.SetShadow(_shadowStart + i, _soldierWorldPos[i], 2.0f, 2.75f, _heavy.Yaw, 0.84f);
+                            else _shadowPool?.SetShadow(_shadowStart + i, _soldierWorldPos[i], 1.35f, 1.35f, _heavy.Yaw, 0.80f);
+                            _shadowVisible[i] = true;
+                        }
+                    }
+                    else if (isTank)
                     {
                         var (tPitch, tRoll) = MarkIvTankVisuals.ComputeTerrainPitchRoll(wx, wz, yaw);
                         var tRot = Basis.FromEuler(new Vector3(tPitch, yaw, tRoll));
