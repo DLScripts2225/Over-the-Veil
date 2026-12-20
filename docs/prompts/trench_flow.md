@@ -6,7 +6,7 @@ You are working in `C:\Over the Veil` (Godot 4.8 .NET, C#, net10.0). Read `AGENT
 
 Phase 1 is finished and committed as `af9d621`. Do not redo, rewrite or revert it. Read its entry in `docs/PROGRESS.md`, then build on what it added: `BattleClock`, `SoldierMotionFeedback`, `BadgeStackSolver`, the block-based `UnitGroundShadowPool` and `Tests/Phase1StabilityTests.cs`. Later phases may extend these files where needed, but their behaviour and tests must keep working. If you find a Phase 1 bug, make the smallest fix and report it.
 
-Phase 0 was only partly done. Before starting Phase 2, run the full playtest once on the current code and use it as the baseline for Phases 2-4. Label it "after Phase 1". For frame time, use the before and after figures already recorded in the Phase 1 entry, and repeat that same `conquest` measurement at the end.
+Make all the changes in Phases 2-4 first. Run no playtests and film nothing until Phase 4 is finished, then do the whole final playtest once. No new baseline is needed: compare with the Phase 1 playtest report (`Playtests/france_Doctrine_vs_germany_Doctrine_20261220_094905.md`) and the `conquest` frame times in the Phase 1 entry of `docs/PROGRESS.md`.
 
 If `docs/PROGRESS.md` shows that later phases are also complete, skip those too and continue from the first unfinished one.
 
@@ -45,41 +45,17 @@ In the code:
 
 ## How to work
 
-Complete the missing baseline runs, Phases 2-4 and the final playtest in one run, in order. For this task, that replaces the project's "one phase per session" rule. Do not stop for review between phases.
+Complete Phases 2-4 and then the final playtest in one run, in order. For this task, that replaces the project's "one phase per session" rule. Do not stop for review between phases.
 
 Put new logic in small files instead of growing `BattleSim.cs` or `RegimentView.cs`.
 
 At the end of every phase, run this checkpoint:
 
 1. Build, run all tests (including the new ones for that phase), and run the headless smoke test.
-2. Run the quick playtest below and compare it with the baseline.
-3. Fix anything the phase broke before moving on. Every battle must finish, with no errors in the log.
-4. Add a line to `docs/PROGRESS.md` and commit locally, so each phase can be reviewed or undone on its own. Commit only your own files. Do not push.
+2. Fix anything the phase broke before moving on.
+3. Add a line to `docs/PROGRESS.md` and commit locally, so each phase can be reviewed or undone on its own. Commit only your own files. Do not push.
 
 Stop early only if a checkpoint still fails after a real attempt to fix it, or if continuing would need a decision that changes the game's design. Commit nothing broken, and report where you stopped and why.
-
-### Playtest commands
-
-`<godot>` is the console executable listed in `AGENTS.md`. Build first. Reports are saved in `Playtests/` with a timestamp, so earlier ones are kept. Note which reports are the baseline.
-
-Quick playtest (each checkpoint):
-
-```powershell
-& <godot> --headless --path . res://Scenes/Playtest.tscn -- --a=france --b=germany --sa=Doctrine --sb=Doctrine --runs=20 --seed=1916
-```
-
-Full playtest (baseline and final) is the quick playtest plus these two:
-
-```powershell
-& <godot> --headless --path . res://Scenes/Playtest.tscn -- --a=entente --b=central --sa=Doctrine --sb=Doctrine --runs=20 --seed=1916
-& <godot> --headless --path . res://Scenes/Playtest.tscn -- --a=france --b=germany --matrix --runs=10 --seed=1916
-```
-
-`Doctrine` runs the shipping battle AI. These headless runs measure results and balance only. They cannot show flicker or soldier animation, so the final playtest also includes filmed battles.
-
-### Phase 0: Baseline (partly done, see Status)
-
-Run the full playtest before changing more code, and keep the reports. Use `over_the_veil_trailer_v2.mp4` as the "before" footage and `over_the_veil_trailer_phase1.mp4` as the "after Phase 1" footage.
 
 ### Phase 1: Stable time and no flicker (causes 9, 10, 11, 12) - DONE, do not redo
 
@@ -136,10 +112,18 @@ Keep the existing tests passing. If a balance test fails because movement is now
 
 ## Final playtest
 
-After Phase 4 passes its checkpoint:
+Run this once, after Phase 4 passes its checkpoint.
 
-1. **Simulation:** run the full playtest with the same commands and seed as the baseline. Compare win rates, battle length and losses.
-2. **Performance:** repeat the baseline frame-time measurement with nothing else running. It should be no worse than before; report it if it is.
+1. **Simulation:** build, then run these three. `<godot>` is the console executable listed in `AGENTS.md`, and `Doctrine` is the shipping battle AI.
+
+   ```powershell
+   & <godot> --headless --path . res://Scenes/Playtest.tscn -- --a=france --b=germany --sa=Doctrine --sb=Doctrine --runs=10 --seed=1
+   & <godot> --headless --path . res://Scenes/Playtest.tscn -- --a=entente --b=central --sa=Doctrine --sb=Doctrine --runs=20 --seed=1916
+   & <godot> --headless --path . res://Scenes/Playtest.tscn -- --a=france --b=germany --matrix --runs=10 --seed=1916
+   ```
+
+   The first uses the same settings as the Phase 1 report, so compare win rate, battle length and losses with it directly. The other two have no earlier result; report them as they are. Every battle must finish, with no errors in the log. If balance looks wrong and you cannot tell which phase caused it, run the same command on the separate phase commits in a temporary git worktree.
+2. **Performance:** repeat the `conquest` frame-time measurement from the Phase 1 entry, with nothing else running. It should be no worse than before; report it if it is.
 3. **Live battle:** open the real battle scene with both sides under AI command, using the playtest command with `--watch` and without `--headless`. Watch at least one battle to the end. Also play a battle with the player attacking and one with the player defending, so the enemy AI is seen in both roles. If you cannot control the game window, say so and leave those two for the user.
 4. **Footage:** film everything in the new build:
 
@@ -147,8 +131,8 @@ After Phase 4 passes its checkpoint:
    .\Tools\Trailer\reshoot.ps1 -OutFile "C:\Game Screenshots\over_the_veil_trench_flow.mp4"
    ```
 
-   Keep `over_the_veil_trailer_v2.mp4`. The edit refuses footage whose battle results contradict the trailer text. If that happens, adjust the scripted attack plan under normal game rules, never the check. Raw clips stay in `artifacts/trailer/raw`.
-5. **Review:** extract consecutive frames from the assault and sector-capture moments, and look for overlap, sliding feet, snapping, flickering shadows or badges, and men inside trench walls. Compare them with the old trailer. Fix what you find, then repeat the affected checks.
+   Keep `over_the_veil_trailer_v2.mp4` and `over_the_veil_trailer_phase1.mp4`. The edit refuses footage whose battle results contradict the trailer text. If that happens, adjust the scripted attack plan under normal game rules, never the check. Raw clips stay in `artifacts/trailer/raw`.
+5. **Review:** extract consecutive frames from the assault and sector-capture moments, and look for overlap, sliding feet, snapping, flickering shadows or badges, and men inside trench walls. Compare them with both earlier trailers. Fix what you find, then repeat the affected checks.
 
 ## Done means
 
@@ -162,4 +146,4 @@ After Phase 4 passes its checkpoint:
 
 Do not call a visual problem fixed unless you have seen it fixed in footage.
 
-Start with the missing baseline runs, then Phase 2, and continue through the final playtest.
+Start with Phase 2 and continue through the final playtest.
