@@ -67,13 +67,23 @@ public partial class BattleMinimap : Control
             foreach (var s in aux.Segments)
                 DrawLine(ToMap(new Vec2(s.AX, s.AZ)), ToMap(new Vec2(s.BX, s.BZ)), ac, 1.3f);
         }
-        // Highlight destroyed garrison segments
+        // Highlight hasty forward trenches and destroyed garrison segments
         foreach (var tr in _sim.Trenches)
         {
-            if (!tr.IsDestroyed) continue;
             var a = ToMap(new Vec2(tr.Center.X - tr.HalfWidth, tr.Center.Z));
             var b = ToMap(new Vec2(tr.Center.X + tr.HalfWidth, tr.Center.Z));
-            DrawLine(a, b, new Color(0.25f, 0.25f, 0.25f), 2.5f);
+            if (tr.IsDestroyed)
+                DrawLine(a, b, new Color(0.25f, 0.25f, 0.25f), 2.5f);
+            else if (tr.IsHasty)
+                DrawLine(a, b, new Color(0.92f, 0.72f, 0.28f), 2.6f);
+        }
+
+        // Active hasty trench digging markers
+        foreach (var sq in _sim.Squads)
+        {
+            if (!sq.IsCombatEffective || !sq.IsDiggingHastyTrench) continue;
+            var dp = ToMap(sq.DigTargetPos);
+            DrawArc(dp, 4.5f, 0f, MathF.Tau, 12, new Color(0.96f, 0.78f, 0.30f), 1.4f);
         }
 
         // Objectives (3 Front Trench Sectors + rear Command Trench diamond)

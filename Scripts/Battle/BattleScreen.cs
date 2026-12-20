@@ -18,6 +18,10 @@ public partial class BattleScreen : Node3D
     [Export] public float MomentumPerRegiment { get; set; } = 25f;
     [Export] public float CasualtyDrainMultiplier { get; set; } = 1.0f;
     [Export] public float StalemateTimerSeconds { get; set; } = 900f;
+    [Export(PropertyHint.Range, "1,6,1")] public int HastyTrenchMaxUses { get; set; } = 3;
+    [Export(PropertyHint.Range, "10,15,0.5")] public float HastyTrenchDigSeconds { get; set; } = 12f;
+    [Export(PropertyHint.Range, "0.35,0.75,0.05")] public float HastyTrenchRifleDamageMult { get; set; } = 0.50f;
+    [Export(PropertyHint.Range, "0.60,1.00,0.05")] public float HastyTrenchArtilleryDamageMult { get; set; } = 0.80f;
 
     private BattleSim _sim = null!;
     private BattlefieldGenerator _field = null!;
@@ -45,6 +49,7 @@ public partial class BattleScreen : Node3D
     private string? _ordnanceTargetBatteryId;
     private string? _armedSpellId;
     private SquadMortarKind _armedMortar = SquadMortarKind.None;
+    private bool _armedHastyTrench;
     private Decal _mortarRangeRing = null!;
     private Decal _mortarReticle = null!;
 
@@ -71,6 +76,7 @@ public partial class BattleScreen : Node3D
     private Button _playPauseBtn = null!;
     private Button _heMortarBtn = null!;
     private Button _smokeMortarBtn = null!;
+    private Button _digTrenchBtn = null!;
     private Label _dangerLabel = null!;
     private Label _aetherLabel = null!;
     private Label _cardLabel = null!;
@@ -101,13 +107,18 @@ public partial class BattleScreen : Node3D
                     MomentumPerRegiment: MomentumPerRegiment,
                     MinStartingMomentum: 50f,
                     CasualtyDrainMultiplier: CasualtyDrainMultiplier,
-                    AllowSyntheticReserves: false),
+                    AllowSyntheticReserves: false,
+                    HastyTrenchMaxUses: HastyTrenchMaxUses,
+                    HastyTrenchDigSeconds: HastyTrenchDigSeconds,
+                    HastyTrenchRifleDamageMult: HastyTrenchRifleDamageMult,
+                    HastyTrenchArtilleryDamageMult: HastyTrenchArtilleryDamageMult),
             };
         }
         _playerSide = setup.PlayerSide;
 
         _sim = new BattleSim(setup, startPaused: true);
         _sim.BreakthroughRefundTriggered += OnBreakthroughRefund;
+        _sim.HastyTrenchConstructed += tr => _field.SpawnHastyTrench(tr);
         Playtest.PlaytestWatch.Attach(_sim);
         _field = new BattlefieldGenerator();
         AddChild(_field);
@@ -458,9 +469,15 @@ public partial class BattleScreen : Node3D
         UiKit.BindHoverTip(fallBtn, _hoverCard, "Fall Back: Withdraw selected squads toward your rear trench line.");
         infoAndStanceRow.AddChild(fallBtn);
 
-        var overTopBtn = MakeBattleButton("Over Top!", () => _unitCtrl.IssueOverTheTop(_sim, _playerSide, _selection.SelectedIds), 96, 28, 11, UiIconId.OverTheTop, true);
+        bool isPlayerAttacker = _sim.Setup.PlayerRole == BattleRole.Attacker;
+        var overTopBtn = MakeBattleButton("Over Top!", () => _unitCtrl.IssueOverTheTop(_sim, _playerSide, _selection.SelectedIds), 96, 28, 11, UiIconId.OverTheTop, isPlayerAttacker);
         UiKit.BindHoverTip(overTopBtn, _hoverCard, "Over the Top!: Order selected squads to charge forward into No Man's Land.");
         infoAndStanceRow.AddChild(overTopBtn);
+
+        _digTrenchBtn = MakeBattleButton($"Dig Trench [T] ({_sim.HastyTrenchesAvailableToOrder}/{_sim.Rules.HastyTrenchMaxUses})", ToggleHastyTrenchPlacement, 148, 28, 11, UiIconId.DugIn, false);
+        _digTrenchBtn.Visible = isPlayerAttacker;
+        UiKit.BindHoverTip(_digTrenchBtn, _hoverCard, $"Dig Hasty Forward Trench [T]: {_sim.Rules.HastyTrenchDigSeconds:0}s exposed dig in No Man's Land. Solid rifle cover (-{(1f - _sim.Rules.HastyTrenchRifleDamageMult) * 100f:0}%), light artillery cover (-{(1f - _sim.Rules.HastyTrenchArtilleryDamageMult) * 100f:0}%).");
+        infoAndStanceRow.AddChild(_digTrenchBtn);
 
         _heMortarBtn = MakeBattleButton("HE Mortar [Q]", () => ArmFrontlineMortar(SquadMortarKind.HighExplosive), 118, 28, 11, UiIconId.MortarHe);
         UiKit.BindHoverTip(_heMortarBtn, _hoverCard, "Frontline HE Mortar [Q]: Fires explosive shells (AoE damage + suppression).");
@@ -680,10 +697,42 @@ public partial class BattleScreen : Node3D
     {
         var sq = GetSelectedMortarSquad();
         if (sq is null) return;
+        CancelHastyTrenchPlacement();
         _armedSpellId = null;
         _artilleryCtrl.CancelMode();
         _armedMortar = _armedMortar == kind ? SquadMortarKind.None : kind;
         UpdateMortarRangeRing(sq);
+    }
+
+    private SquadState? GetSelectedHastyDigger()
+    {
+        if (_sim.Setup.PlayerRole != BattleRole.Attacker) return null;
+        foreach (var id in _selection.SelectedIds)
+        {
+            var sq = _sim.GetSquad(id);
+            if (sq is not null && sq.Side == _playerSide && sq.IsCombatEffective && sq.CanDigHastyTrench && !sq.IsDiggingHastyTrench)
+                return sq;
+        }
+        return null;
+    }
+
+    private void ToggleHastyTrenchPlacement()
+    {
+        if (_sim.Setup.PlayerRole != BattleRole.Attacker) return;
+        if (_armedHastyTrench) { CancelHastyTrenchPlacement(); return; }
+        if (_sim.HastyTrenchesAvailableToOrder <= 0 || GetSelectedHastyDigger() is null) return;
+        _armedSpellId = null;
+        _artilleryCtrl.CancelMode();
+        CancelFrontlineMortar();
+        _armedHastyTrench = true;
+    }
+
+    private void CancelHastyTrenchPlacement()
+    {
+        _armedHastyTrench = false;
+        _mortarReticle.Visible = false;
+        _mortarReticle.Modulate = new Color(1.0f, 0.56f, 0.22f, 0.86f);
+        _mortarReticle.Size = new Vector3(10.0f, 6f, 10.0f);
     }
 
     private void CancelFrontlineMortar()
@@ -720,6 +769,7 @@ public partial class BattleScreen : Node3D
             v.Sync(_selection.SelectedIds.Contains(v.Squad.Id) || _artilleryCtrl.SelectedBatteryId == v.Squad.Id);
         _shadowPool.EndFrame();
         _orderOverlay.Sync(_sim, _playerSide, _selection.SelectedIds);
+        _field.SyncHastyTrenches(_sim);
         _field.UpdateObjectiveVisuals();
 
         if (_refundToastTimer > 0f)
@@ -773,12 +823,13 @@ public partial class BattleScreen : Node3D
                     _ordnancePicker.Visible = false;
                     return;
                 }
-                if (_armedSpellId is not null || _artilleryCtrl.ArmedMode != ArtilleryFireMode.None || _armedMortar != SquadMortarKind.None)
+                if (_armedSpellId is not null || _artilleryCtrl.ArmedMode != ArtilleryFireMode.None || _armedMortar != SquadMortarKind.None || _armedHastyTrench)
                 {
                     _armedSpellId = null;
                     _vfx.ShowReticle(false, default, 1f);
                     _artilleryCtrl.CancelMode();
                     CancelFrontlineMortar();
+                    CancelHastyTrenchPlacement();
                     return;
                 }
                 if (!_endModal.Visible)
@@ -801,6 +852,11 @@ public partial class BattleScreen : Node3D
                 ArmFrontlineMortar(SquadMortarKind.Smoke);
                 return;
             }
+            if (key.Keycode == Key.T && _sim.Setup.PlayerRole == BattleRole.Attacker)
+            {
+                ToggleHastyTrenchPlacement();
+                return;
+            }
             if (key.Keycode >= Key.Key1 && key.Keycode <= Key.Key9)
             {
                 int num = (int)(key.Keycode - Key.Key0);
@@ -818,6 +874,24 @@ public partial class BattleScreen : Node3D
 
             if (mb.Pressed && _ordnancePicker.Visible)
                 _ordnancePicker.Visible = false;
+
+            if (_armedHastyTrench)
+            {
+                if (mb.ButtonIndex == MouseButton.Right && mb.Pressed)
+                {
+                    CancelHastyTrenchPlacement();
+                    return;
+                }
+                if (mb.ButtonIndex == MouseButton.Left && mb.Pressed)
+                {
+                    var digger = GetSelectedHastyDigger();
+                    var hit = TerrainRaycaster.RayGround(_rtsCam.Camera, mb.Position);
+                    if (digger is not null && hit.HasValue)
+                        _sim.TryOrderDigHastyTrench(digger.Id, hit.Value, out _);
+                    CancelHastyTrenchPlacement();
+                    return;
+                }
+            }
 
             if (_armedMortar != SquadMortarKind.None)
             {
@@ -912,6 +986,22 @@ public partial class BattleScreen : Node3D
         {
             _artilleryCtrl.HandleMouseMotion(mm, _rtsCam.Camera);
 
+            if (_armedHastyTrench)
+            {
+                var hit = TerrainRaycaster.RayGround(_rtsCam.Camera, mm.Position);
+                if (hit.HasValue)
+                {
+                    bool valid = _sim.TryResolveHastyTrenchSpot(hit.Value, out var resolved, out _);
+                    var p = valid ? resolved : hit.Value;
+                    float gy = TerrainTextures.SampleHeight(p.X, p.Z);
+                    _mortarReticle.Size = new Vector3(9.0f, 6f, 4.0f);
+                    _mortarReticle.Position = new Vector3(p.X, gy + 0.28f, p.Z);
+                    _mortarReticle.Modulate = valid
+                        ? new Color(0.32f, 0.92f, 0.44f, 0.88f)
+                        : new Color(0.95f, 0.28f, 0.24f, 0.88f);
+                    _mortarReticle.Visible = true;
+                }
+            }
             if (_armedMortar != SquadMortarKind.None)
             {
                 var hit = TerrainRaycaster.RayGround(_rtsCam.Camera, mm.Position);
@@ -1030,6 +1120,14 @@ public partial class BattleScreen : Node3D
             _smokeMortarBtn.Text = "Smoke [E]";
         }
 
+        if (_digTrenchBtn.Visible)
+        {
+            int avail = _sim.HastyTrenchesAvailableToOrder;
+            bool canDig = avail > 0 && GetSelectedHastyDigger() is not null;
+            _digTrenchBtn.Disabled = !canDig;
+            _digTrenchBtn.Text = $"{(_armedHastyTrench ? "▶ " : "")}Dig Trench [T] ({avail}/{_sim.Rules.HastyTrenchMaxUses})";
+        }
+
         float ae = _sim.Aether.Get(_playerSide);
         _aetherLabel.Text = $"Aether: {ae:0}/{AetherPool.MaxAether:0}";
         foreach (var (id, btn) in _spellButtons)
@@ -1045,12 +1143,15 @@ public partial class BattleScreen : Node3D
             var sq = _sim.GetSquad(_selection.SelectedIds.First());
             if (sq is not null)
             {
-                string coverTag = sq.CurrentCover switch
-                {
-                    CoverState.Trench => " | IN TRENCH (-70% Arty)",
-                    CoverState.Crater => " | CRATER COVER (-50% Arty)",
-                    _ => "",
-                };
+                string coverTag = sq.IsDiggingHastyTrench
+                    ? $" | DIGGING {sq.DigProgress * 100f:0}% (EXPOSED)"
+                    : sq.CurrentCover switch
+                    {
+                        CoverState.Trench => " | IN TRENCH (-70% Arty)",
+                        CoverState.HastyTrench => $" | HASTY TRENCH (-{(1f - _sim.Rules.HastyTrenchRifleDamageMult) * 100f:0}% Rifle / -{(1f - _sim.Rules.HastyTrenchArtilleryDamageMult) * 100f:0}% Arty)",
+                        CoverState.Crater => " | CRATER COVER (-50% Arty)",
+                        _ => "",
+                    };
                 _cardLabel.Text = $"{sq.Def.Name} [{sq.Stance}] | {sq.AliveModels}/{sq.Def.ModelCount} | HP {sq.TotalHp:0} | Mor {sq.Morale:0} | Sup {sq.Suppression:0}%{coverTag}";
             }
         }
@@ -1072,7 +1173,15 @@ public partial class BattleScreen : Node3D
             else
                 UiKit.StyleButton(card, accent: false);
             string mark = isSel ? "▶ " : "";
-            string cov = sq.CurrentCover == CoverState.Trench ? " [TRENCH]" : (sq.CurrentCover == CoverState.Crater ? " [CRATER]" : "");
+            string cov = sq.IsDiggingHastyTrench
+                ? $" [DIG {sq.DigProgress * 100f:0}%]"
+                : sq.CurrentCover switch
+                {
+                    CoverState.Trench => " [TRENCH]",
+                    CoverState.HastyTrench => " [HASTY]",
+                    CoverState.Crater => " [CRATER]",
+                    _ => "",
+                };
             card.Text = $"{mark}{sq.Def.Name}{cov}\n{sq.AliveModels}/{sq.Def.ModelCount} | M {sq.Morale:0} | S {sq.Suppression:0}%";
         }
 

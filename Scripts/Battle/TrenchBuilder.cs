@@ -139,6 +139,66 @@ public static class TrenchBuilder
             parent.AddChild(Instance(TrenchKit.Duckboard(), TrenchKit.WetTimber(), planks, "CausewayDuckboards"));
     }
 
+    /// <summary>Builds a compact 3D hasty forward trench: shallow earth berm, 2-high sandbag parapet, and duckboards.</summary>
+    public static Node3D BuildHastyTrenchMesh(TrenchSegment tr)
+    {
+        var root = new Node3D { Name = $"Hasty_{tr.Id}" };
+        float frontDir = tr.Side == Core.Alliance.Entente ? 1f : -1f;
+        float len = tr.HalfWidth * 1.8f;
+        var a = new Vector3(tr.Center.X - len * 0.5f, 0f, tr.Center.Z);
+        var dir = new Vector3(1f, 0f, 0f);
+        var outward = new Vector3(0f, 0f, frontDir);
+        var rng = new Random(tr.Id.GetHashCode());
+
+        var bags = new List<(Transform3D, Color)>();
+        AddBagWall(bags, rng, a, dir, outward, len, offset: 0.72f, rows: 2);
+
+        var burlap = TrenchKit.Burlap();
+        burlap.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        var bagMm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = TrenchKit.Sandbag(),
+            InstanceCount = bags.Count,
+        };
+        for (int i = 0; i < bags.Count; i++)
+        {
+            bagMm.SetInstanceTransform(i, bags[i].Item1);
+            bagMm.SetInstanceColor(i, bags[i].Item2);
+        }
+        root.AddChild(new MultiMeshInstance3D { Multimesh = bagMm, MaterialOverride = burlap, Name = "HastySandbags" });
+
+        // Shallow earth berm in front of sandbags
+        float gy = TerrainTextures.SampleHeight(tr.Center.X, tr.Center.Z);
+        var bermMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.28f, 0.22f, 0.16f),
+            Roughness = 0.96f,
+        };
+        var berm = new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(len * 1.04f, 0.34f, 0.65f) },
+            MaterialOverride = bermMat,
+            Position = new Vector3(tr.Center.X, gy + 0.08f, tr.Center.Z + frontDir * 1.05f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+        };
+        root.AddChild(berm);
+
+        // Two wooden duckboards along the hasty firing bay floor
+        var ducks = new List<Transform3D>();
+        for (float dx = -len * 0.28f; dx <= len * 0.28f; dx += TrenchKit.DuckLength + 0.15f)
+        {
+            float px = tr.Center.X + dx;
+            float py = TerrainTextures.SampleHeight(px, tr.Center.Z);
+            ducks.Add(new Transform3D(Basis.Identity, new Vector3(px, py + 0.02f, tr.Center.Z)));
+        }
+        if (ducks.Count > 0)
+            root.AddChild(Instance(TrenchKit.Duckboard(), TrenchKit.WetTimber(), ducks, "HastyDuckboards"));
+
+        return root;
+    }
+
     private static void AddBagWall(List<(Transform3D, Color)> bags, Random rng, Vector3 a, Vector3 dir, Vector3 outward,
                                    float len, float offset, int rows)
     {

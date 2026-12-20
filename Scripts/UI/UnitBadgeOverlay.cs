@@ -171,7 +171,9 @@ public partial class UnitBadgeOverlay : Control
             float bw = r.Size.X - 33f;
             DrawMicroBar(new Rect2(bx, r.Position.Y + 17f, bw, 4.2f), hp, HpColor(hp));
             DrawMicroBar(new Rect2(bx, r.Position.Y + 23f, bw, 3.0f), morale, sq.IsRouted ? new Color(0.95f, 0.25f, 0.20f) : new Color(0.86f, 0.72f, 0.34f));
-            if (supp > 0.04f)
+            if (sq.IsDiggingHastyTrench)
+                DrawMicroBar(new Rect2(bx, r.Position.Y + 27.5f, bw, 3.2f), sq.DigProgress, new Color(0.96f, 0.78f, 0.26f));
+            else if (supp > 0.04f)
                 DrawMicroBar(new Rect2(bx, r.Position.Y + 27.5f, bw, 2.2f), supp, new Color(0.95f, 0.55f, 0.18f));
 
             string tag = CompactStatusTag(sq);
@@ -193,6 +195,8 @@ public partial class UnitBadgeOverlay : Control
             float bw = r.Size.X - 11f;
             DrawMicroBar(new Rect2(textX, r.Position.Y + 13.5f, bw, 3.8f), hp, HpColor(hp));
             DrawMicroBar(new Rect2(textX, r.Position.Y + 18.8f, bw, 2.5f), morale, sq.IsRouted ? new Color(0.95f, 0.25f, 0.20f) : new Color(0.86f, 0.72f, 0.34f));
+            if (sq.IsDiggingHastyTrench)
+                DrawMicroBar(new Rect2(textX, r.Position.Y + 21.8f, bw, 2.4f), sq.DigProgress, new Color(0.96f, 0.78f, 0.26f));
 
             // Compact status pip on top-right corner
             string tag = CompactStatusTag(sq);
@@ -238,7 +242,9 @@ public partial class UnitBadgeOverlay : Control
         if (sq.HexSurgeTimer > 0f) return "HEX";
         if (sq.CorrodedTimer > 0f) return "CORR";
         if (sq.BlindedTimer > 0f) return "BLIND";
+        if (sq.IsDiggingHastyTrench) return "DIGGING";
         if (sq.CurrentCover == CoverState.Trench) return "TRENCH";
+        if (sq.CurrentCover == CoverState.HastyTrench) return "HASTY";
         if (sq.CurrentCover == CoverState.Crater) return "CRATER";
         return "";
     }
@@ -246,6 +252,7 @@ public partial class UnitBadgeOverlay : Control
     private static Color StatusTagColor(SquadState sq)
     {
         if (sq.IsRouted || sq.IsPinned) return new Color(0.95f, 0.34f, 0.28f);
+        if (sq.IsDiggingHastyTrench || sq.CurrentCover == CoverState.HastyTrench) return new Color(0.96f, 0.78f, 0.26f);
         if (sq.AegisTimer > 0f || sq.HexSurgeTimer > 0f) return new Color(0.76f, 0.60f, 1.0f);
         if (sq.CorrodedTimer > 0f) return new Color(0.42f, 0.90f, 0.44f);
         if (sq.BlindedTimer > 0f) return new Color(0.95f, 0.78f, 0.32f);
