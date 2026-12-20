@@ -21,6 +21,7 @@ public partial class RegimentView : Node3D
     private readonly SoldierMotion _motion;
     private SquadSoldiers _soldiers = null!;
     private bool _isAnimatedInfantry;
+    private bool _isMounted; // riders move one by one too, but the leg shader is made for men on foot
     private MarkIvTankEffects? _tankEffects;
     private float _prevTotalHp;
     private MultiMesh[] _variants = Array.Empty<MultiMesh>();
@@ -85,8 +86,8 @@ public partial class RegimentView : Node3D
         _openSlots = FormationLayout.Build(def.ModelCount, seed, variantCount);
         _trenchSlots = FormationLayout.BuildTrenchLine(def.ModelCount, seed, variantCount);
         _slots = _openSlots;
-        _isAnimatedInfantry = !def.Has(UnitTrait.Armored) && !def.Has(UnitTrait.Artillery)
-            && !def.Has(UnitTrait.Cavalry) && def.VisualTag is not ("gb_tank" or "ah_golem");
+        _isAnimatedInfantry = SquadSoldiers.MovesAsMen(def);
+        _isMounted = def.Has(UnitTrait.Cavalry);
         if (_isAnimatedInfantry)
         {
             _soldiers = new SquadSoldiers(_sim, Squad, TerrainTextures.SampleHeight, variantCount);
@@ -148,7 +149,7 @@ public partial class RegimentView : Node3D
             for (int v = 0; v < variantCount; v++)
             {
                 var baseMesh = UnitAssetLoader.GetUnitMesh(def, v);
-                var mesh = _isAnimatedInfantry ? UnitMaterials.AnimatedInfantryMesh(baseMesh) : baseMesh;
+                var mesh = _isAnimatedInfantry && !_isMounted ? UnitMaterials.AnimatedInfantryMesh(baseMesh, def.Has(UnitTrait.Armored)) : baseMesh;
                 _variants[v] = new MultiMesh
                 {
                     TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -375,7 +376,7 @@ public partial class RegimentView : Node3D
 
         if (_isAnimatedInfantry && !_isRigged)
         {
-            SyncAnimatedInfantry(dt, t, alpha);
+            SyncAnimatedInfantry(dt, t, alpha, speedRatio);
         }
         else if (_isRigged)
         {
@@ -526,7 +527,7 @@ public partial class RegimentView : Node3D
         _bars!.UpdateState(center + new Vector3(0f, bannerY - 0.36f, 0f), Squad);
     }
 
-    private void SyncAnimatedInfantry(float dt, float t, float alpha)
+    private void SyncAnimatedInfantry(float dt, float t, float alpha, float speedRatio)
     {
         // Casualties picked by SoldierLocomotion keep their permanent MultiMesh & shadow indices.
         foreach (int idx in _soldiers.Died)
@@ -576,9 +577,18 @@ public partial class RegimentView : Node3D
                 float flinchPitch = flinch01 > 0.001f ? -0.12f * MathF.Sin(flinch01 * MathF.PI) : 0f;
                 float breath = 1f + 0.005f * MathF.Sin(s.IdlePhase + t * s.IdleRate * 1.7f);
 
+                float bob = 0f;
+                if (_isMounted)
+                {
+                    var ride = FormationLayout.Animate(s, t, _walkPhase, speedRatio, 0f);
+                    bob = ride.Bob;
+                    flinchRoll += ride.Roll;
+                    flinchPitch += ride.Pitch;
+                }
+
                 var rot = Basis.FromEuler(new Vector3(kickPitch + flinchPitch + s.LeanZ, pose.Heading, flinchRoll + s.LeanX))
                     .Scaled(new Vector3(s.HeightScale, s.HeightScale * breath, s.HeightScale));
-                var xf = new Transform3D(rot, _soldierWorldPos[i]);
+                var xf = new Transform3D(rot, _soldierWorldPos[i] + new Vector3(0f, bob, 0f));
                 _variants[v].SetInstanceTransform(instIdx, xf);
                 _variants[v].SetInstanceCustomData(instIdx,
                     new Color(Mathf.PosMod(pose.StridePhase, Mathf.Tau), pose.StepLength, sol.CrouchWeight, sol.AimWeight));

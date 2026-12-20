@@ -64,9 +64,24 @@ public sealed partial class FluidMovementTests
             _out.WriteLine($"METRIC sector arrived seed={seed}: {inside} inside | " + string.Join(" ", squads.Select(s =>
                 $"{s.Order}({s.Position.X:F1},{s.Position.Z:F1})->({s.TargetPos.X:F1},{s.TargetPos.Z:F1})")));
             Assert.True(inside >= 3, $"seed {seed}: only {inside} squads inside the radius after 80 s");
+            // A squad sent to the trench floor stands on it, every man of it.
+            foreach (var s in squads.Where(s => SquadMarch.OnAnyFloor(s.TargetPos)))
+            {
+                int off = probe.Men(s).Count(m => m.Alive && !sim.Layout.FireLines.Any(l => l.IsOnFloor(m.X, m.Z, 0.75f)));
+                _out.WriteLine($"METRIC sector floor seed={seed} {s.Id} {s.Def.Id}: {off} men off the floor, holds floor {s.March.HoldsFloor}");
+                Assert.True(off == 0, $"seed {seed}: {off} men of {s.Id} stand outside the trench they hold");
+            }
             Assert.Equal(0, MenInEachOthersWay(probe, squads));
             Assert.DoesNotContain(squads, s => s.Order != OrderKind.Hold);
             Assert.DoesNotContain(squads, s => sim.Layout.IsInWire(s.Position.X, s.Position.Z));
         }
+    }
+
+    [Fact]
+    public void Every_man_and_rider_is_drawn_as_an_individual()
+    {
+        string[] machines = { "gb_markiv", "ah_golem", "fr_canon75", "de_minenwerfer", "ah_skoda" };
+        foreach (var def in UnitRoster.All)
+            Assert.True(SquadSoldiers.MovesAsMen(def) == !machines.Contains(def.Id), def.Id);
     }
 }

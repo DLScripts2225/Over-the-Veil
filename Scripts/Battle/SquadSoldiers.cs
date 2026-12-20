@@ -50,6 +50,10 @@ public sealed class SquadSoldiers
     private int _holdSide = 1;
     private float _engagedTimer;
 
+    /// <summary>Everyone on foot or horseback, armoured or not. Only vehicles, guns and the Golem move as one block.</summary>
+    public static bool MovesAsMen(UnitDefinition def) =>
+        !def.Has(UnitTrait.Artillery) && def.VisualTag is not ("gb_tank" or "ah_golem");
+
     public SquadSoldiers(BattleSim sim, SquadState squad, Func<float, float, float> height, int variantCount = 2)
     {
         Squad = squad;

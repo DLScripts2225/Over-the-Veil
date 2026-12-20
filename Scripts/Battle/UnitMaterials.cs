@@ -79,14 +79,18 @@ public static class UnitMaterials
     public static StandardMaterial3D Plain(Color c, float rough, float metal = 0f) =>
         Cached($"plain{c.ToHtml()}{rough}{metal}", () => MeshPartBuilder.Mat(c, rough, metal));
 
-    private static readonly Dictionary<Material, Material> AnimPartCache = new();
+    // The walking shader has no texture maps; these stand in for the average of the worn-steel ones.
+    private const float PolishedRoughness = 0.42f, PolishedWear = 0.85f;
+
+    private static readonly Dictionary<(Material, bool), Material> AnimPartCache = new();
     private static readonly Dictionary<Mesh, Mesh> AnimMeshCache = new();
 
     /// <summary>
     /// Clones an infantry ArrayMesh surface table so StandardMaterial3D parts (helmet, rifle, hands, kit)
     /// use soldier_part.gdshader and animate in lockstep with uniform_wool.gdshader via INSTANCE_CUSTOM.
+    /// Armoured men pass <paramref name="polished"/> so their plate shines instead of turning chalk white.
     /// </summary>
-    public static Mesh AnimatedInfantryMesh(Mesh source)
+    public static Mesh AnimatedInfantryMesh(Mesh source, bool polished = false)
     {
         if (source is not ArrayMesh am) return source;
         if (AnimMeshCache.TryGetValue(source, out var cached)) return cached;
@@ -97,16 +101,17 @@ public static class UnitMaterials
         {
             var mat = clone.SurfaceGetMaterial(s);
             if (mat is not StandardMaterial3D std) continue;
-            if (!AnimPartCache.TryGetValue(std, out var animMat))
+            if (!AnimPartCache.TryGetValue((std, polished), out var animMat))
             {
                 var sm = new ShaderMaterial { Shader = partShader };
-                sm.SetShaderParameter("albedo_color", std.AlbedoColor);
-                sm.SetShaderParameter("roughness_val", std.Roughness);
+                bool worn = polished && std.RoughnessTexture is not null;
+                sm.SetShaderParameter("albedo_color", worn ? std.AlbedoColor * new Color(PolishedWear, PolishedWear, PolishedWear) : std.AlbedoColor);
+                sm.SetShaderParameter("roughness_val", worn ? PolishedRoughness : std.Roughness);
                 sm.SetShaderParameter("metallic_val", std.Metallic);
                 sm.SetShaderParameter("emission_color", std.EmissionEnabled ? std.Emission : Colors.Black);
                 sm.SetShaderParameter("emission_energy", std.EmissionEnabled ? std.EmissionEnergyMultiplier : 0f);
                 animMat = sm;
-                AnimPartCache[std] = animMat;
+                AnimPartCache[(std, polished)] = animMat;
             }
             clone.SurfaceSetMaterial(s, animMat);
         }
