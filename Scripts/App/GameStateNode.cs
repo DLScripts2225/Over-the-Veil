@@ -84,6 +84,8 @@ public partial class GameStateNode : Node
             _ = CaptureProceduralReviewAsync();
         else if (OS.GetCmdlineUserArgs().Contains("--capture-full-game-showcase"))
             _ = CaptureFullGameShowcaseAsync();
+        else if (TrailerShotRunner.RequestedShot() is { } trailerShot)
+            _ = TrailerShotRunner.RunAsync(this, trailerShot);
     }
 
     private async Task CaptureScreenshotsAsync()

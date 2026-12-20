@@ -1,0 +1,13 @@
+[
+ {"art": "open", "texts": [{"text": "1914", "size": 190, "color": "0xF3DFAE", "y": 400, "from": 0.05, "to": 0.42}, {"text": "SOMETHING ANSWERED", "size": 92, "color": "0xC9A6FF", "y": 450, "from": 0.6, "to": 1.0}]},
+ {"clips": [{"src": "campaign", "mark": "map_wide", "off": 0.5, "label": "ENTENTE  vs  CENTRAL POWERS"}]},
+ {"clips": [{"src": "campaign", "mark": "map_zoom", "off": 0.6, "label": "TURN-BASED CAMPAIGN"}, {"src": "campaign", "mark": "province", "off": 0.3, "w": 1.1, "label": "BUILD  •  TAX  •  RECRUIT"}]},
+ {"clips": [{"src": "campaign", "mark": "orders", "off": 0.3, "w": 0.8, "label": "CHECK YOUR ODDS"}, {"src": "campaign", "mark": "march", "w": 1.2, "label": "FIGHT OR AUTO-RESOLVE"}]},
+ {"clips": [{"src": "entente", "mark": "plan", "off": 0.2, "w": 0.9, "label": "PAUSE AND PLAN"}, {"src": "entente", "mark": "assault", "off": 2.0, "w": 1.1, "label": "REAL-TIME TRENCH ASSAULT"}]},
+ {"clips": [{"src": "entente", "mark": "hero_fr_templars", "off": 0.4, "label": "TEMPLARS OF THE MARNE"}, {"src": "entente", "mark": "hero_gb_markiv", "off": 0.4, "label": "MARK IV LANDSHIP"}]},
+ {"clips": [{"src": "central", "mark": "hero_de_ironhex", "off": 0.4, "w": 1, "label": "IRON HEX SQUADS"}, {"src": "central", "mark": "hero_ah_muddead", "off": 0.4, "w": 0.8, "label": "MUD-DEAD REVENANTS"}, {"src": "central", "mark": "hero_ah_golem", "off": 0.3, "w": 1.2, "label": "THE PRAGUE GOLEM"}]},
+ {"clips": [{"src": "entente", "mark": "gb_arc_tempest", "off": 0.3, "label": "CASUALTIES CHARGE YOUR AETHER"}, {"src": "central", "mark": "ah_dread_toll", "off": 0.5, "label": "8 BATTLEFIELD SPELLS"}]},
+ {"clips": [{"src": "central", "mark": "assault", "off": 3.0, "w": 1.1, "label": "ATTACK: TAKE 2 SECTORS OR THE COMMAND TRENCH", "size": 44}, {"src": "central", "mark": "victory_result", "off": -0.9, "w": 1, "label": "WIN THE GROUND"}, {"src": "defeat", "mark": "defeat_result", "off": -1.0, "w": 1.1, "label": "DEFEND: HOLD THE LINE"}]},
+ {"clips": [{"src": "endcampaign", "mark": "campaign_victory", "off": 0.1, "w": 1, "label": "FIRST TO 25 CITIES WINS THE WAR"}, {"src": "campaign", "mark": "map_wide", "off": 0.2, "w": 1, "label": "38 CITIES. ONE WINNER."}]},
+ {"art": "close", "texts": [{"text": "OVER THE VEIL", "size": 170, "color": "0xF3DFAE", "y": 400, "from": 0.06}, {"text": "Europe, 1914 — where the trenches bleed Aether", "size": 46, "color": "0xC9A6FF", "y": 620, "from": 0.3}]}
+]

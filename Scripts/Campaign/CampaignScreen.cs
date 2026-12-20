@@ -84,7 +84,8 @@ public partial class CampaignScreen : Node3D
             || cmdArgs.Contains("--capture-playtest-review")
             || cmdArgs.Contains("--capture-extended-showcase")
             || cmdArgs.Contains("--capture-procedural-review")
-            || cmdArgs.Contains("--capture-full-game-showcase");
+            || cmdArgs.Contains("--capture-full-game-showcase")
+            || App.TrailerShotRunner.RequestedShot() is not null;
 
         if (!GameStateNode.Instance.State.QuickStartShown && !isCaptureRun)
         {
@@ -383,7 +384,7 @@ public partial class CampaignScreen : Node3D
         }
     }
 
-    private void OnArmyClicked(string armyId)
+    internal void OnArmyClicked(string armyId)
     {
         if (AnyModalOpen || _sim.PendingClash is not null || _armyCtrl.IsAnimating) return;
         var player = GameStateNode.Instance.State.PlayerAlliance;
@@ -426,7 +427,7 @@ public partial class CampaignScreen : Node3D
         RefreshAll();
     }
 
-    private void OnTerrainHovered(Vector3 worldPos)
+    internal void OnTerrainHovered(Vector3 worldPos)
     {
         if (AnyModalOpen || _sim.PendingClash is not null)
         {
@@ -525,7 +526,7 @@ public partial class CampaignScreen : Node3D
         IssueFreeRoamMove(sel, new Vector3(target.WorldPos.X, 0f, target.WorldPos.Z));
     }
 
-    private void OnCityRightClicked(string cityId)
+    internal void OnCityRightClicked(string cityId)
     {
         if (AnyModalOpen || _sim.PendingClash is not null) return;
         if (_armyCtrl.IsAnimating) _armyCtrl.CancelCurrentMove();
