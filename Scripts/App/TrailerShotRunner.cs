@@ -42,13 +42,13 @@ public static class TrailerShotRunner
         game.GetTree().Quit();
     }
 
-    private static readonly BattleSetup EntenteAttack = new(
+    internal static readonly BattleSetup EntenteAttack = new(
         "trailer_entente", "Vimy Ridge", Alliance.Entente, Alliance.CentralPowers,
         Specs("fr_poilu", "gb_tommy", "fr_templars", "gb_markiv", "fr_canon75", "fr_chasseurs"),
         Specs("de_infanterie", "de_sturm", "de_minenwerfer", "ah_landwehr", "ah_bosniaks"),
         null, PlayerSide: Alliance.Entente, AttackerMunitions: 140, BattleSeed: 100);
 
-    private static readonly BattleSetup CentralAttack = new(
+    internal static readonly BattleSetup CentralAttack = new(
         "trailer_central", "Verdun Redoubt", Alliance.CentralPowers, Alliance.Entente,
         Specs("ah_golem", "de_ironhex", "ah_muddead", "de_infanterie", "de_minenwerfer", "de_sturm"),
         Specs("fr_poilu", "gb_tommy", "fr_canon75", "fr_chasseurs", "gb_vickers"),

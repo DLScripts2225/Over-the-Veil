@@ -765,6 +765,9 @@ public partial class BattleScreen : Node3D
         _mortarRangeRing.Visible = true;
     }
 
+    /// <summary>How far drawing has moved from the previous simulation tick towards the current one (0..1).</summary>
+    public float InterpAlpha => _clock.Alpha;
+
     private float _hudTimer;
     private void TogglePause() => _sim.IsPaused = !_sim.IsPaused;
 
