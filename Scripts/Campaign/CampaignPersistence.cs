@@ -26,7 +26,8 @@ public static class CampaignPersistence
         List<BuildingDto> Buildings,
         List<BuildQueueDto>? BuildQueue = null,
         List<RecruitQueueDto>? RecruitQueue = null,
-        int RecentConquestUnrest = 0);
+        int RecentConquestUnrest = 0,
+        float GarrisonHealthRatio = 1.0f);
 
     public sealed record ProvinceDto(string Id, TaxRate Tax, ProvincialEdict Edict, int PublicOrder);
 
@@ -70,7 +71,8 @@ public static class CampaignPersistence
                 c.Buildings.Select(b => new BuildingDto(b.Type, b.Level)).ToList(),
                 c.BuildQueue.Select(q => new BuildQueueDto(q.Type, q.TurnsRemaining)).ToList(),
                 c.RecruitQueue.Select(q => new RecruitQueueDto(q.UnitId, q.TurnsRemaining)).ToList(),
-                c.RecentConquestUnrest)).ToList(),
+                c.RecentConquestUnrest,
+                c.GarrisonHealthRatio)).ToList(),
             Provinces: sim.Provinces.Provinces.Select(p => new ProvinceDto(
                 p.Def.Id, p.Tax, p.Edict, p.PublicOrder)).ToList(),
             Armies: sim.Armies.Where(a => !a.IsGarrison).Select(a => new ArmyDto(
@@ -97,6 +99,7 @@ public static class CampaignPersistence
             var cs = sim.Provinces.GetCity(c.Id);
             cs.OwnerFaction = c.OwnerFaction;
             cs.RecentConquestUnrest = Math.Max(0, c.RecentConquestUnrest);
+            cs.GarrisonHealthRatio = Math.Clamp(c.GarrisonHealthRatio <= 0f ? 1.0f : c.GarrisonHealthRatio, 0.25f, 1.0f);
             cs.Buildings.Clear();
             if (c.Buildings is not null)
             {

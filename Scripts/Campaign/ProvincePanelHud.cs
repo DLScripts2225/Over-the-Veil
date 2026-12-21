@@ -229,8 +229,8 @@ public partial class ProvincePanelHud : PanelContainer
             {
                 var uid = u.Id;
                 var cost = ProvinceManager.UnitCostBundle(u);
-                bool canRecruit = ProvinceManager.CanRecruitAt(cs, u);
-                string tip = canRecruit ? DescribeUnit(u, cost) : $"{u.Name}: Requires Major City, Capital, or Barracks in {cs.Def.Name}.";
+                bool canRecruit = _sim.Provinces.CanRecruitAt(cs, u);
+                string tip = canRecruit ? DescribeUnit(u, cost) : $"{u.Name}: Requires Barracks{(u.IsSupernatural ? " & province Aether Sanctum" : "")} in {cs.Def.Name}.";
                 var btn = new Button
                 {
                     Text = $"{u.Name} ({cost.Treasury}T)",

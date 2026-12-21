@@ -6,7 +6,7 @@ using OverTheVeil.Core;
 public sealed class AetherPool
 {
     public const float MaxAether = 100f;
-    public const float PassivePerSecond = 2.2f;
+    public const float PassivePerSecond = 1.1f;
 
     private readonly Dictionary<Alliance, float> _aether = new()
     {
@@ -31,11 +31,11 @@ public sealed class AetherPool
     public void OnModelsLost(Alliance victimSide, int modelsLost, bool hasMassConscription)
     {
         if (modelsLost <= 0) return;
-        float gain = modelsLost * 1.4f * (hasMassConscription ? 1.25f : 1.0f);
+        float gain = modelsLost * 0.9f * (hasMassConscription ? 1.25f : 1.0f);
         _aether[victimSide] = Math.Min(MaxAether, _aether[victimSide] + gain);
         // Enemy also harvests a smaller share of battlefield Aether
         var enemy = NationInfo.Opponent(victimSide);
-        _aether[enemy] = Math.Min(MaxAether, _aether[enemy] + modelsLost * 0.7f);
+        _aether[enemy] = Math.Min(MaxAether, _aether[enemy] + modelsLost * 0.4f);
     }
 
     public bool TrySpend(Alliance a, float cost)

@@ -17,12 +17,26 @@ public sealed record CombatOddsEstimate(
 /// <summary>Strength-based campaign battle auto-resolver and combat odds estimator sharing one power model.</summary>
 public static class AutoResolve
 {
+    private static float EffectiveStrength(Army army, bool aetherStarved)
+    {
+        float total = 0f;
+        foreach (var r in army.Regiments)
+        {
+            float s = r.Strength;
+            if (aetherStarved && r.Definition.IsSupernatural) s *= 0.90f;
+            total += s;
+        }
+        return total;
+    }
+
     public static (float AttackerPower, float DefenderPower) ComputePowers(
         Army attacker,
         Army defender,
         int defenderFortLevel = 0,
         EuropeTerrainKind terrain = EuropeTerrainKind.Plains,
-        bool defenderEntrenched = false)
+        bool defenderEntrenched = false,
+        bool attackerAetherStarved = false,
+        bool defenderAetherStarved = false)
     {
         float atkMunMult = 0.85f + 0.15f * Math.Clamp(attacker.CarriedMunitions / 100f, 0f, 1.5f);
         float defMunMult = 0.85f + 0.15f * Math.Clamp(defender.CarriedMunitions / 100f, 0f, 1.5f);
@@ -48,8 +62,8 @@ public static class AutoResolve
         };
         int effectiveFort = defenderFortLevel + (defenderEntrenched ? 1 : 0);
         float defBonus = 1.02f + effectiveFort * 0.12f + terrainMult;
-        float atkPower = Math.Max(1f, attacker.TotalStrength) * atkMunMult * atkFatigueMult;
-        float defPower = Math.Max(1f, defender.TotalStrength) * defMunMult * defFatigueMult * defBonus;
+        float atkPower = Math.Max(1f, EffectiveStrength(attacker, attackerAetherStarved)) * atkMunMult * atkFatigueMult;
+        float defPower = Math.Max(1f, EffectiveStrength(defender, defenderAetherStarved)) * defMunMult * defFatigueMult * defBonus;
         return (atkPower, defPower);
     }
 
@@ -65,9 +79,11 @@ public static class AutoResolve
         Army defender,
         int defenderFortLevel = 0,
         EuropeTerrainKind terrain = EuropeTerrainKind.Plains,
-        bool defenderEntrenched = false)
+        bool defenderEntrenched = false,
+        bool attackerAetherStarved = false,
+        bool defenderAetherStarved = false)
     {
-        var (atkPower, defPower) = ComputePowers(attacker, defender, defenderFortLevel, terrain, defenderEntrenched);
+        var (atkPower, defPower) = ComputePowers(attacker, defender, defenderFortLevel, terrain, defenderEntrenched, attackerAetherStarved, defenderAetherStarved);
         float prob = WinProbability(atkPower, defPower);
         int pct = Math.Clamp((int)MathF.Round(prob * 100f), 5, 95);
         string rating = pct >= 70 ? "Decisive"
@@ -89,10 +105,12 @@ public static class AutoResolve
         Random? rng = null,
         int defenderFortLevel = 0,
         EuropeTerrainKind terrain = EuropeTerrainKind.Plains,
-        bool defenderEntrenched = false)
+        bool defenderEntrenched = false,
+        bool attackerAetherStarved = false,
+        bool defenderAetherStarved = false)
     {
         rng ??= new Random();
-        var (baseAtk, baseDef) = ComputePowers(attacker, defender, defenderFortLevel, terrain, defenderEntrenched);
+        var (baseAtk, baseDef) = ComputePowers(attacker, defender, defenderFortLevel, terrain, defenderEntrenched, attackerAetherStarved, defenderAetherStarved);
         float prob = WinProbability(baseAtk, baseDef);
         bool attackerWon = rng.NextDouble() < prob;
         float ratio = Math.Min(1f, attackerWon ? baseDef / Math.Max(1f, baseAtk) : baseAtk / Math.Max(1f, baseDef));

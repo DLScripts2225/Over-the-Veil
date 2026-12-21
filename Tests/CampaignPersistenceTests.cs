@@ -56,7 +56,7 @@ public sealed class CampaignPersistenceTests
     }
 
     [Fact]
-    public void Campaign_DetectsVictoryWhen75PercentEnemyStartingCitiesCaptured_Entente()
+    public void Campaign_DetectsVictoryWhen40EnemyVictoryPointsCaptured_Entente()
     {
         var state = new GameState();
         state.StartNewCampaign(Alliance.Entente);
@@ -66,40 +66,32 @@ public sealed class CampaignPersistenceTests
         sim.CheckCampaignVictory();
         Assert.False(sim.IsCampaignOver);
 
-        int need = CampaignSim.EnemyCitiesRequiredToWin(Alliance.Entente);
-        var cpCities = sim.Provinces.Cities
-            .Where(c => FactionInfo.AllianceOf(c.Def.DefaultFaction) == Alliance.CentralPowers)
-            .ToList();
-
-        foreach (var c in cpCities.Take(need - 1))
-            c.OwnerFaction = CampaignFaction.France;
+        // 5 + 5 + 10 + 5 + 5 = 30 VP, then +10 VP (berlin) = 40 VP
+        foreach (var id in new[] { "metz", "cologne", "essen", "munich", "hamburg" })
+            sim.Provinces.GetCity(id).OwnerFaction = CampaignFaction.France;
         sim.CheckCampaignVictory();
         Assert.False(sim.IsCampaignOver);
 
-        cpCities[need - 1].OwnerFaction = CampaignFaction.France;
+        sim.Provinces.GetCity("berlin").OwnerFaction = CampaignFaction.France;
         sim.CheckCampaignVictory();
         Assert.True(sim.IsCampaignOver);
         Assert.Equal(Alliance.Entente, sim.Winner);
     }
 
     [Fact]
-    public void Campaign_DetectsVictoryWhen75PercentEnemyStartingCitiesCaptured_CentralPowers()
+    public void Campaign_DetectsVictoryWhen40EnemyVictoryPointsCaptured_CentralPowers()
     {
         var state = new GameState();
         state.StartNewCampaign(Alliance.CentralPowers);
         var sim = new CampaignSim(state);
 
-        int need = CampaignSim.EnemyCitiesRequiredToWin(Alliance.CentralPowers);
-        var entCities = sim.Provinces.Cities
-            .Where(c => FactionInfo.AllianceOf(c.Def.DefaultFaction) == Alliance.Entente)
-            .ToList();
-
-        foreach (var c in entCities.Take(need - 1))
-            c.OwnerFaction = CampaignFaction.Germany;
+        // 10 + 5 + 5 + 5 + 1 + 5 + 5 = 36 VP, then +5 VP (verdun) = 41 VP
+        foreach (var id in new[] { "brussels", "antwerp", "liege", "ypres", "namur", "lille", "amiens" })
+            sim.Provinces.GetCity(id).OwnerFaction = CampaignFaction.Germany;
         sim.CheckCampaignVictory();
         Assert.False(sim.IsCampaignOver);
 
-        entCities[need - 1].OwnerFaction = CampaignFaction.Germany;
+        sim.Provinces.GetCity("verdun").OwnerFaction = CampaignFaction.Germany;
         sim.CheckCampaignVictory();
         Assert.True(sim.IsCampaignOver);
         Assert.Equal(Alliance.CentralPowers, sim.Winner);

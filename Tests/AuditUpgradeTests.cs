@@ -49,7 +49,7 @@ public sealed class AuditUpgradeTests
         foreach (var p in pm.Provinces) p.PublicOrder = 10;
         var lowOrder = econ.CalculateNetIncome(Alliance.Entente, pm, armies, 500, currentCoalSteel: 500);
         Assert.True(lowOrder.Treasury < normal.Treasury);
-        Assert.Equal(0.60f, EconomyManager.PublicOrderMultiplier(0), 3);
+        Assert.Equal(0.40f, EconomyManager.PublicOrderMultiplier(0), 3);
         Assert.Equal(1.00f, EconomyManager.PublicOrderMultiplier(50), 3);
 
         var starved = econ.CalculateNetIncome(Alliance.Entente, pm, armies, 500, currentCoalSteel: 0);

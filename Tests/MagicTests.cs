@@ -21,7 +21,7 @@ public sealed class MagicTests
         var pool = new AetherPool();
         float start = pool.Get(Alliance.CentralPowers);
         pool.OnModelsLost(Alliance.CentralPowers, 10, hasMassConscription: true);
-        Assert.True(pool.Get(Alliance.CentralPowers) > start + 15f);
+        Assert.True(pool.Get(Alliance.CentralPowers) > start + 10f);
         Assert.True(pool.TrySpend(Alliance.CentralPowers, 20f));
     }
 

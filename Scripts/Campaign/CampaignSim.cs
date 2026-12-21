@@ -14,6 +14,8 @@ public sealed record PendingClash(
 /// <summary>Pure C# turn-based campaign simulation over 1914 Europe.</summary>
 public sealed class CampaignSim
 {
+    public const int VictoryPointsRequired = 40;
+    public const int EnemyCapitalsRequired = 3;
     public const float EnemyCitiesCaptureFraction = 0.75f;
     public const int MaxTurns = 40;
 
@@ -25,11 +27,23 @@ public sealed class CampaignSim
 
     public int EnemyStartingCitiesCapturedBy(Alliance side) =>
         Provinces.Cities.Count(c => FactionInfo.AllianceOf(c.Def.DefaultFaction) != side && c.OwnerAlliance == side);
+
+    public int EnemyVictoryPointsCapturedBy(Alliance side) =>
+        Provinces.Cities
+            .Where(c => FactionInfo.AllianceOf(c.Def.DefaultFaction) != side && c.OwnerAlliance == side)
+            .Sum(c => c.VictoryPoints);
+
+    public int EnemyCapitalsCapturedBy(Alliance side) =>
+        Provinces.Cities.Count(c =>
+            c.Def.IsCapital &&
+            FactionInfo.AllianceOf(c.Def.DefaultFaction) != side &&
+            c.OwnerAlliance == side);
     public const float ZoneOfControlRadius = 2.6f;
     public const float CitySnapRadius = 1.75f;
 
     private readonly GameState _state;
     private readonly Random _rng = new(1914);
+    private readonly HashSet<string> _recruitedThisTurn = new(StringComparer.Ordinal);
     private int _nextArmyNum = 5;
 
     public ProvinceManager Provinces { get; } = new();
@@ -186,12 +200,51 @@ public sealed class CampaignSim
         return outcome;
     }
 
+    private bool IsAetherStarved(Alliance side) =>
+        _state.Aether(side) == 0 &&
+        Economy.CalculateNetIncome(side, Provinces, Armies, _state.GetResources(side).Manpower, _state.GetResources(side).CoalSteel, _state.Turn).Aether < 0;
+
     public CombatOddsEstimate EstimateCombatOdds(Army attacker, Army defender, string? cityId = null)
     {
         string? resolvedCity = cityId ?? defender.GarrisonedCityId;
         int fortLevel = resolvedCity is not null ? Provinces.GetCity(resolvedCity).FortLevel : 0;
         var terrain = EuropeMapData.SampleTerrainKind(defender.WorldPos.X, defender.WorldPos.Z);
-        return AutoResolve.EstimateOdds(attacker, defender, fortLevel, terrain, defender.IsEntrenched);
+        return AutoResolve.EstimateOdds(
+            attacker, defender, fortLevel, terrain, defender.IsEntrenched,
+            IsAetherStarved(attacker.Owner), IsAetherStarved(defender.Owner));
+    }
+
+    private static List<string> GetGarrisonRegimentIds(CityState city)
+    {
+        var nation = FactionInfo.UnitNationOf(city.OwnerFaction);
+        var roster = UnitRoster.ForNation(nation).ToList();
+        var lineInf = roster.First(u => !u.IsSupernatural && !u.Has(UnitTrait.Artillery) && !u.Has(UnitTrait.Armored));
+        var second = roster.Skip(1).FirstOrDefault(u => !u.IsSupernatural && !u.Has(UnitTrait.Artillery)) ?? lineInf;
+        var art = roster.FirstOrDefault(u => u.Has(UnitTrait.Artillery));
+        var elite = roster.FirstOrDefault(u => u.IsSupernatural);
+
+        var ids = new List<string>(4);
+        switch (city.Def.Tier)
+        {
+            case SettlementTier.Capital:
+                ids.Add(lineInf.Id);
+                ids.Add(lineInf.Id);
+                ids.Add((elite ?? second).Id);
+                ids.Add((art ?? second).Id);
+                break;
+            case SettlementTier.MajorCity:
+                ids.Add(lineInf.Id);
+                ids.Add(lineInf.Id);
+                ids.Add(second.Id);
+                if (city.FortLevel >= 2) ids.Add((art ?? second).Id);
+                break;
+            default:
+                ids.Add(lineInf.Id);
+                ids.Add(second.Id);
+                if (city.FortLevel >= 2) ids.Add(lineInf.Id);
+                break;
+        }
+        return ids;
     }
 
     private static Army BuildGarrisonArmy(CityState city)
@@ -206,31 +259,12 @@ public sealed class CampaignSim
         };
         if (city.FortLevel > 0) garrison.IsEntrenched = true;
 
-        var roster = UnitRoster.ForNation(nation).ToList();
-        var lineInf = roster.First(u => !u.IsSupernatural && !u.Has(UnitTrait.Artillery) && !u.Has(UnitTrait.Armored));
-        var second = roster.Skip(1).FirstOrDefault(u => !u.IsSupernatural && !u.Has(UnitTrait.Artillery)) ?? lineInf;
-        var art = roster.FirstOrDefault(u => u.Has(UnitTrait.Artillery));
-        var elite = roster.FirstOrDefault(u => u.IsSupernatural);
-
-        switch (city.Def.Tier)
+        float ratio = Math.Clamp(city.GarrisonHealthRatio, 0.25f, 1.0f);
+        foreach (var id in GetGarrisonRegimentIds(city))
         {
-            case SettlementTier.Capital:
-                garrison.Regiments.Add(new Regiment(lineInf.Id));
-                garrison.Regiments.Add(new Regiment(lineInf.Id));
-                garrison.Regiments.Add(new Regiment((elite ?? second).Id));
-                garrison.Regiments.Add(new Regiment((art ?? second).Id));
-                break;
-            case SettlementTier.MajorCity:
-                garrison.Regiments.Add(new Regiment(lineInf.Id));
-                garrison.Regiments.Add(new Regiment(lineInf.Id));
-                garrison.Regiments.Add(new Regiment(second.Id));
-                if (city.FortLevel >= 2) garrison.Regiments.Add(new Regiment((art ?? second).Id));
-                break;
-            default:
-                garrison.Regiments.Add(new Regiment(lineInf.Id));
-                garrison.Regiments.Add(new Regiment(second.Id));
-                if (city.FortLevel >= 2) garrison.Regiments.Add(new Regiment(lineInf.Id));
-                break;
+            var reg = new Regiment(id);
+            reg.CurrentModels = Math.Max(1, (int)MathF.Round(reg.Definition.ModelCount * ratio));
+            garrison.Regiments.Add(reg);
         }
         return garrison;
     }
@@ -273,11 +307,13 @@ public sealed class CampaignSim
         var def = reg.Definition;
         if (reg.CurrentModels >= def.ModelCount) return false;
 
+        if (def.IsSupernatural && IsAetherStarved(army.Owner)) return false;
+
         float missingFrac = (float)(def.ModelCount - reg.CurrentModels) / def.ModelCount;
         var cost = new ResourceBundle(
             Treasury: Math.Max(10, (int)MathF.Ceiling(missingFrac * def.ReqCost * 0.75f)),
-            Food: 0,
-            CoalSteel: 0,
+            Food: (def.IsSupernatural && def.IsUnbreakable) ? 0 : Math.Max(4, (int)MathF.Ceiling(missingFrac * 15f)),
+            CoalSteel: (def.Has(UnitTrait.Armored) || def.Has(UnitTrait.Artillery)) ? Math.Max(5, (int)MathF.Ceiling(missingFrac * 40f)) : 0,
             Munitions: Math.Max(5, (int)MathF.Ceiling(missingFrac * 15f)),
             Manpower: Math.Max(4, (int)MathF.Ceiling((def.ModelCount - reg.CurrentModels) * 1.5f)),
             Aether: (int)MathF.Ceiling(missingFrac * def.AetherCost * 0.75f));
@@ -352,21 +388,32 @@ public sealed class CampaignSim
     {
         var army = ArmyById(armyId);
         if (army is null || army.Regiments.Count >= 8) return false;
-        if (!allowFieldOutsideFriendly)
+        if (_recruitedThisTurn.Contains(army.Id))
         {
-            var nearest = EuropeMapData.NearestCity(army.WorldPos.X, army.WorldPos.Z);
-            if (Provinces.GetCity(nearest.Id).OwnerAlliance != army.Owner)
-            {
-                LastLog = $"{army.Name} must be in friendly territory to recruit.";
-                return false;
-            }
+            LastLog = $"{army.Name} has already recruited this turn.";
+            return false;
+        }
+        var nearest = EuropeMapData.NearestCity(army.WorldPos.X, army.WorldPos.Z);
+        var nearestCity = Provinces.GetCity(nearest.Id);
+        if (!allowFieldOutsideFriendly && nearestCity.OwnerAlliance != army.Owner)
+        {
+            LastLog = $"{army.Name} must be in friendly territory to recruit.";
+            return false;
         }
         var def = UnitRoster.Get(unitId);
         if (def.Alliance != army.Owner) return false;
+        if (!allowFieldOutsideFriendly && !Provinces.CanRecruitAt(nearestCity, def))
+        {
+            LastLog = $"{nearestCity.Def.Name} lacks the buildings required to recruit {def.Name}.";
+            return false;
+        }
         var cost = ProvinceManager.UnitCostBundle(def);
+        if (!string.Equals(army.GarrisonedCityId, nearestCity.Def.Id, StringComparison.Ordinal))
+            cost = cost with { Treasury = (int)MathF.Round(cost.Treasury * 1.25f) };
         if (!_state.TrySpendBundle(army.Owner, cost)) return false;
 
         army.Regiments.Add(new Regiment(unitId));
+        _recruitedThisTurn.Add(army.Id);
         LastLog = $"Recruited {def.Name} into {army.Name}.";
         return true;
     }
@@ -387,8 +434,12 @@ public sealed class CampaignSim
             _ => BattleFatigueTier.Fresh,
         };
 
-        float atkAetherBonus = Math.Clamp(_state.Aether(atk.Owner) * 0.25f, 0f, 30f);
-        float defAetherBonus = Math.Clamp(_state.Aether(def.Owner) * 0.25f, 0f, 30f);
+        int atkInfuse = Math.Min(20, _state.Aether(atk.Owner) / 3);
+        int defInfuse = def.IsGarrison ? 0 : Math.Min(20, _state.Aether(def.Owner) / 3);
+        if (atkInfuse > 0) _state.TrySpend(atk.Owner, 0, atkInfuse);
+        if (defInfuse > 0) _state.TrySpend(def.Owner, 0, defInfuse);
+        float atkAetherBonus = atkInfuse * 1.5f;
+        float defAetherBonus = defInfuse * 1.5f;
 
         return new BattleSetup(
             city.Id,
@@ -420,7 +471,15 @@ public sealed class CampaignSim
         var def = ArmyById(clash.DefenderArmyId)!;
         int fortLevel = clash.IsCityAssault ? Provinces.GetCity(clash.SectorId).FortLevel : 0;
         var terrain = EuropeMapData.SampleTerrainKind(def.WorldPos.X, def.WorldPos.Z);
-        var res = AutoResolve.Resolve(atk, def, _rng, fortLevel, terrain, def.IsEntrenched);
+        var res = AutoResolve.Resolve(
+            atk, def, _rng, fortLevel, terrain, def.IsEntrenched,
+            IsAetherStarved(atk.Owner), IsAetherStarved(def.Owner));
+        int harvest = Math.Min(10, (res.AttackerLosses + res.DefenderLosses) / 25);
+        if (harvest > 0)
+        {
+            _state.AddResources(atk.Owner, 0, harvest);
+            if (!def.IsGarrison) _state.AddResources(def.Owner, 0, harvest);
+        }
         FinalizeClash(atk, def, clash.SectorId, res.AttackerWon, clash.IsCityAssault);
         LastLog = $"{EuropeMapData.GetCity(clash.SectorId).Name}: {(res.AttackerWon ? atk.Name : def.Name)} victorious (losses: {res.AttackerLosses} / {res.DefenderLosses}).";
         return res;
@@ -439,6 +498,10 @@ public sealed class CampaignSim
         def.CarriedMunitions = Math.Max(0, outcome.DefenderMunitionsRemaining);
         if (atk.Fatigue == ArmyFatigue.Fresh) atk.SpendMovement(atk.FreeMp * 0.6f);
         if (def.Fatigue == ArmyFatigue.Fresh) def.SpendMovement(def.FreeMp * 0.6f);
+        if (outcome.AttackerAetherHarvest > 0)
+            _state.AddResources(atk.Owner, 0, outcome.AttackerAetherHarvest);
+        if (!def.IsGarrison && outcome.DefenderAetherHarvest > 0)
+            _state.AddResources(def.Owner, 0, outcome.DefenderAetherHarvest);
         FinalizeClash(atk, def, clash.SectorId, outcome.AttackerWon, clash.IsCityAssault);
         LastLog = $"{EuropeMapData.GetCity(clash.SectorId).Name}: Tactical battle {(outcome.AttackerWon ? "won by attacker" : "held by defender")} ({outcome.WinReason}).";
     }
@@ -472,8 +535,10 @@ public sealed class CampaignSim
                     {
                         cs.OwnerFaction = atk.Faction;
                         cs.RecentConquestUnrest = 18;
+                        cs.GarrisonHealthRatio = 0.50f;
                         var prov = Provinces.GetProvince(c.ProvinceId);
                         prov.PublicOrder = Math.Max(0, prov.PublicOrder - 18);
+                        prov.Edict = ProvincialEdict.None;
                     }
                 }
                 else
@@ -489,7 +554,13 @@ public sealed class CampaignSim
         }
         else
         {
-            if (def.IsGarrison) Armies.Remove(def);
+            if (def.IsGarrison)
+            {
+                var city = Provinces.GetCity(cityId);
+                int maxGarrisonModels = GetGarrisonRegimentIds(city).Sum(id => UnitRoster.Get(id).ModelCount);
+                city.GarrisonHealthRatio = Math.Clamp((float)def.TotalModels / Math.Max(1, maxGarrisonModels), 0.25f, 1.0f);
+                Armies.Remove(def);
+            }
             if (atk.IsDefeated)
             {
                 Armies.Remove(atk);
@@ -511,19 +582,19 @@ public sealed class CampaignSim
         if (IsCampaignOver) return;
         int entCities = Provinces.Cities.Count(c => c.OwnerAlliance == Alliance.Entente);
         int cpCities = Provinces.Cities.Count(c => c.OwnerAlliance == Alliance.CentralPowers);
-        int entCaptured = EnemyStartingCitiesCapturedBy(Alliance.Entente);
-        int cpCaptured = EnemyStartingCitiesCapturedBy(Alliance.CentralPowers);
-        int entNeed = EnemyCitiesRequiredToWin(Alliance.Entente);
-        int cpNeed = EnemyCitiesRequiredToWin(Alliance.CentralPowers);
+        int entVp = EnemyVictoryPointsCapturedBy(Alliance.Entente);
+        int cpVp = EnemyVictoryPointsCapturedBy(Alliance.CentralPowers);
+        int entCaps = EnemyCapitalsCapturedBy(Alliance.Entente);
+        int cpCaps = EnemyCapitalsCapturedBy(Alliance.CentralPowers);
         int entArmies = Armies.Count(a => a.Owner == Alliance.Entente);
         int cpArmies = Armies.Count(a => a.Owner == Alliance.CentralPowers);
 
-        if (entCaptured >= entNeed || (cpCities == 0 && cpArmies == 0))
+        if (entVp >= VictoryPointsRequired || entCaps >= EnemyCapitalsRequired || (cpCities == 0 && cpArmies == 0))
         {
             IsCampaignOver = true;
             Winner = Alliance.Entente;
         }
-        else if (cpCaptured >= cpNeed || (entCities == 0 && entArmies == 0))
+        else if (cpVp >= VictoryPointsRequired || cpCaps >= EnemyCapitalsRequired || (entCities == 0 && entArmies == 0))
         {
             IsCampaignOver = true;
             Winner = Alliance.CentralPowers;
@@ -531,11 +602,16 @@ public sealed class CampaignSim
         else if (_state.Turn >= MaxTurns)
         {
             IsCampaignOver = true;
-            float entFrac = entCaptured / (float)Math.Max(1, EnemyStartingCityCount(Alliance.Entente));
-            float cpFrac = cpCaptured / (float)Math.Max(1, EnemyStartingCityCount(Alliance.CentralPowers));
-            Winner = entFrac > cpFrac || (MathF.Abs(entFrac - cpFrac) < 1e-4f && entCities >= cpCities)
-                ? Alliance.Entente
-                : Alliance.CentralPowers;
+            if (entVp != cpVp)
+            {
+                Winner = entVp > cpVp ? Alliance.Entente : Alliance.CentralPowers;
+            }
+            else
+            {
+                int entHeldVp = Provinces.Cities.Where(c => c.OwnerAlliance == Alliance.Entente).Sum(c => c.VictoryPoints);
+                int cpHeldVp = Provinces.Cities.Where(c => c.OwnerAlliance == Alliance.CentralPowers).Sum(c => c.VictoryPoints);
+                Winner = entHeldVp >= cpHeldVp ? Alliance.Entente : Alliance.CentralPowers;
+            }
         }
     }
 
@@ -561,6 +637,7 @@ public sealed class CampaignSim
     public void EndTurn()
     {
         if (IsCampaignOver || PendingClash is not null) return;
+        _recruitedThisTurn.Clear();
         _state.AdvanceTurn();
 
         bool entDeficit = Economy.ProcessTurn(Alliance.Entente, _state, Provinces, Armies);

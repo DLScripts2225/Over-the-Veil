@@ -141,7 +141,10 @@ public sealed class Army
         if (inHostileTerritory)
         {
             foreach (var reg in Regiments)
-                reg.CurrentModels = Math.Max(1, (int)(reg.CurrentModels * 0.96f));
+            {
+                if (reg.Definition.ModelCount >= 8)
+                    reg.CurrentModels = Math.Max(1, (int)MathF.Round(reg.CurrentModels * 0.96f));
+            }
         }
 
         SyncMovementFromFreeMp();

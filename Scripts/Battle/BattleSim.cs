@@ -1688,8 +1688,8 @@ public sealed class BattleSim
             else if (obj.Controller == Setup.DefenderAlliance) defHeld++;
         }
 
-        if (atkHeld > 0) Aether.Add(Setup.AttackerAlliance, atkHeld * 0.25f * dt);
-        if (defHeld > 0) Aether.Add(Setup.DefenderAlliance, defHeld * 0.25f * dt);
+        if (atkHeld > 0) Aether.Add(Setup.AttackerAlliance, atkHeld * 0.15f * dt);
+        if (defHeld > 0) Aether.Add(Setup.DefenderAlliance, defHeld * 0.15f * dt);
     }
 
     private void CheckVictory(float dt)
@@ -1770,13 +1770,21 @@ public sealed class BattleSim
     {
         var atkSurv = Squads.Where(s => s.Side == Setup.AttackerAlliance && s.SpecIndex >= 0).OrderBy(s => s.SpecIndex).Select(s => s.AliveModels).ToList();
         var defSurv = Squads.Where(s => s.Side == Setup.DefenderAlliance && s.SpecIndex >= 0).OrderBy(s => s.SpecIndex).Select(s => s.AliveModels).ToList();
+        int startingModels = Setup.AttackerRegiments.Sum(r => r.ModelCount) + Setup.DefenderRegiments.Sum(r => r.ModelCount);
+        int survivingModels = atkSurv.Sum() + defSurv.Sum();
+        int totalModelsLost = Math.Max(0, startingModels - survivingModels);
+        bool atkWon = Winner == Setup.AttackerAlliance;
+        int winHarvest = Math.Min(20, totalModelsLost / 15);
+        int loseHarvest = Math.Min(10, totalModelsLost / 25);
         return new BattleOutcome(
-            Winner == Setup.AttackerAlliance,
+            atkWon,
             atkSurv,
             defSurv,
             Artillery.GetMunitions(Setup.AttackerAlliance),
             Artillery.GetMunitions(Setup.DefenderAlliance),
-            WinReason);
+            WinReason,
+            AttackerAetherHarvest: atkWon ? winHarvest : loseHarvest,
+            DefenderAetherHarvest: atkWon ? loseHarvest : winHarvest);
     }
 
     public bool IsDefendingInSmoke(SquadState shooter, SquadState target) =>

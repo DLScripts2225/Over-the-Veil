@@ -82,4 +82,6 @@ public sealed record BattleOutcome(
     IReadOnlyList<int> DefenderSurvivingModels,
     int AttackerMunitionsRemaining = 0,
     int DefenderMunitionsRemaining = 0,
-    string WinReason = "Elimination");
+    string WinReason = "Elimination",
+    int AttackerAetherHarvest = 0,
+    int DefenderAetherHarvest = 0);
