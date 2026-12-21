@@ -2,7 +2,7 @@
 
 Current phase: **All 4 prototype phases complete** (asset pipeline ready). `battle-balance` is merged into `main`. Full history: `docs/archive/PROGRESS_LOG.md` (do not read unless asked).
 
-Known gaps: in the balance suite forest attackers have a 20-point faction gap (target 15 or less), and results vary by army type.
+Known gaps: none against the battle brief. At equal strength (`--match-power=1 --seed=77`) plains attackers win 49% (faction gap 4), forest 44% (gap 1), level-2 fort 34% (gap 1). Win rates still vary by army pair. Compare balance runs only with `--match-power=1`; without it the preset armies differ in strength.
 
 ## Log
 <!-- Newest first. Keep 5 entries, max 300 characters each: what changed, what's next. -->
