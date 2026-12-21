@@ -47,7 +47,7 @@ public static class AutoResolve
             _ => 0f,
         };
         int effectiveFort = defenderFortLevel + (defenderEntrenched ? 1 : 0);
-        float defBonus = 1.08f + effectiveFort * 0.12f + terrainMult;
+        float defBonus = 1.02f + effectiveFort * 0.12f + terrainMult;
         float atkPower = Math.Max(1f, attacker.TotalStrength) * atkMunMult * atkFatigueMult;
         float defPower = Math.Max(1f, defender.TotalStrength) * defMunMult * defFatigueMult * defBonus;
         return (atkPower, defPower);
@@ -62,7 +62,7 @@ public static class AutoResolve
     {
         var (atkPower, defPower) = ComputePowers(attacker, defender, defenderFortLevel, terrain, defenderEntrenched);
         float ratio = atkPower / Math.Max(1f, defPower);
-        float pow = MathF.Pow(ratio, 1.35f);
+        float pow = MathF.Pow(ratio, 3f);
         float prob = pow / (1f + pow);
         int pct = Math.Clamp((int)MathF.Round(prob * 100f), 5, 95);
         string rating = pct >= 70 ? "Decisive"

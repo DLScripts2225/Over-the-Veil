@@ -117,7 +117,7 @@ public sealed class AsymmetricBattleTests
         var sector = sim.Objectives.First(o => o.Kind == ObjectiveKind.FrontSector);
         var atk = sim.Squads.First(s => s.Side == sim.Setup.AttackerAlliance && !s.Def.Has(UnitTrait.Artillery));
         var def = sim.Squads.First(s => s.Side == sim.Setup.DefenderAlliance && !s.Def.Has(UnitTrait.Artillery));
-        foreach (var s in sim.Squads) { s.Position = new Vec2(-45f, s.Side == Alliance.Entente ? -38f : 38f); s.GarrisonTrenchId = null; s.Order = OrderKind.Hold; }
+        foreach (var s in sim.Squads) { s.Position = new Vec2(-45f, s.Side == Alliance.Entente ? -38f : 38f); s.GarrisonTrenchId = null; s.Order = OrderKind.Hold; s.Stance = UnitStance.HoldFire; }
 
         // Drain 30% of attacker momentum via casualties
         int lost = atk.ApplyDamage(atk.Def.HpPerModel * 10);
@@ -258,6 +258,7 @@ public sealed class AsymmetricBattleTests
         atkSq.TargetSquadId = defTarget.Id;
         sim.Step(0.1f);
         Assert.Equal(0f, atkSq.FireFlashTimer);
+        defTarget.Position = new Vec2(45f, 38f); // nobody finishes a trench under rifles at 12 m
 
         // Step to completion
         for (int i = 0; i < 250 && atkSq.IsDiggingHastyTrench; i++)

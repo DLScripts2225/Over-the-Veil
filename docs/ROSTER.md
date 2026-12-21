@@ -8,8 +8,8 @@ Columns: Models | HP/model | Armor | Ranged DPS / Range | Melee DPS | Morale | S
 | Poilu Line Infantry | Mundane | 28 | 100 | 10 | 12/28m | 11 | 75 | 4.2 | 100/0 | Élan: +25% melee charge & trench defense — blue capsules + bayonets |
 | Chasseurs Alpins | Mundane | 20 | 105 | 10 | 15/32m | 10 | 80 | 5.2 | 140/0 | Light Foot: ignores mud/crater slow; fires on move — dark blue berets |
 | Canon de 75mm | Mundane | 4 | 90 | 5 | 45/75m | 4 | 65 | 2.0 | 200/0 | Rapid Fire: fast-reload explosive shells, high suppression — field gun + crew |
-| Templars of the Marne | Super | 12 | 220 | 65 | 8/14m | 24 | 95 | 3.8 | 180/35 | Aegis Aura: nearby allies +30% ranged resistance — tall gold-trim shields, glowing sigil |
-| Radiant Cuirassiers | Super | 10 | 240 | 50 | — | 32 | 90 | 6.5 | 220/45 | Blinding Charge: charged enemies -50% accuracy 6s — glowing gold-white mounted |
+| Templars of the Marne | Super | 12 | 240 | 65 | 16/26m | 26 | 95 | 3.8 | 180/35 | Aegis Aura: nearby allies +30% ranged resistance — tall gold-trim shields, glowing sigil |
+| Radiant Cuirassiers | Super | 10 | 290 | 50 | 12/24m | 34 | 90 | 6.5 | 220/45 | Blinding Charge: charged enemies -50% accuracy 6s — glowing gold-white mounted |
 
 ## Britain — Entente (Khaki & Storm Cyan)
 | Unit | Type | Mdl | HP | Arm | Rng | Mel | Mor | Spd | Cost | Trait — Visual |
@@ -26,7 +26,7 @@ Columns: Models | HP/model | Armor | Ranged DPS / Range | Melee DPS | Morale | S
 | Infanterie Regiment | Mundane | 28 | 105 | 12 | 13/29m | 11 | 80 | 4.2 | 110/0 | Disciplined Volley: steady under artillery; close-range grenade bonus — feldgrau, Stahlhelm |
 | Sturmtruppen | Mundane | 18 | 135 | 25 | 22/18m | 22 | 88 | 5.0 | 175/0 | Trench Raiders: ignore enemy trench cover within 12m; fast wire cutting — dark gray hunched |
 | Minenwerfer Crew | Mundane | 5 | 90 | 5 | 50/55m | 4 | 65 | 2.2 | 185/0 | High-Arc Bombard: indirect, ignores trench cover — stubby mortar + crew |
-| Iron Hex Squads | Super | 12 | 260 | 75 | 16/20m | 28 | 95 | 3.6 | 210/40 | Runic Plate: immune to suppression; clears wire on contact — dark iron, green rune chests |
+| Iron Hex Squads | Super | 12 | 270 | 62 | 18/23m | 28 | 95 | 3.6 | 210/40 | Runic Plate: immune to suppression; clears wire on contact — dark iron, green rune chests |
 | Blight Alchemists | Super | 10 | 125 | 25 | 24/26m | 9 | 78 | 4.0 | 180/35 | Viridian Hazard: 6s corrosive pool, AP DoT, -25 armor — gas masks, green tanks |
 
 ## Austria-Hungary — Central Powers (Pike Gray & Spectral Violet)
@@ -35,5 +35,5 @@ Columns: Models | HP/model | Armor | Ranged DPS / Range | Melee DPS | Morale | S
 | k.u.k. Landwehr | Mundane | 32 | 90 | 8 | 10/27m | 9 | 65 | 4.3 | 85/0 | Mass Conscription: cheapest, fast replenish; +25% Aether on casualty — pike-gray caps |
 | Bosniak Assault Bn. | Mundane | 20 | 125 | 15 | 12/22m | 23 | 85 | 4.8 | 150/0 | Fierce Resolve: +15 morale, +20% melee inside enemy trenches — red fez |
 | Skoda 305mm Mortar | Mundane | 4 | 110 | 10 | 85/85m | 3 | 65 | 1.5 | 260/0 | Fortress Breaker: heavy splash, destroys trench segments, morale shock — huge mortar barrel |
-| Mud-Dead Revenants | Super | 24 | 115 | 15 | — | 16 | U | 3.7 | 120/25 | Dread & Undying: never routs, drains morale, replenished by Raise the Mud-Dead — mud-brown, violet eyes |
-| Prague Golem | Super | 1 | 2200 | 80 | — | 75 | U | 2.6 | 280/60 | Colossus Terror: crushes wire, tanks, trenches; area Terror — giant clay-iron humanoid, glowing sigil |
+| Mud-Dead Revenants | Super | 24 | 95 | 15 | — | 14 | U | 3.7 | 120/25 | Dread & Undying: never routs, drains morale, replenished by Raise the Mud-Dead — mud-brown, violet eyes |
+| Prague Golem | Super | 1 | 1900 | 80 | — | 62 | U | 2.6 | 280/60 | Colossus Terror: crushes wire, tanks, trenches; area Terror — giant clay-iron humanoid, glowing sigil |

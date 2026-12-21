@@ -21,6 +21,10 @@ public sealed record UnitDefinition(
 {
     public Alliance Alliance => NationInfo.AllianceOf(Nation);
     public bool HasRanged => Range > 0f && RangedDps > 0f;
+    /// <summary>Anything on two feet (or a horse it can leave) fits in a trench; guns, tanks and the Golem do not.</summary>
+    public bool CanGarrison => !Has(UnitTrait.Artillery) && !Has(UnitTrait.ColossusTerror) && !(Has(UnitTrait.Armored) && ModelCount == 1);
+    /// <summary>Tanks, the Golem and gun crews break a line open; it takes troops on foot or horse to hold it.</summary>
+    public bool CanHoldGround => !Has(UnitTrait.Artillery) && ModelCount > 1;
     public bool IsUnbreakable => Has(UnitTrait.Unbreakable);
     public float TotalHp => ModelCount * HpPerModel;
     public bool Has(UnitTrait trait) => (Traits & trait) == trait;

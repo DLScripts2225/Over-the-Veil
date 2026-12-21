@@ -105,7 +105,7 @@ public sealed class AuditUpgradeTests
         sim.Squads[2].GarrisonTrenchId = null;
         sim.Squads[2].Order = OrderKind.Hold;
 
-        for (int i = 0; i < 400 && !sim.IsFinished; i++)
+        for (int i = 0; i < 700 && !sim.IsFinished; i++) // a sector takes 27 s
             sim.Step(0.05f);
 
         Assert.True(sim.IsFinished);

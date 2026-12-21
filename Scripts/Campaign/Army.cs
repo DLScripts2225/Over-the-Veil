@@ -15,6 +15,15 @@ public sealed class Regiment
         CurrentModels = Math.Clamp(models ?? Definition.ModelCount, 0, Definition.ModelCount);
     }
 
+    /// <summary>How much each unit is really worth in a trench battle against its raw stats, from playtests.</summary>
+    private static readonly Dictionary<string, float> BattleWorth = new()
+    {
+        ["fr_poilu"] = 0.95f, ["fr_chasseurs"] = 1.12f, ["fr_canon75"] = 1.50f, ["fr_templars"] = 0.68f, ["fr_cuirassiers"] = 0.66f,
+        ["gb_tommy"] = 1.00f, ["gb_vickers"] = 1.70f, ["gb_markiv"] = 0.92f, ["gb_mistwalkers"] = 0.74f, ["gb_sappers"] = 1.12f,
+        ["de_infanterie"] = 1.12f, ["de_sturm"] = 1.02f, ["de_minenwerfer"] = 0.45f, ["de_ironhex"] = 0.75f, ["de_alchemists"] = 1.40f,
+        ["ah_landwehr"] = 1.24f, ["ah_bosniaks"] = 1.22f, ["ah_skoda"] = 1.05f, ["ah_muddead"] = 1.60f, ["ah_golem"] = 1.30f,
+    };
+
     /// <summary>Approximate combat rating for AI and Auto-Resolve.</summary>
     public float Strength
     {
@@ -26,7 +35,7 @@ public sealed class Regiment
             float offense = d.RangedDps * (d.HasRanged ? 1.2f : 0f) + d.MeleeDps * 0.9f;
             float durability = d.TotalHp * 0.04f * (1f + d.Armor / 140f);
             float supernatural = d.IsSupernatural ? 1.15f : 1f;
-            return (offense + durability) * ratio * supernatural;
+            return (offense + durability) * ratio * supernatural * BattleWorth.GetValueOrDefault(UnitId, 1f);
         }
     }
 }
