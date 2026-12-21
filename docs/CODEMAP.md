@@ -15,7 +15,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Campaign movement | Campaign/FreeRoamNav, FreeRoamStepper | Campaign/CampaignArmyController |
 | Map geography | Campaign/**EuropeMapData** | Campaign/**EuropeTerrainBuilder**, **CampaignView**, Campaign*Builder, CampaignCityClusters |
 | Campaign ↔ battle handoff | Core/BattleHandoff | App/SceneRouter |
-| Battle rules | Battle/BattleSim (state, tick) + BattleSim.*.cs parts below, BattleModels | Battle/**BattleScreen**, UnitController |
+| Battle rules | Battle/BattleSim (state, tick) + BattleSim.*.cs parts below, BattleModels | Battle/BattleScreen + BattleScreen.*.cs parts below, UnitController |
 | Battle AI | Battle/**AiSquadDirector** (sector assignments), **BattleAi** (targets, artillery, spells) | |
 | Artillery | Battle/**ArtillerySystem** | Battle/**ArtilleryController** |
 | Routes and spacing | Battle/BattlePathfinder, RouteBarriers, SquadMarch, SquadSlotPlanner, SquadSpacing, SectorSpots | |
@@ -40,7 +40,12 @@ Go straight to the file for a task instead of listing or searching folders. Path
   - `.Combat` `UpdateCombat` `EvaluateCover` `DefenseMult`
   - `.Morale` `OnModelsLost` `UpdateMoraleAndSuppression`
   - `.Objectives` `UpdateObjectives` `CheckVictory` `BuildOutcome`
-- **BattleScreen**: `BuildHud` `UpdateHud` `_UnhandledInput` `OpenBattleModal` `OpenOrdnancePicker` `FinishBattle`
+- BattleScreen is one partial class too:
+  - `BattleScreen.cs` fields, `_Ready` `_Process` `OpenBattleModal` `FinishBattle`
+  - `.HudBuild` `BuildHud` (one long method: grep the control name)
+  - `.HudUpdate` `UpdateHud` `MakeUnitCardButton` `DescribeSquadTip`
+  - `.Input` `_UnhandledInput` `BoxSelectOverlay`
+  - `.Placement` `ArmArtilleryMode` `ArmFrontlineMortar` `ToggleHastyTrenchPlacement` `OpenOrdnancePicker`
 - **GameStateNode**: `EnsureCampaign` `SaveCurrentCampaign` `LoadSavedCampaign`; the rest is mostly `Capture*Async` screenshot tooling
 - **AiSquadDirector**: `UpdateSide` `DetectUrgentEvents` `AssignInitialAttackerGroups` `StepAttacker` `StepDefender`
 - **BattleAi**: `UpdateDefenderAi` `UpdateAttackerAi` `UpdateArtillery` `SelectBestTarget` `CastBestSpell`
