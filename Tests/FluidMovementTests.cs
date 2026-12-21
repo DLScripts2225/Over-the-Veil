@@ -5,7 +5,7 @@ using Xunit.Abstractions;
 
 namespace OverTheVeil.Tests;
 
-/// <summary>Measures the movement problems listed in docs/prompts/fluid_movement_handoff.md.</summary>
+/// <summary>Measures the movement problems listed in docs/archive/fluid_movement_handoff.md.</summary>
 [Collection("TerrainStaticState")]
 public sealed partial class FluidMovementTests
 {

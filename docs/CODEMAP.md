@@ -1,0 +1,42 @@
+# Code map
+
+Go straight to the file for a task instead of listing or searching folders. Paths are under `Scripts/`.
+**Bold** = over ~20 KB: never read whole. Grep a method name listed below, then read only that range.
+
+## Feature → files
+| Task | Simulation (pure C#) | Presentation (Godot) |
+|---|---|---|
+| Unit stats | Core/UnitRoster, UnitDefinition, Enums | |
+| Economy, cities, recruiting | Campaign/EconomyManager, ProvinceManager, ProvinceModels, Core/Resources | Campaign/ProvincePanelHud |
+| Campaign turns, victory, armies | Campaign/**CampaignSim**, Army | Campaign/**CampaignScreen** |
+| Campaign AI | Campaign/CampaignAIManager | |
+| Auto-resolve and odds | Campaign/AutoResolve | |
+| Save/load | Campaign/CampaignPersistence, Core/GameState | App/**GameStateNode** |
+| Campaign movement | Campaign/FreeRoamNav, FreeRoamStepper | Campaign/CampaignArmyController |
+| Map geography | Campaign/**EuropeMapData** | Campaign/**EuropeTerrainBuilder**, **CampaignView**, Campaign*Builder, CampaignCityClusters |
+| Campaign ↔ battle handoff | Core/BattleHandoff | App/SceneRouter |
+| Battle rules | Battle/**BattleSim**, BattleModels | Battle/**BattleScreen**, UnitController |
+| Battle AI | Battle/**AiSquadDirector** (sector assignments), **BattleAi** (targets, artillery, spells) | |
+| Artillery | Battle/**ArtillerySystem** | Battle/**ArtilleryController** |
+| Routes and spacing | Battle/BattlePathfinder, RouteBarriers, SquadMarch, SquadSlotPlanner, SquadSpacing, SectorSpots | |
+| Individual soldiers | Battle/SquadSoldiers, **SoldierLocomotion**, SoldierGround, FormationLayout | Battle/**RegimentView** |
+| Unit models | Battle/SoldierGear | Battle/UnitMeshBuilder, SoldierMeshBuilder, AetherUnitBuilder, MarkIvTankVisuals, GolemRig, HeavyUnitMotion, UnitMaterials |
+| Battlefield | Battle/BattlefieldLayout, TrenchLines, TrenchCrossings, TerrainField, TerrainMovement | Battle/BattlefieldGenerator, TerrainMeshBuilder, TrenchBuilder, ScatterBuilder, BattleAtmosphere |
+| Combat effects | | Battle/**CombatVfx**, CombatLightPool, BattleParticles, DynamicCraterPool |
+| Magic | Magic/AetherPool, SpellBook (casting is in BattleSim) | Magic/SpellVfx, AetherRiftSceneBuilder |
+| UI, menus | | UI/WarRoomTheme, UiKit, IconFactory, MainMenu, GameOverlayModals, FieldManualModal, UnitBadgeOverlay |
+| Audio | Audio/AudioSettings | Audio/AudioManager, ProceduralAudioFactory |
+| Balance playtests | Battle/Playtest/PlaytestRunner, ArmyPresets, PlaytestCommander | Battle/Playtest/PlaytestScreen |
+| Trailer, capture | App/FrontAdvancePlan, SectorAssaultPlan | App/TrailerShotRunner, TrailerConquestShot, VerifyShotsRunner, MotionProbe |
+
+## Grep anchors in the big files
+- **BattleSim**: cover `EvaluateCover`; reserves `TryDeployReserve`; spawning `SpawnSide`; orders `IssueMove` `IssueAttack` `IssueGarrison` `IssueAssault`; routes `PlanRoute` `FollowRoute`; hasty trench `TryOrderDigHastyTrench`; mortars `TryOrderSquadMortar`; spells `TryCastSpell`; tick `StepInternal`; `UpdateMovement` `UpdateCombat` `UpdateMoraleAndSuppression` `UpdateObjectives`; end `CheckVictory` `BuildOutcome`
+- **BattleScreen**: `BuildHud` `UpdateHud` `_UnhandledInput` `OpenBattleModal` `OpenOrdnancePicker` `FinishBattle`
+- **GameStateNode**: `EnsureCampaign` `SaveCurrentCampaign` `LoadSavedCampaign`; the rest is mostly `Capture*Async` screenshot tooling
+- **AiSquadDirector**: `UpdateSide` `DetectUrgentEvents` `AssignInitialAttackerGroups` `StepAttacker` `StepDefender`
+- **BattleAi**: `UpdateDefenderAi` `UpdateAttackerAi` `UpdateArtillery` `SelectBestTarget` `CastBestSpell`
+- **RegimentView**: `Sync` `SyncAnimatedInfantry` `SyncRigged`
+- **CampaignScreen**: `BuildHud` `RefreshAll` `RefreshArmyPanel` `RefreshBattleModal` `RefreshEndCampaignModal` `OnEndTurn`
+- **CampaignSim**: `EndTurn` `TryMoveFreeRoam` `TryRecruit` `TryReinforceRegiment` `BuildGarrisonArmy` `CreateBattleSetup` `ApplyBattleOutcome` `FinalizeClash` `CheckCampaignVictory`
+- **ArtillerySystem**: `TryOrderFire` `ExecuteOrderFire` `StepSupplyCrews` `ResolveShellImpact`
+- **EuropeMapData**: `MakeCity` (city table) `SampleHeight` `SampleTerrainKind` `IsLand`

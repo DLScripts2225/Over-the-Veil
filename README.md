@@ -13,7 +13,7 @@ dotnet build
 Open `project.godot` in Godot to run.
 
 ## Working with Claude Code (quota-friendly)
-1. Start a **new session per phase** (or per sub-task). Paste: `Do docs/prompts/phase1.md`.
+1. Start a **new session per phase** (or per sub-task). Paste: `Do docs/prompts/<brief>.md`.
 2. `CLAUDE.md` is kept short on purpose — it loads every turn. Design detail lives in `docs/` and is read only when needed.
 3. Each session ends by updating `docs/PROGRESS.md`, so the next session doesn't re-explore the code.
 4. Use Sonnet for routine coding; switch to Opus only for tricky design/debugging. Use `/compact` when a session gets long.

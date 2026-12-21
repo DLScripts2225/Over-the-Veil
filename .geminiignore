@@ -30,3 +30,19 @@ Assets/**/*.exr
 Assets/**/*.ktx
 Assets/**/*.wav
 Assets/**/*.ogg
+
+# Finished briefs and old log entries
+docs/archive/
+
+# Generated reports, captures, exports and sync leftovers
+artifacts/
+Playtests/
+verify_shots/
+Build/
+.tmp.drive*/
+
+# Images outside Assets
+docs/*.png
+docs/*.jpg
+ui/**/*.png
+materials/**/*.png

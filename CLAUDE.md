@@ -6,10 +6,11 @@ Supernatural WWI Western Front strategy game. Turn-based campaign map + real-tim
 Godot 4.8 .NET (C#, net10.0). Zero external assets: all visuals procedural.
 
 ## Read only what the task needs
-- `docs/PROGRESS.md` — current phase + what's done. Read first, update at end of each task.
+- `docs/PROGRESS.md` — current phase + latest entries. Read first, update at end of each task.
+- `docs/CODEMAP.md` — which file holds which feature, plus grep anchors for the big files.
 - `docs/DESIGN.md` — game loop, magic, architecture rules. Read sections on demand.
 - `docs/ROSTER.md` — 20-unit stat tables. Only for roster/combat work.
-- `docs/prompts/phaseN.md` — task brief for each build phase.
+- `docs/prompts/` — open task briefs. Finished ones are in `docs/archive/` (do not read).
 Do NOT read: `.godot/`, `bin/`, `obj/`, `*.import`, `*.uid`.
 
 ## Layout
