@@ -28,20 +28,42 @@ public sealed class ProvinceManager
     {
         if (cs.Def.IsCapital)
         {
-            cs.Buildings.Add(new BuildingInstance(BuildingType.Barracks, 1));
-            cs.Buildings.Add(new BuildingInstance(BuildingType.MunitionsPlant, 1));
+            int barracksLvl = cs.Def.Id is "berlin" or "vienna" ? 2 : 1;
+            int munLvl = cs.Def.Id is "berlin" or "essen" ? 2 : 1;
+            cs.Buildings.Add(new BuildingInstance(BuildingType.Barracks, barracksLvl));
+            cs.Buildings.Add(new BuildingInstance(BuildingType.MunitionsPlant, munLvl));
+
             if (cs.Def.Id is "paris" or "berlin" or "vienna" or "london")
+            {
                 cs.Buildings.Add(new BuildingInstance(BuildingType.RailHub, 1));
-            if (cs.Def.Id is "paris" or "vienna" or "berlin" or "london")
                 cs.Buildings.Add(new BuildingInstance(BuildingType.AetherSanctum, 1));
+            }
+
+            // Signature non-national capital industry / grain heartlands
+            if (cs.Def.Id == "essen")
+            {
+                cs.Buildings.Add(new BuildingInstance(BuildingType.CoalIronMine, 2));
+                cs.Buildings.Add(new BuildingInstance(BuildingType.SteelMill, 1));
+            }
+            else if (cs.Def.Id is "birmingham" or "lyon")
+            {
+                cs.Buildings.Add(new BuildingInstance(BuildingType.CoalIronMine, 1));
+            }
+            else if (cs.Def.Id == "budapest")
+            {
+                cs.Buildings.Add(new BuildingInstance(BuildingType.Farmstead, 3));
+            }
         }
         else
         {
             switch (cs.Def.Role)
             {
                 case CityRole.Industrial:
-                    cs.Buildings.Add(new BuildingInstance(BuildingType.CoalIronMine, 1));
-                    cs.Buildings.Add(new BuildingInstance(BuildingType.SteelMill, 1));
+                    int mineLvl = cs.Def.Id == "dresden" ? 2 : 1;
+                    cs.Buildings.Add(new BuildingInstance(BuildingType.CoalIronMine, mineLvl));
+                    // Towns (bourges, rouen, dijon) only seed Mine so 1/2 slots remain open
+                    if (cs.Def.Tier != SettlementTier.Town)
+                        cs.Buildings.Add(new BuildingInstance(BuildingType.SteelMill, 1));
                     break;
                 case CityRole.Port:
                     cs.Buildings.Add(new BuildingInstance(BuildingType.Port, 1));
@@ -50,9 +72,14 @@ public sealed class ProvinceManager
                     cs.Buildings.Add(new BuildingInstance(BuildingType.Fortifications, 1));
                     if (cs.Def.Id == "liege")
                         cs.Buildings.Add(new BuildingInstance(BuildingType.CoalIronMine, 1));
+                    else if (cs.Def.Id == "konigsberg")
+                        cs.Buildings.Add(new BuildingInstance(BuildingType.Farmstead, 2));
+                    else if (cs.Def.Id == "lemberg")
+                        cs.Buildings.Add(new BuildingInstance(BuildingType.Farmstead, 1));
                     break;
                 default:
-                    cs.Buildings.Add(new BuildingInstance(BuildingType.Farmstead, 1));
+                    int farmLvl = cs.Def.Id == "graz" ? 2 : 1;
+                    cs.Buildings.Add(new BuildingInstance(BuildingType.Farmstead, farmLvl));
                     break;
             }
         }
@@ -65,6 +92,10 @@ public sealed class ProvinceManager
     public bool ControlsEntireProvince(string provinceId, Alliance alliance) =>
         CitiesInProvince(provinceId).All(c => c.OwnerAlliance == alliance);
 
+    public bool ProvinceHasSanctum(string provinceId, Alliance? owner) =>
+        owner.HasValue && CitiesInProvince(provinceId).Any(c =>
+            c.OwnerAlliance == owner.Value && c.Buildings.Any(b => b.Type == BuildingType.AetherSanctum));
+
     public static bool CanConstructAt(CityState cs, BuildingType type)
     {
         var spec = BuildingCatalog.Get(type);
@@ -76,10 +107,16 @@ public sealed class ProvinceManager
         return false;
     }
 
-    public static bool CanRecruitAt(CityState cs, UnitDefinition def)
+    public bool CanRecruitAt(CityState cs, UnitDefinition def) =>
+        CanRecruitAt(cs, def, ProvinceHasSanctum(cs.Def.ProvinceId, cs.OwnerAlliance));
+
+    public static bool CanRecruitAt(CityState cs, UnitDefinition def, bool provinceHasSanctum)
     {
-        if (cs.Def.Tier != SettlementTier.Town || cs.HasBarracks) return true;
-        return !def.IsSupernatural && !def.Has(UnitTrait.Artillery) && !def.Has(UnitTrait.Armored);
+        if (def.IsSupernatural && !provinceHasSanctum) return false;
+        bool isHeavy = def.Has(UnitTrait.Artillery) || def.Has(UnitTrait.Armored);
+        if (isHeavy && !cs.HasBarracks) return false;
+        if (cs.Def.Tier == SettlementTier.Town && !cs.HasBarracks && def.IsSupernatural) return false;
+        return true;
     }
 
     public bool TryQueueBuilding(string cityId, BuildingType type, GameState state, Alliance actor)
@@ -89,12 +126,12 @@ public sealed class ProvinceManager
         var spec = BuildingCatalog.Get(type);
         if (!CanConstructAt(cs, type)) return false;
 
-        int costMult = 1;
+        float costMult = 1f;
         var existing = cs.Buildings.FirstOrDefault(b => b.Type == type);
         if (existing is not null)
         {
             if (existing.Level >= spec.MaxLevel) return false;
-            costMult = existing.Level + 1;
+            costMult = 1f + existing.Level * 0.5f;
         }
         else if (cs.Buildings.Count + cs.BuildQueue.Count >= cs.MaxSlots)
         {
@@ -103,12 +140,12 @@ public sealed class ProvinceManager
 
         if (cs.BuildQueue.Any(q => q.Type == type)) return false;
         var scaledCost = new ResourceBundle(
-            spec.Cost.Treasury * costMult,
-            spec.Cost.Food * costMult,
-            spec.Cost.CoalSteel * costMult,
-            spec.Cost.Munitions * costMult,
-            spec.Cost.Manpower * costMult,
-            spec.Cost.Aether * costMult);
+            (int)MathF.Round(spec.Cost.Treasury * costMult),
+            (int)MathF.Round(spec.Cost.Food * costMult),
+            (int)MathF.Round(spec.Cost.CoalSteel * costMult),
+            (int)MathF.Round(spec.Cost.Munitions * costMult),
+            (int)MathF.Round(spec.Cost.Manpower * costMult),
+            (int)MathF.Round(spec.Cost.Aether * costMult));
         if (!state.TrySpendBundle(actor, scaledCost)) return false;
 
         cs.BuildQueue.Add(new BuildQueueItem(type, spec.BuildTurns));
@@ -132,7 +169,7 @@ public sealed class ProvinceManager
 
     public static ResourceBundle UnitCostBundle(UnitDefinition def) => new(
         Treasury: def.ReqCost,
-        Food: 0,
+        Food: (def.IsSupernatural && def.IsUnbreakable) ? 0 : 20,
         CoalSteel: def.Has(UnitTrait.Armored) || def.Has(UnitTrait.Artillery) ? 55 : 15,
         Munitions: def.Has(UnitTrait.Artillery) ? 35 : 15,
         Manpower: Math.Max(10, def.ModelCount * 2),
@@ -141,7 +178,10 @@ public sealed class ProvinceManager
     public void SetTaxRate(string provinceId, TaxRate rate, Alliance actor)
     {
         var prov = GetProvince(provinceId);
-        if (CitiesInProvince(provinceId).Any(c => c.OwnerAlliance == actor))
+        var provCities = CitiesInProvince(provinceId).ToList();
+        bool ownsCapital = provCities.Any(c => c.Def.IsCapital && c.OwnerAlliance == actor);
+        int ownedCount = provCities.Count(c => c.OwnerAlliance == actor);
+        if (ownsCapital || ownedCount * 2 > provCities.Count)
             prov.Tax = rate;
     }
 
@@ -160,8 +200,7 @@ public sealed class ProvinceManager
 
         foreach (var cs in _cities.Values)
         {
-            if (cs.RecentConquestUnrest > 0)
-                cs.RecentConquestUnrest = Math.Max(0, cs.RecentConquestUnrest - 4);
+            cs.GarrisonHealthRatio = Math.Min(1.0f, cs.GarrisonHealthRatio + 0.25f);
 
             if (cs.BuildQueue.Count > 0)
             {
@@ -203,13 +242,22 @@ public sealed class ProvinceManager
                 _ => 1,
             };
             var provCities = CitiesInProvince(prov.Def.Id).ToList();
-            var mainOwner = provCities[0].OwnerAlliance;
+            var mainOwner = provCities
+                .Where(c => c.OwnerAlliance.HasValue)
+                .GroupBy(c => c.OwnerAlliance!.Value)
+                .OrderByDescending(g => g.Count())
+                .ThenByDescending(g => g.Any(c => c.Def.IsCapital))
+                .Select(g => (Alliance?)g.Key)
+                .FirstOrDefault();
             foreach (var cs in provCities)
             {
                 foreach (var b in cs.Buildings)
                     delta += BuildingCatalog.Get(b.Type).PublicOrderBonus * b.Level;
                 if (cs.RecentConquestUnrest > 0)
+                {
                     delta -= Math.Max(1, cs.RecentConquestUnrest / 3);
+                    cs.RecentConquestUnrest = Math.Max(0, cs.RecentConquestUnrest - 4);
+                }
             }
             if (armies is not null && mainOwner.HasValue)
             {
@@ -219,7 +267,17 @@ public sealed class ProvinceManager
                     provCities.Any(c => c.Def.Id == a.GarrisonedCityId && c.OwnerAlliance == mainOwner.Value));
                 if (garrisonStabilized) delta += 5;
             }
-            if (prov.Edict == ProvincialEdict.RationingAndHarvest) delta += 4;
+            if (mainOwner.HasValue && ControlsEntireProvince(prov.Def.Id, mainOwner.Value))
+            {
+                delta += prov.Edict switch
+                {
+                    ProvincialEdict.RationingAndHarvest => 4,
+                    ProvincialEdict.WarBonds => -2,
+                    ProvincialEdict.TotalMobilization => -3,
+                    ProvincialEdict.VeilSanction => -3,
+                    _ => 0,
+                };
+            }
             if (mainOwner.HasValue && hasFoodDeficit(prov.Def.Id, mainOwner.Value)) delta -= 10;
 
             prov.PublicOrder = Math.Clamp(prov.PublicOrder + delta, 0, 100);

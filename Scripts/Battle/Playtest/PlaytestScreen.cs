@@ -8,6 +8,11 @@ namespace OverTheVeil.Battle.Playtest;
 ///   --a=ARMY --b=ARMY          preset name or list, e.g. "france" or "fr_poilu*2,fr_templars:8"
 ///   --sa=STRATEGY --sb=STRATEGY Doctrine | HoldTheLine | AllOutAssault | FlankAndFix | BombardThenAdvance
 ///   --runs=N --seed=N --max-time=SECONDS --no-spells-a --no-spells-b --no-spells
+///   --attacker=a|b|both        which side attacks (default a)
+///   --maps=varied|fixed        varied generates a seeded map per run (default fixed)
+///   --terrain=plains|forest|river|hills|mountain  --fort=0..2  --munitions=N
+///   --match-power=R            trim men so attacker/defender power = R
+///   --suite=balance            run all seven balance pairs
 ///   --matrix                   every strategy vs every strategy (uses --runs per cell)
 ///   --watch                    open the real battle scene with both sides AI-commanded instead
 ///   --out=PATH                 report folder (default res://Playtests)
@@ -19,16 +24,27 @@ public partial class PlaytestScreen : Node
         var args = ParseArgs(OS.GetCmdlineUserArgs());
         try
         {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
             var cfg = new PlaytestConfig(
                 Get(args, "a", "entente"), Get(args, "b", "central"),
                 ParseStrategy(Get(args, "sa", "Doctrine")), ParseStrategy(Get(args, "sb", "Doctrine")),
                 int.Parse(Get(args, "runs", args.ContainsKey("matrix") ? "6" : "20")),
                 !args.ContainsKey("no-spells-a") && !args.ContainsKey("no-spells"),
                 !args.ContainsKey("no-spells-b") && !args.ContainsKey("no-spells"),
-                float.Parse(Get(args, "max-time", "900"), System.Globalization.CultureInfo.InvariantCulture),
-                int.Parse(Get(args, "seed", "1")));
-            ArmyPresets.Parse(cfg.ArmyA); // validate early with a readable error
-            ArmyPresets.Parse(cfg.ArmyB);
+                float.Parse(Get(args, "max-time", "900"), inv),
+                int.Parse(Get(args, "seed", "1")),
+                ParseAttacker(Get(args, "attacker", "a")),
+                ParseMapMode(Get(args, "maps", "fixed")),
+                Get(args, "terrain", "plains").ToLowerInvariant(),
+                int.Parse(Get(args, "fort", "0")),
+                int.Parse(Get(args, "munitions", "120")),
+                args.TryGetValue("match-power", out var mp) ? float.Parse(mp, inv) : null);
+            bool isBalanceSuite = string.Equals(Get(args, "suite", ""), "balance", StringComparison.OrdinalIgnoreCase);
+            if (!isBalanceSuite)
+            {
+                ArmyPresets.Parse(cfg.ArmyA); // validate early with a readable error
+                ArmyPresets.Parse(cfg.ArmyB);
+            }
 
             if (args.ContainsKey("watch"))
             {
@@ -44,7 +60,17 @@ public partial class PlaytestScreen : Node
             string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
             var sw = System.Diagnostics.Stopwatch.StartNew();
 
-            if (args.ContainsKey("matrix"))
+            if (isBalanceSuite)
+            {
+                GD.Print($"[Playtest] Balance suite: terrain={cfg.Terrain} fort={cfg.FortLevel} match-power={cfg.MatchPower?.ToString("0.##", inv) ?? "none"} attacker={cfg.Attacker} maps={cfg.MapMode} runs={cfg.Runs} seed={cfg.Seed}");
+                var suite = PlaytestRunner.BalanceSuite(cfg, s => GD.Print(s));
+                string md = suite.Report();
+                string path = System.IO.Path.Combine(outDir, $"balance_{cfg.Terrain}_f{cfg.FortLevel}_s{cfg.Seed}_{stamp}.md");
+                System.IO.File.WriteAllText(path, md);
+                GD.Print(md);
+                GD.Print($"[Playtest] Done in {sw.Elapsed.TotalSeconds:0.0}s. Report: {path}");
+            }
+            else if (args.ContainsKey("matrix"))
             {
                 GD.Print($"[Playtest] Strategy matrix {cfg.ArmyA} vs {cfg.ArmyB}, {cfg.Runs} runs per cell");
                 string md = PlaytestRunner.Matrix(cfg.ArmyA, cfg.ArmyB, cfg.Runs, cfg.SpellsA && cfg.SpellsB, cfg.MaxSeconds, cfg.Seed, s => GD.Print(s));
@@ -93,6 +119,21 @@ public partial class PlaytestScreen : Node
         Enum.TryParse<PlaytestStrategy>(s, true, out var v)
             ? v
             : throw new ArgumentException($"Unknown strategy '{s}'. Valid: {string.Join(", ", Enum.GetNames<PlaytestStrategy>())}");
+
+    private static PlaytestAttacker ParseAttacker(string s) => s.Trim().ToLowerInvariant() switch
+    {
+        "a" => PlaytestAttacker.A,
+        "b" => PlaytestAttacker.B,
+        "both" => PlaytestAttacker.Both,
+        _ => throw new ArgumentException($"Unknown attacker '{s}'. Valid: a, b, both"),
+    };
+
+    private static PlaytestMapMode ParseMapMode(string s) => s.Trim().ToLowerInvariant() switch
+    {
+        "fixed" => PlaytestMapMode.Fixed,
+        "varied" => PlaytestMapMode.Varied,
+        _ => throw new ArgumentException($"Unknown maps mode '{s}'. Valid: fixed, varied"),
+    };
 
     private static string Safe(string s) => new(s.Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').Take(40).ToArray());
 }

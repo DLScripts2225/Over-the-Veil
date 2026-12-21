@@ -59,6 +59,8 @@ public sealed class TrenchSegment
     public bool IsHasty { get; }
     public string? OccupantSquadId { get; set; }
     public bool IsDestroyed { get; set; }
+    /// <summary>1 = sound, 0 = blown in. Shells wear a trench down instead of erasing it in one hit.</summary>
+    public float Integrity { get; set; } = 1f;
 
     public TrenchSegment(string id, Alliance side, Vec2 center, float halfWidth = 6.5f, bool isHasty = false)
     {
@@ -133,6 +135,7 @@ public sealed class SquadState
     /// <summary>Line direction to take up after the current move, when the player dragged one out.</summary>
     public Vec2? HoldFacing { get; set; }
 
+    public int StartingModels { get; }
     public int AliveModels { get; set; }
     public float CurrentModelHp { get; set; }
     public float Morale { get; set; }
@@ -177,6 +180,7 @@ public sealed class SquadState
         Side = side;
         Def = def;
         AliveModels = Math.Clamp(models, 0, def.ModelCount);
+        StartingModels = Math.Max(1, AliveModels);
         CurrentModelHp = def.HpPerModel;
         Morale = def.IsUnbreakable ? 100f : def.Morale;
         Position = pos;
@@ -224,7 +228,7 @@ public sealed class SquadState
     public void HealModels(int count)
     {
         if (count <= 0) return;
-        AliveModels = Math.Min(Def.ModelCount, AliveModels + count);
+        AliveModels = Math.Max(AliveModels, Math.Min(StartingModels, AliveModels + count));
         if (AliveModels > 0 && CurrentModelHp <= 0f) CurrentModelHp = Def.HpPerModel;
     }
 }

@@ -76,6 +76,13 @@ public sealed class CityState
     };
     public int RecruitCapacityPerTurn => Def.Tier == SettlementTier.Capital ? 2 : 1;
     public int RecentConquestUnrest { get; set; }
+    public float GarrisonHealthRatio { get; set; } = 1.0f; // 0.25..1.0
+    public int VictoryPoints => Def.Tier switch
+    {
+        SettlementTier.Capital => 10,
+        SettlementTier.MajorCity => 5,
+        _ => 1,
+    };
     public List<BuildingInstance> Buildings { get; } = new();
     public List<BuildQueueItem> BuildQueue { get; } = new();
     public List<RecruitQueueItem> RecruitQueue { get; } = new();
@@ -109,28 +116,28 @@ public static class BuildingCatalog
 {
     public static readonly IReadOnlyDictionary<BuildingType, BuildingSpec> All = new Dictionary<BuildingType, BuildingSpec>
     {
-        [BuildingType.Barracks] = new(BuildingType.Barracks, "Barracks", true, 3, 2,
-            new(180, 0, 80, 0, 0, 0), new(0, 0, 0, 0, 35, 0)),
+        [BuildingType.Barracks] = new(BuildingType.Barracks, "Barracks", false, 3, 2,
+            new(180, 0, 80, 0, 0, 0), new(0, 0, 0, 0, 20, 0)),
         [BuildingType.MunitionsPlant] = new(BuildingType.MunitionsPlant, "Munitions Plant", true, 3, 2,
-            new(220, 0, 140, 0, 20, 0), new(0, 0, 0, 0, 0, 0), CoalToMunitionsInput: 35, MunitionsOutput: 55),
+            new(220, 0, 140, 0, 20, 0), new(0, 0, 0, 0, 0, 0), CoalToMunitionsInput: 50, MunitionsOutput: 45),
         [BuildingType.RailHub] = new(BuildingType.RailHub, "Rail Hub", true, 3, 2,
-            new(200, 0, 120, 0, 0, 0), new(65, 15, 10, 0, 10, 0)),
+            new(200, 0, 120, 0, 0, 0), new(28, 4, 5, 0, 5, 0)),
         [BuildingType.FieldHospital] = new(BuildingType.FieldHospital, "Field Hospital", true, 3, 2,
-            new(160, 0, 60, 0, 0, 0), new(0, 0, 0, 0, 45, 0), PublicOrderBonus: 4),
+            new(160, 0, 60, 0, 0, 0), new(0, 0, 0, 0, 25, 0), PublicOrderBonus: 4),
         [BuildingType.CivicPropaganda] = new(BuildingType.CivicPropaganda, "Civic Ministry", true, 3, 1,
-            new(140, 0, 30, 0, 0, 0), new(30, 0, 0, 0, 15, 0), PublicOrderBonus: 8),
+            new(140, 0, 30, 0, 0, 0), new(15, 0, 0, 0, 8, 0), PublicOrderBonus: 8),
         [BuildingType.Fortifications] = new(BuildingType.Fortifications, "Fortifications", true, 3, 2,
             new(200, 0, 150, 0, 0, 0), new(0, 0, 0, 0, 0, 0), PublicOrderBonus: 3),
         [BuildingType.AetherSanctum] = new(BuildingType.AetherSanctum, "Aether Sanctum", true, 3, 2,
-            new(240, 0, 80, 0, 0, 15), new(0, 0, 0, 0, 0, 12)),
+            new(240, 0, 80, 0, 0, 15), new(0, 0, 0, 0, 0, 10)),
         [BuildingType.Farmstead] = new(BuildingType.Farmstead, "Farmstead", false, 3, 1,
-            new(120, 0, 30, 0, 0, 0), new(25, 70, 0, 0, 25, 0)),
+            new(120, 0, 30, 0, 0, 0), new(8, 14, 0, 0, 8, 0)),
         [BuildingType.CoalIronMine] = new(BuildingType.CoalIronMine, "Coal & Iron Mine", false, 3, 2,
-            new(160, 0, 60, 0, 10, 0), new(35, 0, 65, 0, 0, 0)),
+            new(160, 0, 60, 0, 10, 0), new(20, 0, 30, 0, 0, 0)),
         [BuildingType.SteelMill] = new(BuildingType.SteelMill, "Steel Foundry", false, 3, 2,
-            new(210, 0, 110, 0, 15, 0), new(45, 0, 85, 0, 0, 0)),
+            new(210, 0, 110, 0, 15, 0), new(30, 0, 40, 0, 0, 0)),
         [BuildingType.Port] = new(BuildingType.Port, "Trade Port", false, 3, 2,
-            new(190, 0, 90, 0, 0, 0), new(85, 35, 15, 0, 10, 0)),
+            new(190, 0, 90, 0, 0, 0), new(14, 4, 0, 0, 2, 0)),
     };
 
     public static BuildingSpec Get(BuildingType t) => All[t];

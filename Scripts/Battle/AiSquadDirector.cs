@@ -39,6 +39,7 @@ public sealed class AiSquadAssignment
 public sealed class AiSidePlanState
 {
     public bool WaveLaunched { get; set; }
+    public int NextSpellIndex { get; set; }
     public float NextRoleSwapAt { get; set; } = 18f;
     public readonly Dictionary<string, Alliance?> LastSectorOwners = new();
     public readonly HashSet<string> KnownDestroyedTrenches = new();
@@ -403,6 +404,8 @@ public static class AiSquadDirector
                     sim.TryOrderSquadMortar(s.Id, SquadMortarKind.Smoke, smokePos);
             }
 
+            if (hasSmokeScreen || s.SmokeMortarAmmo == 0) TryMortarBestTarget(sim, s, aiSide);
+
             // 3b. Anchor a stalled No Man's Land push with a hasty forward trench when charges remain.
             if (sim.HastyTrenchesAvailableToOrder > 0 && now >= 10f
                 && s.CanDigHastyTrench && !s.IsInTrench && !s.IsDiggingHastyTrench)
@@ -512,8 +515,10 @@ public static class AiSquadDirector
             .ToList();
 
         var lostSectors = sim.Objectives
-            .Where(o => o.Kind == ObjectiveKind.FrontSector && o.Controller != aiSide && o.Position.Z * defSign > 0f)
-            .OrderBy(o => o.DefendersInZone)
+            .Where(o => o.Position.Z * defSign > 0f && (o.Controller != aiSide
+                || (o.AttackersInZone > o.DefendersInZone && o.CaptureProgress > 0.1f)))
+            .OrderByDescending(o => o.Kind == ObjectiveKind.CommandTrench ? 1 : 0)
+            .ThenBy(o => o.DefendersInZone)
             .ToList();
 
         // At most ONE nearby reserve plugs an empty threatened defender trench.
@@ -528,8 +533,7 @@ public static class AiSquadDirector
                 if (openGuard is null) continue;
 
                 var reserve = sim.Squads
-                    .Where(s => s.Side == aiSide && s.IsCombatEffective && !s.Def.Has(UnitTrait.Artillery)
-                        && !s.Def.Has(UnitTrait.Armored) && !s.Def.Has(UnitTrait.ColossusTerror)
+                    .Where(s => s.Side == aiSide && s.IsCombatEffective && s.Def.CanGarrison && s.Def.HasRanged
                         && !s.HasGarrisonOrder
                         && plan.Assignments[s.Id].Role != AiSquadRole.Withdraw
                         && !plan.ActiveCounterSquadIds.Contains(s.Id))
@@ -553,10 +557,11 @@ public static class AiSquadDirector
         if (lostSectors.Count > 0 && plan.ActiveCounterSquadIds.Count == 0)
         {
             var reclaim = lostSectors[0];
-            plan.ActiveCounterSectorId = reclaim.Id;
+            bool alreadyLost = reclaim.Controller != aiSide;
             var candidates = sim.Squads
                 .Where(s => s.Side == aiSide && s.IsCombatEffective && !s.Def.Has(UnitTrait.Artillery)
                     && s.Id != plan.ActivePlugGapSquadId
+                    && (alreadyLost || !s.HasGarrisonOrder) // men in a trench stay there until the ground is actually lost
                     && s.Suppression < 45f
                     && s.TotalHp / MathF.Max(1f, s.Def.TotalHp) > 0.45f
                     && s.Position.Z * defSign > 0f)
@@ -564,6 +569,7 @@ public static class AiSquadDirector
                 .ThenBy(s => s.Position.DistanceTo(reclaim.Position))
                 .Take(2)
                 .ToList();
+            if (candidates.Count > 0) plan.ActiveCounterSectorId = reclaim.Id;
 
             foreach (var c in candidates)
             {
@@ -581,7 +587,8 @@ public static class AiSquadDirector
         else if (plan.ActiveCounterSectorId is not null)
         {
             var reclaimObj = FindObjective(sim, plan.ActiveCounterSectorId);
-            bool done = reclaimObj is null || reclaimObj.Controller == aiSide;
+            bool done = reclaimObj is null || (reclaimObj.Controller == aiSide && reclaimObj.AttackersInZone == 0)
+                || !plan.ActiveCounterSquadIds.Any(id => sim.GetSquad(id) is { IsCombatEffective: true });
             if (done)
             {
                 plan.ActiveCounterSquadIds.Clear();
@@ -617,6 +624,8 @@ public static class AiSquadDirector
                     .FirstOrDefault();
                 if (digger is not null)
                     sim.TryOrderSquadMortar(s.Id, SquadMortarKind.HighExplosive, digger.Position);
+                else
+                    TryMortarBestTarget(sim, s, aiSide);
             }
 
             // 3. Active counter-attack group checks its end condition then returns to trenches.
@@ -640,6 +649,21 @@ public static class AiSquadDirector
                     sim.IssueMove(s.Id, a.ReservedSpot, keepSlotReservation: true);
                 }
                 continue;
+            }
+
+            // 3b. Close-combat troops cannot shoot from a parapet: they charge attackers who reach the line, then go back.
+            if (!s.Def.HasRanged)
+            {
+                var raider = sim.Squads
+                    .Where(e => e.Side != aiSide && e.IsCombatEffective && e.Position.Z * defSign > 4f && e.Position.DistanceTo(s.Position) <= 26f)
+                    .OrderBy(e => e.Position.DistanceTo(s.Position))
+                    .FirstOrDefault();
+                if (raider is not null)
+                {
+                    if (s.Order != OrderKind.Attack || s.TargetSquadId != raider.Id) sim.IssueAttack(s.Id, raider.Id);
+                    continue;
+                }
+                if (s.Order == OrderKind.Attack) s.Order = OrderKind.Hold;
             }
 
             // 4. Garrisoned defenders (and PlugGap squads moving to trench) hold position and fire.
@@ -680,7 +704,7 @@ public static class AiSquadDirector
             }
 
             // 6. Ungarrisoned infantry take the nearest open friendly trench (front first, then Command).
-            if (s.Order == OrderKind.Hold && !s.Def.Has(UnitTrait.Armored) && !s.Def.Has(UnitTrait.ColossusTerror))
+            if (s.Order == OrderKind.Hold && s.Def.CanGarrison)
             {
                 if (AssignNearestOpenTrench(sim, s, aiSide))
                 {
@@ -759,6 +783,30 @@ public static class AiSquadDirector
             }
         }
         return best;
+    }
+
+    /// <summary>Lob high explosive at what rifles cannot deal with: tanks and the Golem first, then squads that are stuck or dug in. Never close to friends.</summary>
+    private static void TryMortarBestTarget(BattleSim sim, SquadState s, Alliance aiSide)
+    {
+        if (!s.HasFrontlineMortar || s.HeMortarAmmo <= 0 || s.MortarCooldown > 0f) return;
+        SquadState? best = null;
+        float bestScore = 0f;
+        foreach (var e in sim.Squads)
+        {
+            if (e.Side == aiSide || !e.IsCombatEffective) continue;
+            float d = s.Position.DistanceTo(e.Position);
+            if (d > BattleSim.FrontlineMortarRange - 2f || d < 8f) continue;
+            float score = e.Def.Armor >= 50 ? 3f : 0f;
+            if (e.CurrentSpeed < 0.6f || e.IsPinned) score += 1.5f;
+            if (e.CurrentCover == CoverState.Open) score += 0.5f;
+            if (score < 1.5f || score <= bestScore) continue;
+            Vec2 aim = e.Position + e.Velocity * 1.15f; // lead it by the flight time
+            if (sim.Squads.Any(f => f.Side == aiSide && f.IsCombatEffective && f.Position.DistanceTo(aim) < 7f)) continue;
+            best = e;
+            bestScore = score;
+        }
+        if (best is not null)
+            sim.TryOrderSquadMortar(s.Id, SquadMortarKind.HighExplosive, best.Position + best.Velocity * 1.15f);
     }
 
     private static bool TryDefenderSeekCover(BattleSim sim, SquadState s, AiSquadAssignment a, Alliance aiSide)

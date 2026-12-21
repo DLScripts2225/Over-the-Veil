@@ -223,10 +223,10 @@ public sealed class ArtillerySystem
     public static ArtilleryBatterySpec SpecFor(UnitDefinition def)
     {
         if (def.Id == "ah_skoda" || def.Has(UnitTrait.FortressBreaker))
-            return new("Heavy Howitzer", 115f, 18f, 6.2f, 6.5f, 22, 4, 4.8f, 165f, 52f, true);
+            return new("Heavy Howitzer", 115f, 18f, 6.2f, 6.5f, 15, 4, 6.0f, 165f, 52f, true);
         if (def.Id == "de_minenwerfer" || def.Has(UnitTrait.HighArcBombard))
             return new("Trench Mortar", 78f, 14f, 5.0f, 4.8f, 14, 4, 3.8f, 115f, 45f, true);
-        return new("Light Field Gun", 98f, 16f, 4.4f, 3.6f, 10, 5, 3.2f, 85f, 38f, false);
+        return new("Light Field Gun", 98f, 16f, 4.4f, 3.6f, 10, 5, 3.8f, 120f, 42f, false);
     }
 
     public bool TryOrderFire(
@@ -535,8 +535,8 @@ public sealed class ArtillerySystem
 
             if (cover == CoverState.HastyTrench && directHit && p.Spec.Damage >= 40f && sq.IsInTrench)
                 sim.DestroyTrench(sq.GarrisonTrenchId);
-            else if (p.Spec.CanDestroyTrench && sq.IsInTrench && d < p.Spec.ExplosionRadius * 0.7f)
-                sim.DestroyTrench(sq.GarrisonTrenchId);
+            else if (sq.IsInTrench && d < p.Spec.ExplosionRadius * 0.7f)
+                sim.DamageTrench(sq.GarrisonTrenchId, p.Spec.CanDestroyTrench ? sim.Rules.HeavyShellTrenchDamage : sim.Rules.LightShellTrenchDamage);
         }
     }
 

@@ -60,6 +60,9 @@ public sealed class EconomyTests
         Assert.False(sim.TryQueueCityRecruit("reims", "fr_canon75"));
         Assert.False(sim.TryQueueCityRecruit("reims", "fr_templars"));
         Assert.True(sim.TryQueueCityRecruit("reims", "fr_poilu"));
+
+        // Town CAN build Barracks to unlock heavy recruitment
+        Assert.True(sim.TryQueueBuilding("reims", BuildingType.Barracks));
     }
 
     [Fact]

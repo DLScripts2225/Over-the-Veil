@@ -4,6 +4,9 @@ using System.Globalization;
 using System.Text;
 using OverTheVeil.Core;
 
+public enum PlaytestAttacker { A, B, Both }
+public enum PlaytestMapMode { Fixed, Varied }
+
 /// <summary>One match-up to simulate. Army A always fights on the Entente side (south), B on the Central Powers side;
 /// spells follow the side, units do not, so any army can be placed on either side.</summary>
 public sealed record PlaytestConfig(
@@ -11,13 +14,20 @@ public sealed record PlaytestConfig(
     PlaytestStrategy StrategyA = PlaytestStrategy.Doctrine,
     PlaytestStrategy StrategyB = PlaytestStrategy.Doctrine,
     int Runs = 20, bool SpellsA = true, bool SpellsB = true,
-    float MaxSeconds = 900f, int Seed = 1);
+    float MaxSeconds = 900f, int Seed = 1,
+    PlaytestAttacker Attacker = PlaytestAttacker.A,
+    PlaytestMapMode MapMode = PlaytestMapMode.Fixed,
+    string Terrain = "plains",
+    int FortLevel = 0,
+    int Munitions = 120,
+    float? MatchPower = null);
 
 public sealed record RegimentResult(string UnitId, int StartModels, int EndModels, bool Routed);
 
 public sealed record PlaytestRun(
     int Index, string Winner, float Seconds, float StrengthA, float StrengthB,
-    int ObjectivesA, int ObjectivesB, IReadOnlyList<RegimentResult> A, IReadOnlyList<RegimentResult> B);
+    int ObjectivesA, int ObjectivesB, IReadOnlyList<RegimentResult> A, IReadOnlyList<RegimentResult> B,
+    string WinReason = "", float FirstRoutSeconds = -1f, bool AttackerWon = false, Alliance AttackerSide = Alliance.Entente);
 
 /// <summary>Headless, deterministic army-vs-army battles on the real <see cref="BattleSim"/>. Pure C#.</summary>
 public static class PlaytestRunner
@@ -29,21 +39,47 @@ public static class PlaytestRunner
         var armyA = ArmyPresets.Parse(cfg.ArmyA);
         var armyB = ArmyPresets.Parse(cfg.ArmyB);
         var runs = new List<PlaytestRun>();
-        for (int i = 0; i < cfg.Runs; i++)
-        {
-            var run = RunOne(cfg, armyA, armyB, i);
-            runs.Add(run);
-            log?.Invoke($"  run {i + 1,3}/{cfg.Runs}: {run.Winner,-4} in {run.Seconds,5:0}s  A {run.StrengthA:P0} / B {run.StrengthB:P0}");
-        }
+        if (cfg.Attacker is PlaytestAttacker.A or PlaytestAttacker.Both)
+            RunHalf(cfg, armyA, armyB, attackerIsA: true, runs, log);
+        if (cfg.Attacker is PlaytestAttacker.B or PlaytestAttacker.Both)
+            RunHalf(cfg, armyA, armyB, attackerIsA: false, runs, log);
         return new PlaytestSummary(cfg, armyA, armyB, runs);
     }
 
+    private static void RunHalf(PlaytestConfig cfg, IReadOnlyList<BattleRegimentSpec> armyA, IReadOnlyList<BattleRegimentSpec> armyB,
+        bool attackerIsA, List<PlaytestRun> runs, Action<string>? log)
+    {
+        var (atkRaw, defRaw) = attackerIsA ? (armyA, armyB) : (armyB, armyA);
+        if (cfg.MatchPower is { } ratio)
+            (atkRaw, defRaw) = ArmyPresets.MatchPower(atkRaw, defRaw, ratio);
+        var (effA, effB) = attackerIsA ? (atkRaw, defRaw) : (defRaw, atkRaw);
+
+        for (int i = 0; i < cfg.Runs; i++)
+        {
+            var run = RunOne(cfg, effA, effB, i, attackerIsA);
+            runs.Add(run);
+            log?.Invoke($"  run {i + 1,3}/{cfg.Runs} ({(attackerIsA ? "A atk" : "B atk")}): {run.Winner,-4} in {run.Seconds,5:0}s  A {run.StrengthA:P0} / B {run.StrengthB:P0}");
+        }
+    }
+
     /// <summary>Builds a sim with both sides AI-commanded. Run variation comes from the seeded deployment order.</summary>
-    public static BattleSim CreateSim(PlaytestConfig cfg, IReadOnlyList<BattleRegimentSpec> armyA, IReadOnlyList<BattleRegimentSpec> armyB, int runIndex)
+    public static BattleSim CreateSim(PlaytestConfig cfg, IReadOnlyList<BattleRegimentSpec> armyA, IReadOnlyList<BattleRegimentSpec> armyB, int runIndex, bool attackerIsA = true)
     {
         var rng = new Random(cfg.Seed * 7919 + runIndex);
-        var setup = new BattleSetup("playtest", "Playtest", Alliance.Entente, Alliance.CentralPowers,
-            Shuffle(armyA, rng, runIndex), Shuffle(armyB, rng, runIndex), null);
+        var shufA = Shuffle(armyA, rng, runIndex);
+        var shufB = Shuffle(armyB, rng, runIndex);
+        var atkAlliance = attackerIsA ? Alliance.Entente : Alliance.CentralPowers;
+        var defAlliance = attackerIsA ? Alliance.CentralPowers : Alliance.Entente;
+        var (atkRegs, defRegs) = attackerIsA ? (shufA, shufB) : (shufB, shufA);
+        int battleSeed = cfg.MapMode == PlaytestMapMode.Varied ? cfg.Seed * 1000 + runIndex + 1 : 0;
+
+        var setup = new BattleSetup("playtest", "Playtest", atkAlliance, defAlliance,
+            atkRegs, defRegs, null,
+            TerrainType: cfg.Terrain,
+            AttackerMunitions: cfg.Munitions,
+            DefenderMunitions: cfg.Munitions,
+            DefenderFortLevel: cfg.FortLevel,
+            BattleSeed: battleSeed);
         var sim = new BattleSim(setup);
         var a = new PlaytestCommander(Alliance.Entente, cfg.StrategyA, cfg.SpellsA);
         var b = new PlaytestCommander(Alliance.CentralPowers, cfg.StrategyB, cfg.SpellsB);
@@ -51,13 +87,18 @@ public static class PlaytestRunner
         return sim;
     }
 
-    private static PlaytestRun RunOne(PlaytestConfig cfg, IReadOnlyList<BattleRegimentSpec> armyA, IReadOnlyList<BattleRegimentSpec> armyB, int index)
+    private static PlaytestRun RunOne(PlaytestConfig cfg, IReadOnlyList<BattleRegimentSpec> armyA, IReadOnlyList<BattleRegimentSpec> armyB, int index, bool attackerIsA)
     {
-        var sim = CreateSim(cfg, armyA, armyB, index);
+        var sim = CreateSim(cfg, armyA, armyB, index, attackerIsA);
         var startHp = sim.Squads.ToDictionary(s => s.Id, s => s.TotalHp);
         var startModels = sim.Squads.ToDictionary(s => s.Id, s => s.AliveModels);
+        float firstRout = -1f;
         while (!sim.IsFinished && sim.ElapsedTime < cfg.MaxSeconds)
+        {
             sim.Step(StepSeconds);
+            if (firstRout < 0f && sim.Squads.Any(s => s.IsRouted))
+                firstRout = sim.ElapsedTime;
+        }
 
         float Strength(Alliance side)
         {
@@ -69,9 +110,12 @@ public static class PlaytestRunner
             .Select(s => new RegimentResult(s.Def.Id, startModels[s.Id], s.AliveModels, s.IsRouted)).ToList();
 
         string winner = !sim.IsFinished ? "Draw" : sim.Winner == Alliance.Entente ? "A" : "B";
+        string winReason = sim.IsFinished ? sim.WinReason : "Time Limit";
+        bool attackerWon = sim.IsFinished && sim.Winner == sim.Setup.AttackerAlliance;
         return new PlaytestRun(index, winner, sim.ElapsedTime, Strength(Alliance.Entente), Strength(Alliance.CentralPowers),
             sim.Objectives.Count(o => o.Controller == Alliance.Entente), sim.Objectives.Count(o => o.Controller == Alliance.CentralPowers),
-            Regs(Alliance.Entente), Regs(Alliance.CentralPowers));
+            Regs(Alliance.Entente), Regs(Alliance.CentralPowers),
+            winReason, firstRout, attackerWon, sim.Setup.AttackerAlliance);
     }
 
     private static List<BattleRegimentSpec> Shuffle(IReadOnlyList<BattleRegimentSpec> army, Random rng, int runIndex)
@@ -114,6 +158,88 @@ public static class PlaytestRunner
         }
         return sb.ToString();
     }
+
+    public static BalanceSuiteSummary BalanceSuite(PlaytestConfig template, Action<string>? log = null)
+    {
+        var results = new List<(string PairName, PlaytestSummary Summary)>();
+        foreach (var (name, entente, central) in ArmyPresets.BalancePairs)
+        {
+            var cfg = template with { ArmyA = entente, ArmyB = central };
+            log?.Invoke($"[Balance] Pair {name}: {entente} vs {central}");
+            var summary = Run(cfg, log);
+            results.Add((name, summary));
+        }
+        return new BalanceSuiteSummary(template, results);
+    }
+}
+
+public sealed class BalanceSuiteSummary
+{
+    public PlaytestConfig Config { get; }
+    public IReadOnlyList<(string PairName, PlaytestSummary Summary)> Pairs { get; }
+
+    public BalanceSuiteSummary(PlaytestConfig cfg, IReadOnlyList<(string PairName, PlaytestSummary Summary)> pairs)
+    {
+        Config = cfg;
+        Pairs = pairs;
+    }
+
+    public IReadOnlyList<PlaytestRun> AllRuns => Pairs.SelectMany(p => p.Summary.Runs).ToList();
+
+    public static float Median(IEnumerable<float> values)
+    {
+        var sorted = values.OrderBy(v => v).ToList();
+        if (sorted.Count == 0) return 0f;
+        int mid = sorted.Count / 2;
+        return sorted.Count % 2 == 1 ? sorted[mid] : 0.5f * (sorted[mid - 1] + sorted[mid]);
+    }
+
+    private static float AttackerWinRate(IEnumerable<PlaytestRun> runs)
+    {
+        var list = runs.ToList();
+        return list.Count == 0 ? 0f : list.Count(r => r.AttackerWon) / (float)list.Count;
+    }
+
+    private static string FormatReasons(IEnumerable<PlaytestRun> runs) =>
+        string.Join(", ", runs.GroupBy(r => r.WinReason).OrderByDescending(g => g.Count()).Select(g => $"{g.Key}: {g.Count()}"));
+
+    public string Report()
+    {
+        var c = Config;
+        var inv = CultureInfo.InvariantCulture;
+        var sb = new StringBuilder();
+        string mp = c.MatchPower is { } r ? r.ToString("0.##", inv) : "none";
+        sb.AppendLine($"# Balance suite: terrain={c.Terrain}, fort={c.FortLevel}, match-power={mp}, attacker={c.Attacker}, maps={c.MapMode}, runs={c.Runs}, seed={c.Seed}");
+        sb.AppendLine();
+        sb.AppendLine("| Setting | Battles | Attacker win | Entente atk | Central atk | Gap | Median length | Median 1st rout | Win reasons |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|");
+        var all = AllRuns;
+        float entAtk = AttackerWinRate(all.Where(x => x.AttackerSide == Alliance.Entente));
+        float cenAtk = AttackerWinRate(all.Where(x => x.AttackerSide == Alliance.CentralPowers));
+        float allAtk = AttackerWinRate(all);
+        float gap = MathF.Abs(entAtk - cenAtk) * 100f;
+        float medLen = Median(all.Select(x => x.Seconds));
+        var routs = all.Where(x => x.FirstRoutSeconds >= 0f).Select(x => x.FirstRoutSeconds).ToList();
+        string medRout = routs.Count > 0 ? $"{Median(routs):0}s ({routs.Count}/{all.Count})" : "none";
+        sb.AppendLine($"| {c.Terrain} f{c.FortLevel} p={mp} | {all.Count} | {allAtk:P1} | {entAtk:P1} | {cenAtk:P1} | {gap:0.0} | {medLen:0}s | {medRout} | {FormatReasons(all)} |");
+        sb.AppendLine();
+        sb.AppendLine("## By pair");
+        sb.AppendLine();
+        sb.AppendLine("| Pair | Entente atk | Central atk | Avg atk | Median length | Median 1st rout | Win reasons |");
+        sb.AppendLine("|---|---|---|---|---|---|---|");
+        foreach (var (name, sum) in Pairs)
+        {
+            var pr = sum.Runs;
+            float e = AttackerWinRate(pr.Where(x => x.AttackerSide == Alliance.Entente));
+            float ce = AttackerWinRate(pr.Where(x => x.AttackerSide == Alliance.CentralPowers));
+            float av = AttackerWinRate(pr);
+            float ml = Median(pr.Select(x => x.Seconds));
+            var prRouts = pr.Where(x => x.FirstRoutSeconds >= 0f).Select(x => x.FirstRoutSeconds).ToList();
+            string mr = prRouts.Count > 0 ? $"{Median(prRouts):0}s" : "none";
+            sb.AppendLine($"| {name} | {e:P1} | {ce:P1} | {av:P1} | {ml:0}s | {mr} | {FormatReasons(pr)} |");
+        }
+        return sb.ToString();
+    }
 }
 
 public sealed class PlaytestSummary
@@ -150,6 +276,16 @@ public sealed class PlaytestSummary
         sb.AppendLine($"| Avg strength left | {Avg(r => r.StrengthA):P0} | {Avg(r => r.StrengthB):P0} |");
         sb.AppendLine($"| Avg objectives held | {Avg(r => r.ObjectivesA):0.0} | {Avg(r => r.ObjectivesB):0.0} |");
         sb.AppendLine();
+        if (c.Attacker == PlaytestAttacker.Both)
+        {
+            var entRuns = Runs.Where(r => r.AttackerSide == Alliance.Entente).ToList();
+            var cenRuns = Runs.Where(r => r.AttackerSide == Alliance.CentralPowers).ToList();
+            float entWin = entRuns.Count == 0 ? 0f : entRuns.Count(r => r.AttackerWon) / (float)entRuns.Count;
+            float cenWin = cenRuns.Count == 0 ? 0f : cenRuns.Count(r => r.AttackerWon) / (float)cenRuns.Count;
+            float avgWin = Runs.Count == 0 ? 0f : Runs.Count(r => r.AttackerWon) / (float)Runs.Count;
+            sb.AppendLine($"Attacker win rate: Entente attacking {entWin:P1}, Central attacking {cenWin:P1}, average {avgWin:P1}.");
+            sb.AppendLine();
+        }
         sb.AppendLine($"{Runs.Count} runs, draws (time limit {c.MaxSeconds:0}s) {DrawRate:P0}, average battle {Avg(r => r.Seconds):0}s, seed {c.Seed}.");
         sb.AppendLine();
         UnitTable(sb, "Army A regiments", Runs.SelectMany(r => r.A));

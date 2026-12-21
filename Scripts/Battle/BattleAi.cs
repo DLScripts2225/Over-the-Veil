@@ -383,7 +383,7 @@ public static class BattleAi
             })
             .OrderByDescending(e =>
             {
-                float bonus = e.AliveModels;
+                float bonus = MathF.Min(40f, e.TotalHp / 70f); // what a shell can kill, so tanks and the Golem count
                 if (prioritizeThreatenedObjectives)
                 {
                     if (e.IsDiggingHastyTrench) bonus += 40f;
@@ -447,9 +447,14 @@ public static class BattleAi
 
     public static void CastBestSpell(BattleSim sim, Alliance aiSide)
     {
-        foreach (var sp in SpellBook.ForAlliance(aiSide))
+        // Take the spells in turn, saving up for the next one instead of repeating the cheapest.
+        var spells = SpellBook.ForAlliance(aiSide);
+        var plan = sim.AiMemory.GetPlan(aiSide);
+        for (int turn = 0; turn < spells.Count; turn++)
         {
-            if (sim.Aether.Get(aiSide) < sp.AetherCost || sim.SpellCooldown(aiSide, sp.Id) > 0f) continue;
+            int spellIndex = (plan.NextSpellIndex + turn) % spells.Count;
+            var sp = spells[spellIndex];
+            if (sim.SpellCooldown(aiSide, sp.Id) > 0f) continue;
 
             SquadState? target = null;
             if (sp.Id == "ah_raise_muddead")
@@ -464,7 +469,7 @@ public static class BattleAi
             {
                 target = sim.Squads
                     .Where(s => s.Side != aiSide && s.IsCombatEffective)
-                    .OrderByDescending(s => s.Def.Armor >= 40 ? 25 : 0 + sim.Squads.Count(o => o.Side != aiSide && o.IsCombatEffective && o.Position.DistanceTo(s.Position) <= sp.Radius) * 10)
+                    .OrderByDescending(s => (s.Def.Armor >= 40 ? 25 : 0) + sim.Squads.Count(o => o.Side != aiSide && o.IsCombatEffective && o.Position.DistanceTo(s.Position) <= sp.Radius) * 10)
                     .FirstOrDefault();
             }
             else if (sp.TargetKind == SpellTargetKind.FriendlyArea)
@@ -484,7 +489,7 @@ public static class BattleAi
 
             if (target is not null)
             {
-                sim.TryCastSpell(aiSide, sp.Id, target.Position);
+                if (sim.TryCastSpell(aiSide, sp.Id, target.Position)) plan.NextSpellIndex = spellIndex + 1;
                 break;
             }
         }

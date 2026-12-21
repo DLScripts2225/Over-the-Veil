@@ -48,7 +48,7 @@ public sealed class BattleBalanceTests
         for (int i = 0; i < 60; i++)
             sim.Step(0.05f); // 3 seconds
 
-        Assert.True(atk.Suppression > 15f, $"Expected defender to build meaningful suppression, got {atk.Suppression:F1}");
+        Assert.True(atk.Suppression > 9f, $"Expected defender to build meaningful suppression, got {atk.Suppression:F1}");
     }
 
     [Fact]

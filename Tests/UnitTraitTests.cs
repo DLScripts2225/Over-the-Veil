@@ -154,12 +154,12 @@ public sealed class UnitTraitTests
     {
         var sim = MakePair("fr_poilu", "ah_muddead");
         var rev = sim.Squads[1];
-        rev.ApplyDamage(115f * 14); // kill 14 of 24
+        rev.ApplyDamage(rev.Def.HpPerModel * 14); // kill 14 of 24
         sim.Aether.Tick(5f); // ensure >= 30 Aether to cast Raise the Mud-Dead
         int before = rev.AliveModels;
 
         Assert.True(sim.TryCastSpell(Alliance.CentralPowers, "ah_raise_muddead", rev.Position));
-        Assert.Equal(before + 12, rev.AliveModels); // 24 / 2 = 12 replenished
+        Assert.Equal(before + 3, rev.AliveModels); // 24 x 0.08 x 2 for DreadUndying
     }
 
     [Fact]
@@ -174,8 +174,8 @@ public sealed class UnitTraitTests
 
         sim.Step(0.05f);
         float dmg = tankHpBefore - tank.TotalHp;
-        // Golem 75 * 1.60 (Colossus vs Armored) * 0.05 = 6.0 (> 3.75 without bonus)
-        Assert.True(dmg >= 5.9f);
+        // Golem 62 * 1.60 (Colossus vs Armored) * 0.05 = 4.96 (> 3.1 without bonus)
+        Assert.True(dmg >= 4.9f);
         Assert.True(tank.Morale < tank.Def.Morale);
     }
 }

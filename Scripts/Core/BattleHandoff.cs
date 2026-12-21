@@ -7,8 +7,8 @@ public sealed record BattleRegimentSpec(string UnitId, int ModelCount, float Ave
 
 /// <summary>Tunable rules for asymmetric Attacker vs. Defender trench battles.</summary>
 public sealed record BattleRulesConfig(
-    float FrontSectorCaptureSeconds = 12f,
-    float CommandTrenchCaptureSeconds = 15f,
+    float FrontSectorCaptureSeconds = 27f,
+    float CommandTrenchCaptureSeconds = 32f,
     float CaptureZoneRadius = 8.5f,
     float BreakthroughRefundRatio = 0.15f,
     float StalemateTimerSeconds = 900f,
@@ -20,7 +20,29 @@ public sealed record BattleRulesConfig(
     float HastyTrenchDigSeconds = 12f,
     float HastyTrenchRifleDamageMult = 0.50f,
     float HastyTrenchArtilleryDamageMult = 0.80f,
-    float HastyTrenchArtillerySuppressionMult = 0.85f);
+    float HastyTrenchArtillerySuppressionMult = 0.85f,
+    // Morale and suppression
+    float CasualtyMoraleShock = 60f,          // morale lost if the whole squad died, shared out per man
+    float SuppressionMoraleDrain = 0.03f,
+    float SuppressionScale = 0.6f,
+    float WardSuppressionMult = 0.5f,
+    float OpenMoraleRecovery = 2f,
+    float RallyGraceSeconds = 15f,
+    float ColossusFear = 4f,
+    float UndyingFear = 3f,
+    float DreadFear = 2f,
+    // Ground
+    float FortBonusScale = 1.25f,
+    float TerrainBonusScale = 2.5f,
+    float HeavyShellTrenchDamage = 0.25f,
+    float LightShellTrenchDamage = 0.10f,
+    float GarrisonTurnRate = 0.8f,
+    // Spells
+    float DreadTollBurst = 14f,
+    float DreadTollDrain = 3f,
+    float ViridianBurst = 120f,
+    float ViridianDps = 16f,
+    float RaiseDeadFraction = 0.08f);
 
 public sealed record BattleSetup(
     string SectorId,
@@ -60,4 +82,6 @@ public sealed record BattleOutcome(
     IReadOnlyList<int> DefenderSurvivingModels,
     int AttackerMunitionsRemaining = 0,
     int DefenderMunitionsRemaining = 0,
-    string WinReason = "Elimination");
+    string WinReason = "Elimination",
+    int AttackerAetherHarvest = 0,
+    int DefenderAetherHarvest = 0);

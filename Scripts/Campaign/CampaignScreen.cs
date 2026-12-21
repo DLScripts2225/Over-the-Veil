@@ -126,17 +126,17 @@ public partial class CampaignScreen : Node3D
         _turnBadge.CustomMinimumSize = new Vector2(142, 0);
         topRow.AddChild(_turnBadge);
 
-        var (tPill, tVal) = UiKit.MakeResourcePill(UiIconId.Treasury, "Treasury: Construction, recruitment, and army upkeep (-14/regiment)");
+        var (tPill, tVal) = UiKit.MakeResourcePill(UiIconId.Treasury, "Treasury: Construction, recruitment, and tiered army upkeep (+25% in hostile territory)");
         _treasuryVal = tVal; topRow.AddChild(tPill);
-        var (fPill, fVal) = UiKit.MakeResourcePill(UiIconId.Food, "Food: Army upkeep (-12/regiment). Deficit causes 8% attrition.");
+        var (fPill, fVal) = UiKit.MakeResourcePill(UiIconId.Food, "Food: Tiered army upkeep (+25% hostile; CP blockaded from Turn 8). Deficit causes 8% attrition.");
         _foodVal = fVal; topRow.AddChild(fPill);
-        var (cPill, cVal) = UiKit.MakeResourcePill(UiIconId.CoalSteel, "Coal & Steel: Industry, construction, and Munitions conversion");
+        var (cPill, cVal) = UiKit.MakeResourcePill(UiIconId.CoalSteel, "Coal & Steel: Industry, heavy upkeep, and Munitions conversion (50 Coal -> 45 Mun)");
         _coalVal = cVal; topRow.AddChild(cPill);
         var (muPill, muVal) = UiKit.MakeResourcePill(UiIconId.Munitions, "Munitions: Resupplies armies in friendly territory for battle artillery");
         _munitionsVal = muVal; topRow.AddChild(muPill);
-        var (mpPill, mpVal) = UiKit.MakeResourcePill(UiIconId.Manpower, "Manpower: Recruitment pool. Below 100 reduces industry to 75%.");
+        var (mpPill, mpVal) = UiKit.MakeResourcePill(UiIconId.Manpower, "Manpower: Recruitment pool. Below 250 reduces industry to 75%.");
         _manpowerVal = mpVal; topRow.AddChild(mpPill);
-        var (aePill, aeVal) = UiKit.MakeResourcePill(UiIconId.Aether, "Aether: Arcane Veil energy harvested by Sanctums and Edicts", aether: true);
+        var (aePill, aeVal) = UiKit.MakeResourcePill(UiIconId.Aether, "Aether: Arcane energy for mythic upkeep, Sanctums, Edicts, and battle infusion", aether: true);
         _aetherVal = aeVal; topRow.AddChild(aePill);
 
         var spacer = new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -589,7 +589,7 @@ public partial class CampaignScreen : Node3D
         var state = GameStateNode.Instance.State;
         var a = state.PlayerAlliance;
         var res = state.GetResources(a);
-        var net = _sim.Economy.CalculateNetIncome(a, _sim.Provinces, _sim.Armies, res.Manpower);
+        var net = _sim.Economy.CalculateNetIncome(a, _sim.Provinces, _sim.Armies, res.Manpower, res.CoalSteel, state.Turn);
 
         static void SetPill(Label lbl, int val, int delta)
         {
@@ -597,7 +597,7 @@ public partial class CampaignScreen : Node3D
             lbl.AddThemeColorOverride("font_color", delta < 0 ? new Color(0.96f, 0.45f, 0.40f) : UiKit.Parchment);
         }
 
-        _turnBadge.Text = $"{NationInfo.DisplayName(a)} • Turn {state.Turn}";
+        _turnBadge.Text = $"{NationInfo.DisplayName(a)} • Turn {state.Turn} • VP {_sim.EnemyVictoryPointsCapturedBy(a)}/{CampaignSim.VictoryPointsRequired}";
         SetPill(_treasuryVal, res.Treasury, net.Treasury);
         SetPill(_foodVal, res.Food, net.Food);
         SetPill(_coalVal, res.CoalSteel, net.CoalSteel);
@@ -743,6 +743,8 @@ public partial class CampaignScreen : Node3D
         int held = _sim.Provinces.Cities.Count(c => c.OwnerAlliance == player);
         int captured = _sim.EnemyStartingCitiesCapturedBy(player);
         int required = CampaignSim.EnemyCitiesRequiredToWin(player);
+        int vp = _sim.EnemyVictoryPointsCapturedBy(player);
+        int caps = _sim.EnemyCapitalsCapturedBy(player);
         int regs = _sim.Armies.Where(a => a.Owner == player).Sum(a => a.Regiments.Count);
         int models = _sim.Armies.Where(a => a.Owner == player).Sum(a => a.TotalModels);
 
@@ -751,6 +753,8 @@ public partial class CampaignScreen : Node3D
             $"Alliance: {NationInfo.DisplayName(player)}\n" +
             $"Turns Elapsed: {GameStateNode.Instance.State.Turn}\n" +
             $"Cities Held: {held} / {_sim.Provinces.Cities.Count}\n" +
+            $"Victory Points Captured: {vp} / {CampaignSim.VictoryPointsRequired}\n" +
+            $"Enemy Capitals Captured: {caps} / {CampaignSim.EnemyCapitalsRequired}\n" +
             $"Enemy Cities Captured: {captured} / {required}\n" +
             $"Battles Won: {_sim.BattlesWonByPlayer} / {_sim.BattlesFought}\n" +
             $"Surviving Forces: {regs} regiments ({models} soldiers)";

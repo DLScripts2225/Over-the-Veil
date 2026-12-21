@@ -10,9 +10,25 @@ public static class PlaytestWatch
 {
     public static PlaytestConfig? Pending { get; set; }
 
-    public static BattleSetup CreateSetup(PlaytestConfig cfg) =>
-        new("playtest", $"Playtest: {cfg.ArmyA} vs {cfg.ArmyB}", Alliance.Entente, Alliance.CentralPowers,
-            ArmyPresets.Parse(cfg.ArmyA), ArmyPresets.Parse(cfg.ArmyB), null);
+    public static BattleSetup CreateSetup(PlaytestConfig cfg)
+    {
+        var a = ArmyPresets.Parse(cfg.ArmyA);
+        var b = ArmyPresets.Parse(cfg.ArmyB);
+        bool attackerIsA = cfg.Attacker != PlaytestAttacker.B;
+        var (atk, def) = attackerIsA ? (a, b) : (b, a);
+        if (cfg.MatchPower is { } ratio)
+            (atk, def) = ArmyPresets.MatchPower(atk, def, ratio);
+        int battleSeed = cfg.MapMode == PlaytestMapMode.Varied ? cfg.Seed * 1000 + 1 : 0;
+        var atkAlliance = attackerIsA ? Alliance.Entente : Alliance.CentralPowers;
+        var defAlliance = attackerIsA ? Alliance.CentralPowers : Alliance.Entente;
+        return new("playtest", $"Playtest: {cfg.ArmyA} vs {cfg.ArmyB}", atkAlliance, defAlliance,
+            atk, def, null,
+            TerrainType: cfg.Terrain,
+            AttackerMunitions: cfg.Munitions,
+            DefenderMunitions: cfg.Munitions,
+            DefenderFortLevel: cfg.FortLevel,
+            BattleSeed: battleSeed);
+    }
 
     public static void Attach(BattleSim sim)
     {
