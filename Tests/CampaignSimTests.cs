@@ -73,4 +73,53 @@ public sealed class CampaignSimTests
         Assert.Equal(18, essenState.RecentConquestUnrest);
         Assert.True(sim.Provinces.GetProvince("de_west").PublicOrder < 75);
     }
+
+    [Theory]
+    [InlineData(18, 24)] // ~0.75x
+    [InlineData(24, 24)] // 1.0x
+    [InlineData(36, 24)] // 1.5x
+    public void AutoResolve_MatchesOddsCardWithinFourPoints(int atkModels, int defModels)
+    {
+        Army MakeArmy(Alliance side, int models)
+        {
+            var army = new Army("t_" + side, "Test", side,
+                side == Alliance.Entente ? Nation.Britain : Nation.Germany, "verdun")
+            { CarriedMunitions = 100 };
+            army.Regiments.Add(new Regiment("gb_tommy", models));
+            return army;
+        }
+
+        var card = AutoResolve.EstimateOdds(MakeArmy(Alliance.Entente, atkModels), MakeArmy(Alliance.CentralPowers, defModels));
+        var rng = new Random(12345 + atkModels * 17);
+        const int trials = 2000;
+        int wins = 0;
+        for (int i = 0; i < trials; i++)
+        {
+            var res = AutoResolve.Resolve(MakeArmy(Alliance.Entente, atkModels), MakeArmy(Alliance.CentralPowers, defModels), rng);
+            if (res.AttackerWon) wins++;
+        }
+        float measuredPct = wins * 100f / trials;
+        Assert.InRange(measuredPct, card.WinChancePercent - 4f, card.WinChancePercent + 4f);
+    }
+
+    [Fact]
+    public void CampaignAi_StillAttacksWithUpdatedAutoResolve()
+    {
+        var state = new GameState();
+        state.StartNewCampaign(Alliance.Entente);
+        var sim = new CampaignSim(state);
+        int startCitiesEntente = sim.Provinces.Cities.Count(c => c.OwnerAlliance == Alliance.Entente);
+        int startCitiesCentral = sim.Provinces.Cities.Count(c => c.OwnerAlliance == Alliance.CentralPowers);
+        int startArmies = sim.Armies.Count;
+
+        for (int t = 0; t < 5; t++)
+            sim.EndTurn();
+
+        bool foughtOrCaptured = sim.PendingClash is not null
+            || sim.Provinces.Cities.Count(c => c.OwnerAlliance == Alliance.Entente) != startCitiesEntente
+            || sim.Provinces.Cities.Count(c => c.OwnerAlliance == Alliance.CentralPowers) != startCitiesCentral
+            || sim.Armies.Count != startArmies
+            || sim.Armies.Any(a => a.Owner == Alliance.CentralPowers && a.Regiments.Any(r => r.CurrentModels < r.Definition.ModelCount));
+        Assert.True(foughtOrCaptured, "Expected campaign AI to initiate attacks within 5 turns.");
+    }
 }

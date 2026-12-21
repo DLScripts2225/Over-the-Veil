@@ -53,6 +53,13 @@ public static class AutoResolve
         return (atkPower, defPower);
     }
 
+    private static float WinProbability(float atkPower, float defPower)
+    {
+        float ratio = atkPower / MathF.Max(1f, defPower);
+        float pow = MathF.Pow(ratio, 3f);
+        return Math.Clamp(pow / (1f + pow), 0.05f, 0.95f);
+    }
+
     public static CombatOddsEstimate EstimateOdds(
         Army attacker,
         Army defender,
@@ -61,9 +68,7 @@ public static class AutoResolve
         bool defenderEntrenched = false)
     {
         var (atkPower, defPower) = ComputePowers(attacker, defender, defenderFortLevel, terrain, defenderEntrenched);
-        float ratio = atkPower / Math.Max(1f, defPower);
-        float pow = MathF.Pow(ratio, 3f);
-        float prob = pow / (1f + pow);
+        float prob = WinProbability(atkPower, defPower);
         int pct = Math.Clamp((int)MathF.Round(prob * 100f), 5, 95);
         string rating = pct >= 70 ? "Decisive"
             : pct >= 58 ? "Favorable"
@@ -88,11 +93,9 @@ public static class AutoResolve
     {
         rng ??= new Random();
         var (baseAtk, baseDef) = ComputePowers(attacker, defender, defenderFortLevel, terrain, defenderEntrenched);
-        float atkStr = baseAtk * (0.9f + (float)rng.NextDouble() * 0.2f);
-        float defStr = baseDef * (0.9f + (float)rng.NextDouble() * 0.2f);
-
-        bool attackerWon = atkStr >= defStr;
-        float ratio = attackerWon ? defStr / atkStr : atkStr / defStr;
+        float prob = WinProbability(baseAtk, baseDef);
+        bool attackerWon = rng.NextDouble() < prob;
+        float ratio = Math.Min(1f, attackerWon ? baseDef / Math.Max(1f, baseAtk) : baseAtk / Math.Max(1f, baseDef));
 
         float winnerLossFrac = Math.Clamp(0.15f + 0.45f * ratio, 0.12f, 0.65f);
         float loserLossFrac = Math.Clamp(0.55f + 0.35f * (1f - ratio * 0.5f), 0.55f, 0.95f);
