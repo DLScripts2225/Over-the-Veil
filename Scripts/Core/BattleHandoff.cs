@@ -68,7 +68,9 @@ public sealed record BattleSetup(
     string AttackerName = "",
     string DefenderName = "",
     bool IsCityAssault = false,
-    BattleRulesConfig? Rules = null)
+    BattleRulesConfig? Rules = null,
+    int WarYear = WarCalendar.StartYear,
+    string DateLabel = "") // empty = show no date (battles outside a campaign)
 {
     public BattleRole PlayerRole => PlayerSide == AttackerAlliance ? BattleRole.Attacker : BattleRole.Defender;
     public Alliance AiSide => NationInfo.Opponent(PlayerSide);

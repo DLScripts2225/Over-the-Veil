@@ -440,6 +440,7 @@ public sealed class CampaignSim
         if (defInfuse > 0) _state.TrySpend(def.Owner, 0, defInfuse);
         float atkAetherBonus = atkInfuse * 1.5f;
         float defAetherBonus = defInfuse * 1.5f;
+        var date = WarCalendar.FromTurn(_state.Turn);
 
         return new BattleSetup(
             city.Id,
@@ -461,7 +462,9 @@ public sealed class CampaignSim
             DefenderAetherBonus: defAetherBonus,
             AttackerName: atk.Name,
             DefenderName: def.Name,
-            IsCityAssault: clash.IsCityAssault);
+            IsCityAssault: clash.IsCityAssault,
+            WarYear: date.WarYear,
+            DateLabel: date.Label);
     }
 
     public AutoResolveResult ResolvePendingAuto()

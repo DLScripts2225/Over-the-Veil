@@ -61,6 +61,9 @@ public partial class BattleScreen
         _topLabel = UiKit.MakeLabel("", 13, UiKit.Parchment, HorizontalAlignment.Left);
         row.AddChild(_topLabel);
 
+        if (_sim.Setup.DateLabel.Length > 0)
+            row.AddChild(UiKit.MakeLabel(_sim.Setup.DateLabel, 11, new Color(UiKit.Parchment, 0.65f), HorizontalAlignment.Left));
+
         _timerLabel = UiKit.MakeLabel("15:00", 14, UiKit.Parchment);
         row.AddChild(_timerLabel);
 

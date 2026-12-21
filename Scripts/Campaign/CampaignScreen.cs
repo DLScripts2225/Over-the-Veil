@@ -597,7 +597,7 @@ public partial class CampaignScreen : Node3D
             lbl.AddThemeColorOverride("font_color", delta < 0 ? new Color(0.96f, 0.45f, 0.40f) : UiKit.Parchment);
         }
 
-        _turnBadge.Text = $"{NationInfo.DisplayName(a)} • Turn {state.Turn} • VP {_sim.EnemyVictoryPointsCapturedBy(a)}/{CampaignSim.VictoryPointsRequired}";
+        _turnBadge.Text = $"{NationInfo.DisplayName(a)} • Turn {state.Turn} • {WarCalendar.FromTurn(state.Turn).Label} • VP {_sim.EnemyVictoryPointsCapturedBy(a)}/{CampaignSim.VictoryPointsRequired}";
         SetPill(_treasuryVal, res.Treasury, net.Treasury);
         SetPill(_foodVal, res.Food, net.Food);
         SetPill(_coalVal, res.CoalSteel, net.CoalSteel);
@@ -739,6 +739,7 @@ public partial class CampaignScreen : Node3D
         if (!_sim.IsCampaignOver) return;
 
         var player = GameStateNode.Instance.State.PlayerAlliance;
+        int turn = GameStateNode.Instance.State.Turn;
         bool won = _sim.Winner == player;
         int held = _sim.Provinces.Cities.Count(c => c.OwnerAlliance == player);
         int captured = _sim.EnemyStartingCitiesCapturedBy(player);
@@ -751,7 +752,7 @@ public partial class CampaignScreen : Node3D
         _endCampaignTitle.Text = won ? "CAMPAIGN VICTORY" : "CAMPAIGN DEFEAT";
         _endCampaignSummary.Text =
             $"Alliance: {NationInfo.DisplayName(player)}\n" +
-            $"Turns Elapsed: {GameStateNode.Instance.State.Turn}\n" +
+            $"Turns Elapsed: {turn} ({WarCalendar.FromTurn(turn).Label})\n" +
             $"Cities Held: {held} / {_sim.Provinces.Cities.Count}\n" +
             $"Victory Points Captured: {vp} / {CampaignSim.VictoryPointsRequired}\n" +
             $"Enemy Capitals Captured: {caps} / {CampaignSim.EnemyCapitalsRequired}\n" +
