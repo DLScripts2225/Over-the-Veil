@@ -7,7 +7,7 @@ Godot 4.8 .NET (C#, `net10.0`). Procedural visuals; strict simulation/presentati
 - **Minimal scenes:** Keep `.tscn` diffs surgical; prefer `.gdshader` (`res://shaders/`), `.tres` (`res://materials/`, `res://ui/`), and typed C# builders.
 - **Resources & batching:** Use `res://` paths exclusively, preload shared materials/textures, and batch repeated props with `MultiMeshInstance3D`.
 - **Save compatibility:** New `CampaignPersistence` fields must include safe defaults for older saves.
-- **File size:** Keep new C# files single-purpose (~100–250 lines).
+- **File size:** Keep new C# files single-purpose (~100–250 lines). `Tests/OverTheVeil.Tests.csproj` lists simulation files one by one: add new ones there.
 
 ## Context & Read Discipline
 - Start with `docs/PROGRESS.md` (short status), then find files with `docs/CODEMAP.md`. Don't list folders or search the whole repo.

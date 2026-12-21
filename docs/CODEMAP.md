@@ -15,7 +15,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Campaign movement | Campaign/FreeRoamNav, FreeRoamStepper | Campaign/CampaignArmyController |
 | Map geography | Campaign/**EuropeMapData** | Campaign/**EuropeTerrainBuilder**, **CampaignView**, Campaign*Builder, CampaignCityClusters |
 | Campaign ↔ battle handoff | Core/BattleHandoff | App/SceneRouter |
-| Battle rules | Battle/**BattleSim**, BattleModels | Battle/**BattleScreen**, UnitController |
+| Battle rules | Battle/BattleSim (state, tick) + BattleSim.*.cs parts below, BattleModels | Battle/**BattleScreen**, UnitController |
 | Battle AI | Battle/**AiSquadDirector** (sector assignments), **BattleAi** (targets, artillery, spells) | |
 | Artillery | Battle/**ArtillerySystem** | Battle/**ArtilleryController** |
 | Routes and spacing | Battle/BattlePathfinder, RouteBarriers, SquadMarch, SquadSlotPlanner, SquadSpacing, SectorSpots | |
@@ -23,14 +23,23 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Unit models | Battle/SoldierGear | Battle/UnitMeshBuilder, SoldierMeshBuilder, AetherUnitBuilder, MarkIvTankVisuals, GolemRig, HeavyUnitMotion, UnitMaterials |
 | Battlefield | Battle/BattlefieldLayout, TrenchLines, TrenchCrossings, TerrainField, TerrainMovement | Battle/BattlefieldGenerator, TerrainMeshBuilder, TrenchBuilder, ScatterBuilder, BattleAtmosphere |
 | Combat effects | | Battle/**CombatVfx**, CombatLightPool, BattleParticles, DynamicCraterPool |
-| Magic | Magic/AetherPool, SpellBook (casting is in BattleSim) | Magic/SpellVfx, AetherRiftSceneBuilder |
+| Magic | Magic/AetherPool, SpellBook (casting is in Battle/BattleSim.MortarsAndSpells) | Magic/SpellVfx, AetherRiftSceneBuilder |
 | UI, menus | | UI/WarRoomTheme, UiKit, IconFactory, MainMenu, GameOverlayModals, FieldManualModal, UnitBadgeOverlay |
 | Audio | Audio/AudioSettings | Audio/AudioManager, ProceduralAudioFactory |
 | Balance playtests | Battle/Playtest/PlaytestRunner, ArmyPresets, PlaytestCommander | Battle/Playtest/PlaytestScreen |
 | Trailer, capture | App/FrontAdvancePlan, SectorAssaultPlan | App/TrailerShotRunner, TrailerConquestShot, VerifyShotsRunner, MotionProbe |
 
 ## Grep anchors in the big files
-- **BattleSim**: cover `EvaluateCover`; reserves `TryDeployReserve`; spawning `SpawnSide`; orders `IssueMove` `IssueAttack` `IssueGarrison` `IssueAssault`; routes `PlanRoute` `FollowRoute`; hasty trench `TryOrderDigHastyTrench`; mortars `TryOrderSquadMortar`; spells `TryCastSpell`; tick `StepInternal`; `UpdateMovement` `UpdateCombat` `UpdateMoraleAndSuppression` `UpdateObjectives`; end `CheckVictory` `BuildOutcome`
+- BattleSim is one partial class in small files; open only the part you need:
+  - `BattleSim.cs` state, events, `Step` `StepInternal`
+  - `.Setup` `BuildLayout` `SpawnSide` `TryDeployReserve`
+  - `.Orders` `IssueMove` `IssueAttack` `IssueGarrison` `IssueAssault` `PlanRoute`
+  - `.Trenches` `TryOrderDigHastyTrench` `DamageTrench` `DestroyTrench`
+  - `.MortarsAndSpells` `TryOrderSquadMortar` `TryCastSpell` `UpdateSpellsAndTimers`
+  - `.Movement` `UpdateMovement` `FollowRoute` `MoveToward`
+  - `.Combat` `UpdateCombat` `EvaluateCover` `DefenseMult`
+  - `.Morale` `OnModelsLost` `UpdateMoraleAndSuppression`
+  - `.Objectives` `UpdateObjectives` `CheckVictory` `BuildOutcome`
 - **BattleScreen**: `BuildHud` `UpdateHud` `_UnhandledInput` `OpenBattleModal` `OpenOrdnancePicker` `FinishBattle`
 - **GameStateNode**: `EnsureCampaign` `SaveCurrentCampaign` `LoadSavedCampaign`; the rest is mostly `Capture*Async` screenshot tooling
 - **AiSquadDirector**: `UpdateSide` `DetectUrgentEvents` `AssignInitialAttackerGroups` `StepAttacker` `StepDefender`
