@@ -9,6 +9,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Unit stats | Core/UnitRoster, UnitDefinition, Enums | |
 | Economy, cities, recruiting | Campaign/EconomyManager, ProvinceManager, ProvinceModels, Core/Resources | Campaign/ProvincePanelHud |
 | Campaign turns, victory, armies | Campaign/**CampaignSim**, Army | Campaign/**CampaignScreen** |
+| War dates, year, phase | Core/WarCalendar | Campaign/CampaignScreen (badge), Battle/BattleScreen.HudBuild |
 | Campaign AI | Campaign/CampaignAIManager | |
 | Auto-resolve and odds | Campaign/AutoResolve | |
 | Save/load | Campaign/CampaignPersistence, Core/GameState | App/**GameStateNode** |

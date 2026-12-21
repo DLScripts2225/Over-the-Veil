@@ -62,7 +62,8 @@ public partial class FieldManualModal : Control
                 "• Resting: End Turn restores full MP (80% in hostile territory with 4% attrition; 85% during a Food deficit)."),
             ("Zone of Control, Capture & Resupply",
                 "• Zone of Control (ZoC): Moving within 2.6 units of an enemy army triggers an immediate Battle Clash.\n" +
-                "• City Capture: Marching onto an undefended enemy city snaps into it and flips ownership. Hold 20 cities (or lead after 40 turns) to win.\n" +
+                "• City Capture: Marching onto an undefended enemy city snaps into it and flips ownership.\n" +
+                $"• Victory: Capture {Campaign.CampaignSim.VictoryPointsRequired} Victory Points of enemy cities, take {Campaign.CampaignSim.EnemyCapitalsRequired} enemy capitals, or eliminate the enemy. Otherwise the side with more captured Victory Points wins on turn {Campaign.CampaignSim.MaxTurns}.\n" +
                 "• Field Actions: While in friendly territory, armies can Reinforce Damaged Regiments and resupply Carried Munitions. Nearby friendly armies can Merge."),
             ("Pre-Battle Engagement Modal",
                 "• Fight Real-Time: Launches the 3D tactical trench battle with your carried Munitions.\n" +

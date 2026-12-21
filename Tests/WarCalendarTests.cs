@@ -112,6 +112,48 @@ public sealed class WarCalendarTests
         Assert.Equal("Oct 1916", setup.DateLabel);
     }
 
+    [Theory]
+    [InlineData(40, false)]
+    [InlineData(59, false)]
+    [InlineData(60, true)]
+    public void Campaign_EndsAtTurn60_WithoutOutrightWinner(int turn, bool over)
+    {
+        var (_, sim) = CampaignAtTurn(turn);
+        sim.CheckCampaignVictory();
+        Assert.Equal(over, sim.IsCampaignOver);
+        Assert.Equal(over, sim.Winner is not null);
+    }
+
+    [Fact]
+    public void SaveInProgressAtTurn39_PlaysPastTurn40()
+    {
+        var (state, sim) = CampaignAtTurn(39);
+        var loadedState = new GameState();
+        var loaded = CampaignPersistence.LoadFromJson(CampaignPersistence.ToJson(state, sim), loadedState);
+
+        for (int i = 0; i < 2; i++)
+        {
+            loaded.EndTurn();
+            if (loaded.PendingClash is not null) loaded.ResolvePendingAuto();
+        }
+        Assert.Equal(41, loadedState.Turn);
+        Assert.False(loaded.IsCampaignOver);
+    }
+
+    [Fact]
+    public void SaveEndedAtTurn40_StaysEnded()
+    {
+        var (state, sim) = CampaignAtTurn(40);
+        sim.RestoreMeta(true, Alliance.CentralPowers, 3, 1, 5, "", null);
+        var loadedState = new GameState();
+        var loaded = CampaignPersistence.LoadFromJson(CampaignPersistence.ToJson(state, sim), loadedState);
+
+        loaded.EndTurn();
+        Assert.Equal(40, loadedState.Turn);
+        Assert.True(loaded.IsCampaignOver);
+        Assert.Equal(Alliance.CentralPowers, loaded.Winner);
+    }
+
     [Fact]
     public void SaveLoad_KeepsDate_WithoutNewSaveFields()
     {

@@ -17,7 +17,7 @@ public sealed class CampaignSim
     public const int VictoryPointsRequired = 40;
     public const int EnemyCapitalsRequired = 3;
     public const float EnemyCitiesCaptureFraction = 0.75f;
-    public const int MaxTurns = 40;
+    public const int MaxTurns = 60;
 
     public static int EnemyStartingCityCount(Alliance side) =>
         EuropeMapData.Cities.Count(c => FactionInfo.AllianceOf(c.DefaultFaction) != side);

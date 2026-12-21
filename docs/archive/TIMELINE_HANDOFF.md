@@ -1,6 +1,6 @@
 # War Timeline handoff (Aug 1914 onward)
 
-Status: design approved, **nothing implemented yet**. Line numbers are from commit `c9eda92`; search for the named code if they have moved.
+Status: **implemented 2026-12-21**. Line numbers are from commit `c9eda92`, before the change. `Tests.csproj` needed no edit because it already includes all of `Scripts/Core`.
 
 ## Goal
 Give every campaign turn a historical date, tell every battle its year, and extend the campaign from 40 to 60 turns. No save format change and no `.tscn` change.
@@ -102,3 +102,16 @@ List `WarCalendar.cs` in `Tests/OverTheVeil.Tests.csproj` and add `Tests/WarCale
 5. Full-length campaign runs have been checked for balance after turn 40, and the findings reported.
 6. A battle started without a campaign shows no date and logs no errors.
 7. `docs/PROGRESS.md` has its entry, this file has moved to `docs/archive/`, and the work is committed.
+
+## Balance findings (60 turns)
+Measured with a throwaway harness (not in the repo): auto-resolved battles, 60 seeds per row, with the campaign AI also playing the player's side. The AI does not play like a person, so treat this as a warning, not a verdict. No values were changed.
+
+| Setup | Ended before turn 60 | Reached turn 60 | Entente wins | Central wins | Winner differs from the 40-turn rule |
+|---|---|---|---|---|---|
+| Both AI, Entente moves first | 1 | 59 | 5 | 55 | 3 |
+| Both AI, Central moves first | 1 | 59 | 4 | 56 | 0 |
+| Player passive (either side) | 60 | 0 | the active side wins every run, median turn 12 | | 0 |
+
+- **Stalemate:** in games that reach turn 60, average captured victory points barely move from turn 40 to 60 (Central 13 to 14 and 11 to 12; Entente 1 to 2 and 2 to 2).
+- **Central Powers bias:** already present at turn 40, so not caused by the extension.
+- **Stockpiles:** from turn 40 to 60 manpower grows from about 20,000 to 34,000-41,000, and food and munitions also grow by about 40-80%.
