@@ -20,7 +20,75 @@ public static class ArmyPresets
         ["central_mundane"] = new[] { "de_infanterie", "ah_landwehr", "de_sturm", "ah_bosniaks", "de_minenwerfer" },
         ["entente_aether"] = new[] { "fr_templars", "fr_cuirassiers", "gb_mistwalkers", "gb_sappers", "fr_poilu" },
         ["central_aether"] = new[] { "de_ironhex", "de_alchemists", "ah_muddead", "ah_golem", "de_infanterie" },
+        // Seven balance-suite pairs.
+        ["entente_line"] = new[] { "fr_poilu", "fr_poilu", "gb_tommy", "gb_tommy" },
+        ["central_line"] = new[] { "de_infanterie", "de_infanterie", "ah_landwehr", "ah_landwehr" },
+        ["entente_combined"] = new[] { "fr_poilu", "fr_poilu", "fr_templars", "gb_markiv", "fr_canon75" },
+        ["central_combined"] = new[] { "de_infanterie", "de_infanterie", "de_ironhex", "ah_golem", "ah_skoda" },
+        ["entente_arty"] = new[] { "fr_poilu", "fr_poilu", "gb_tommy", "fr_canon75", "fr_canon75" },
+        ["central_arty"] = new[] { "de_infanterie", "de_infanterie", "ah_landwehr", "de_minenwerfer", "ah_skoda" },
+        ["entente_small"] = new[] { "fr_poilu", "fr_chasseurs" },
+        ["central_small"] = new[] { "de_infanterie", "de_sturm" },
+        ["entente_large"] = new[] { "fr_poilu", "fr_poilu", "gb_tommy", "gb_tommy", "fr_chasseurs", "gb_vickers", "fr_templars", "fr_canon75" },
+        ["central_large"] = new[] { "de_infanterie", "de_infanterie", "ah_landwehr", "ah_landwehr", "de_sturm", "ah_bosniaks", "de_ironhex", "de_minenwerfer" },
     };
+
+    public static readonly (string Name, string Entente, string Central)[] BalancePairs =
+    {
+        ("line", "entente_line", "central_line"),
+        ("mundane", "entente_mundane", "central_mundane"),
+        ("combined", "entente_combined", "central_combined"),
+        ("arty", "entente_arty", "central_arty"),
+        ("super", "entente_aether", "central_aether"),
+        ("small", "entente_small", "central_small"),
+        ("large", "entente_large", "central_large"),
+    };
+
+    /// <summary>Total campaign <see cref="OverTheVeil.Campaign.Regiment.Strength"/> of an army.</summary>
+    public static float Power(IEnumerable<BattleRegimentSpec> army) =>
+        army.Sum(r => new OverTheVeil.Campaign.Regiment(r.UnitId, r.ModelCount).Strength);
+
+    /// <summary>
+    /// Trims men one at a time from the squad closest to full strength until attacker/defender power matches <paramref name="targetRatio"/>.
+    /// Never trims one-model units.
+    /// </summary>
+    public static (IReadOnlyList<BattleRegimentSpec> Attacker, IReadOnlyList<BattleRegimentSpec> Defender) MatchPower(
+        IReadOnlyList<BattleRegimentSpec> attacker, IReadOnlyList<BattleRegimentSpec> defender, float targetRatio)
+    {
+        var atk = attacker.ToList();
+        var def = defender.ToList();
+        if (targetRatio <= 0f) return (atk, def);
+
+        float curRatio() => Power(atk) / MathF.Max(1f, Power(def));
+        bool trimAttacker = curRatio() > targetRatio;
+        var list = trimAttacker ? atk : def;
+
+        while (trimAttacker ? curRatio() > targetRatio : curRatio() < targetRatio)
+        {
+            int bestIdx = -1;
+            float bestFrac = -1f;
+            for (int i = 0; i < list.Count; i++)
+            {
+                var r = list[i];
+                var d = UnitRoster.Get(r.UnitId);
+                if (d.ModelCount <= 1 || r.ModelCount <= 1) continue;
+                float frac = (float)r.ModelCount / d.ModelCount;
+                if (frac > bestFrac) { bestFrac = frac; bestIdx = i; }
+            }
+            if (bestIdx < 0) break;
+
+            float beforeDiff = MathF.Abs(curRatio() - targetRatio);
+            var prev = list[bestIdx];
+            list[bestIdx] = prev with { ModelCount = prev.ModelCount - 1 };
+            float afterDiff = MathF.Abs(curRatio() - targetRatio);
+            if (afterDiff > beforeDiff)
+            {
+                list[bestIdx] = prev;
+                break;
+            }
+        }
+        return (atk, def);
+    }
 
     /// <summary>
     /// Parses a preset name, or a custom list like "fr_poilu*2,fr_templars:8,gb_markiv"
