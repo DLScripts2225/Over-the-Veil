@@ -12,8 +12,9 @@ obj/
 mono_crash.*
 # Claude local
 .claude/settings.local.json
-# Downloaded / generated large binary assets (re-fetch via Tools/AssetPipeline)
-Assets/Textures/Terrain/*.png
+# Retired terrain textures (unused; safe to delete locally)
+Assets/Textures/Terrain/
+# Generated unit models (Tools/AssetPipeline)
 Assets/Models/Units/*.glb
 
 # Generated playtest reports & review media
