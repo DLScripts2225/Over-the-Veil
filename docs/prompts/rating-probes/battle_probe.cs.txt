@@ -1,0 +1,20 @@
+using OverTheVeil.Battle; using OverTheVeil.Battle.Playtest; using OverTheVeil.Campaign; using OverTheVeil.Core;
+// side(E|C) size(S|L) year runs shares...
+bool ge=args[0]=="E"; bool sm=args[1]=="S"; int year=int.Parse(args[2]); int runs=int.Parse(args[3]); var inv=System.Globalization.CultureInfo.InvariantCulture;
+string ent=(sm?"fr_poilu*2,gb_tommy":"fr_poilu*2,gb_tommy*2,fr_templars")+(ge?",fr_canon75*2":(sm?",gb_tommy":",fr_chasseurs"));
+string cen=(sm?"de_infanterie*2,ah_landwehr":"de_infanterie*2,ah_landwehr*2,de_ironhex")+(ge?(sm?",ah_landwehr":",ah_bosniaks"):",de_minenwerfer,ah_skoda");
+bool G(string id)=>UnitRoster.Get(id).Has(UnitTrait.Artillery);
+foreach(var ss in args.Skip(4)){ float sh=0.5f; int ng=int.Parse(ss[..1]); bool sameOpp=ss.EndsWith("m");
+ ent=(sm?"fr_poilu*2,gb_tommy":"fr_poilu*2,gb_tommy*2,fr_templars"); cen=(sm?"de_infanterie*2,ah_landwehr":"de_infanterie*2,ah_landwehr*2,de_ironhex");
+ if(ge){ ent+=ng==0?"":",fr_canon75*"+ng; if(!sameOpp)cen+=sm?",ah_landwehr":",ah_bosniaks"; } else { cen+=ng==0?"":ng==1?",ah_skoda":",de_minenwerfer,ah_skoda"; if(!sameOpp)ent+=sm?",gb_tommy":",fr_chasseurs"; }
+ float Pw(List<BattleRegimentSpec> l){ var g=l.Where(r=>G(r.UnitId)).Select(r=>new Regiment(r.UnitId,r.ModelCount).StrengthIn(year)).OrderDescending().ToList(); return l.Where(r=>!G(r.UnitId)).Sum(r=>new Regiment(r.UnitId,r.ModelCount).StrengthIn(year))+g.Select((v,i)=>i==0?v:v*sh).Sum(); }
+ var a=ArmyPresets.Parse(ent).ToList(); var b=ArmyPresets.Parse(cen).ToList();
+ while(true){ var big=Pw(a)>Pw(b)?a:b; var small=big==a?b:a; int bi=-1; float bf=-1;
+  for(int i=0;i<big.Count;i++){ if(G(big[i].UnitId)||big[i].ModelCount<=1)continue; float f=(float)big[i].ModelCount/UnitRoster.Get(big[i].UnitId).ModelCount; if(f>bf){bf=f;bi=i;} }
+  if(bi<0)break; float before=Pw(big)-Pw(small); var old=big[bi]; big[bi]=old with{ModelCount=old.ModelCount-1}; if(MathF.Abs(Pw(big)-Pw(small))>before){big[bi]=old;break;} }
+ int wa=0,wd=0;
+ foreach(bool entAtk in new[]{true,false}) for(int i=0;i<runs;i++){
+  var sim=PlaytestRunner.CreateSim(new PlaytestConfig(ent,cen,Seed:91,MapMode:PlaytestMapMode.Varied,WarYear:year),a,b,i,entAtk); while(!sim.IsFinished&&sim.ElapsedTime<900)sim.Step(.05f);
+  if(sim.Winner==(ge?Alliance.Entente:Alliance.CentralPowers)){ if(entAtk==ge)wa++; else wd++; } }
+ Console.WriteLine($"{(ge?"Entente":"Central")} guns+opponent {ss} {(sm?"small":"large")} {year}: {50f*(wa+wd)/runs:0}% (atk {100f*wa/runs:0}, def {100f*wd/runs:0})");
+}

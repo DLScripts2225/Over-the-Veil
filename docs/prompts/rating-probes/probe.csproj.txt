@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <OutputType>Exe</OutputType><IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+
+  <ItemGroup>
+    <Compile Include="C:\Over the Veil\Scripts\Core\**\*.cs" LinkBase="Core" />
+    <Compile Include="C:\Over the Veil\Scripts\Campaign\FreeRoamStepper.cs" LinkBase="Campaign" />
+    <Compile Include="C:\Over the Veil\Scripts\Campaign\EuropeMapData.cs" LinkBase="Campaign" />
+    <Compile Include="C:\Over the Veil\Scripts\Campaign\FreeRoamNav.cs" LinkBase="Campaign" />
+    <Compile Include="C:\Over the Veil\Scripts\Campaign\CampaignAIManager.cs" LinkBase="Campaign" />
+    <Compile Include="C:\Over the Veil\Scripts\Campaign\CampaignAiOdds.cs" LinkBase="Campaign" />
+    <Compile Include="C:\Over the Veil\Scripts\Campaign\ProvinceModels.cs" LinkBase="Campaign" />
+    <Compile Include="C:\Over the Veil\Scripts\Campaign\ProvinceManager.cs" LinkBase="Campaign" />
+    <Compile Include="C:\Over the Veil\Scripts\Campaign\EconomyManager.cs" LinkBase="Campaign" />
+    <Compile Include="C:\Over the Veil\Scripts\Campaign\Army.cs" LinkBase="Campaign" />
+    <Compile Include="C:\Over the Veil\Scripts\Campaign\AutoResolve.cs" LinkBase="Campaign" />
+    <Compile Include="C:\Over the Veil\Scripts\Campaign\CampaignSim.cs" LinkBase="Campaign" />
+    <Compile Include="C:\Over the Veil\Scripts\Campaign\CampaignSelectionState.cs" LinkBase="Campaign" />
+    <Compile Include="C:\Over the Veil\Scripts\Campaign\CampaignPersistence.cs" LinkBase="Campaign" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\BattleModels.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\ArtillerySystem.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\ArtilleryDispersion.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\UnitAnimationMap.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\BattleSim*.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\BattleAi.cs" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\AiSquadDirector.cs" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\AiTacticalMemory.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\TrenchLines.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\BattlefieldLayout.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\TerrainField.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\TerrainMovement.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\FormationLayout.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\SoldierLocomotion.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\SoldierSpatialGrid.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\SoldierGait.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\SquadSoldiers.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\SquadMarch.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\TrenchCrossings.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\RouteBarriers.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\SquadSpacing.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\SoldierGround.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\SquadSlotPlanner.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\SectorSpots.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\BattlePathfinder.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\BattleClock.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\SoldierMotionFeedback.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\BadgeStackSolver.cs" LinkBase="Battle" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\Playtest\PlaytestCommander.cs" LinkBase="Battle\Playtest" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\Playtest\ArmyPresets.cs" LinkBase="Battle\Playtest" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\Playtest\PlaytestRunner.cs" LinkBase="Battle\Playtest" />
+    <Compile Include="C:\Over the Veil\Scripts\Battle\Playtest\PlaytestWatch.cs" LinkBase="Battle\Playtest" />
+    <Compile Include="C:\Over the Veil\Scripts\Magic\AetherPool.cs" LinkBase="Magic" />
+    <Compile Include="C:\Over the Veil\Scripts\Magic\SpellBook.cs" LinkBase="Magic" />
+    <Compile Include="C:\Over the Veil\Scripts\Audio\AudioSettings.cs" LinkBase="Audio" />
+  </ItemGroup>
+</Project>

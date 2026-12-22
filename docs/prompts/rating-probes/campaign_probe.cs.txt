@@ -1,0 +1,20 @@
+using System.Reflection; using OverTheVeil.Campaign; using OverTheVeil.Core;
+int ew=0,cw=0,none=0; var ends=new List<int>(); int battles=0; var by=new SortedDictionary<int,(int n,int atk)>(); int reach18=0; int guns=0;
+void SetF(object o,string n,object v)=>o.GetType().GetField(n,BindingFlags.NonPublic|BindingFlags.Instance)!.SetValue(o,v);
+for(int run=0;run<120;run++){
+ var player=run%2==0?Alliance.Entente:Alliance.CentralPowers; var other=NationInfo.Opponent(player);
+ var st=new GameState(); st.StartNewCampaign(player); var sim=new CampaignSim(st);
+ SetF(sim,"_rng",new Random(5000+run)); SetF(sim.Ai,"_rng",new Random(9000+run)); var ai2=new CampaignAIManager(sim.Nav,7000+run);
+ void Res(){ if(sim.PendingClash is null)return; int y=WarCalendar.FromTurn(st.Turn).WarYear; var r=sim.ResolvePendingAuto(); battles++; by.TryGetValue(y,out var v); by[y]=(v.n+1,v.atk+(r.AttackerWon?1:0)); }
+ void Flip(Alliance p)=>st.RestoreBundles(true,p,st.Turn,st.GetResources(Alliance.Entente),st.GetResources(Alliance.CentralPowers));
+ while(!sim.IsCampaignOver&&st.Turn<=60){
+  Flip(other);
+  ai2.RunAiTurn(st,sim.Armies,c=>sim.Provinces.GetCity(c).OwnerAlliance??Alliance.Entente,(c,_)=>sim.Provinces.GetCity(c).OwnerAlliance!=st.AiAlliance,
+   (army,pt)=>{var nr=EuropeMapData.NearestCity(pt.X,pt.Z); string? sn=pt.DistanceTo(new SectorPoint(nr.X,nr.Z))<=CampaignSim.CitySnapRadius?nr.Id:null; return sim.CompleteFreeRoamMove(army,pt,sn,army.WorldPos);},
+   (a,u)=>sim.TryRecruit(a.Id,u),a=>sim.TryReinforceArmy(a.Id),sim.Provinces);
+  Res(); Flip(player); if(sim.IsCampaignOver)break; sim.EndTurn(); Res();
+ }
+ ends.Add(st.Turn); if(WarCalendar.FromTurn(st.Turn).WarYear>=1918)reach18++;
+ var w=sim.Winner; if(w==Alliance.Entente)ew++; else if(w==Alliance.CentralPowers)cw++; else none++;
+}
+ends.Sort(); Console.WriteLine($"Entente {ew} Central {cw} none {none} | median end {ends[60]} | reach 1918 {reach18} | battles {battles} | "+string.Join(", ",by.Select(k=>$"{k.Key}: {k.Value.n} battles, atk {100*k.Value.atk/k.Value.n}%")));
