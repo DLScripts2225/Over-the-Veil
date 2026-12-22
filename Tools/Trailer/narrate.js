@@ -6,7 +6,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const [, , PIPER, MODEL, OUT] = process.argv;
 const LENGTH_SCALE = '1.05';
-const SENTENCE_GAP = 0.2;
+const SENTENCE_GAP = 0.42;
 
 const lines = JSON.parse(fs.readFileSync(path.join(__dirname, 'lines.json'), 'utf8'));
 const config = JSON.parse(fs.readFileSync(`${MODEL}.json`, 'utf8'));

@@ -57,6 +57,15 @@ function brass(t, dur, freq, gain, pan = 0) { // detuned saws through a swelling
   }, pan);
 }
 
+function whistle(t, gain) { // officer's trench whistle: two close tones with a rolling pea
+  let a = 0, b = 0;
+  add(t, 1.15, (x, p) => {
+    const bend = 1 - 0.05 * Math.exp(-x * 18), trill = 0.65 + 0.35 * Math.sin(TAU * 34 * x);
+    a += TAU * 2350 * bend / SR; b += TAU * 2510 * bend / SR;
+    return gain * (Math.sin(a) + 0.7 * Math.sin(b) + 0.15 * rnd()) * trill * Math.min(1, x / 0.03) * Math.min(1, (1 - p) / 0.12);
+  }, 0.15);
+}
+
 // Drone bed in D minor, breathing slowly.
 for (const [f, g, pan] of [[36.7, 0.16, 0], [73.4, 0.08, -0.4], [110, 0.045, 0.4], [146.8, 0.02, 0]])
   add(0, tl.total, (x, p) => g * (Math.sin(TAU * f * x) + 0.4 * Math.sin(TAU * f * 1.004 * x))
@@ -77,6 +86,7 @@ for (let t = drumsIn, c = 0; t < drumsOut - 0.5; t += beat * 8, c++) {
   chords[c % 4].forEach((f, k) => brass(t, dur, f, g * (k === 0 ? 1.2 : 0.7), (k - 1.5) * 0.4));
 }
 for (const t of tl.music.hits) { boom(t, 0.6); riser(t, 1.3, 0.5); }
+for (const t of tl.music.whistles || []) whistle(t, 0.16);
 chords[0].forEach((f, k) => brass(tl.music.final, tl.total - tl.music.final, f, 0.5, (k - 1.5) * 0.4));
 
 // Soft clip and write 16-bit stereo.

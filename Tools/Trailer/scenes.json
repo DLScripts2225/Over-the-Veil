@@ -1,13 +1,15 @@
 [
- {"art":"open","texts":[{"text":"1914","size":190,"color":"0xF3DFAE","y":400,"from":0.05,"to":0.42},{"text":"SOMETHING ANSWERED","size":92,"color":"0xC9A6FF","y":450,"from":0.6,"to":1}]},
- {"hold":2.5,"clips":[{"src":"campaign","mark":"map_wide","off":0.5,"label":"ENTENTE  vs  CENTRAL POWERS"}]},
- {"hold":3.5,"clips":[{"src":"campaign","mark":"map_zoom","off":1,"w":1.3,"label":"TURN-BASED CAMPAIGN"},{"src":"campaign","mark":"province","off":0.3,"w":0.9,"label":"BUILD  •  TAX  •  RECRUIT"},{"src":"conquest","mark":"recruit","off":0.4,"w":1,"label":"RAISE AN ARMY"}]},
- {"hold":2,"clips":[{"src":"conquest","mark":"orders","off":0.4,"w":0.8,"label":"TARGET: METZ"},{"src":"conquest","mark":"march","off":0,"w":1.2,"label":"FIGHT OR AUTO-RESOLVE"}]},
- {"clips":[{"src":"conquest","mark":"plan","off":0.2,"w":0.8,"label":"PAUSE AND PLAN"},{"src":"conquest","mark":"advance","off":0.5,"w":1.3,"label":"REAL-TIME TRENCH ASSAULT"}]},
- {"clips":[{"src":"entente","mark":"hero_fr_templars","off":0.4,"label":"TEMPLARS OF THE MARNE"},{"src":"entente","mark":"hero_gb_markiv","off":0.4,"label":"MARK IV LANDSHIP"}]},
- {"clips":[{"src":"central","mark":"hero_de_ironhex","off":0.4,"w":1,"label":"IRON HEX SQUADS"},{"src":"central","mark":"hero_ah_muddead","off":0.4,"w":0.8,"label":"MUD-DEAD REVENANTS"},{"src":"central","mark":"hero_ah_golem","off":0.3,"w":1.2,"label":"THE PRAGUE GOLEM"}]},
- {"clips":[{"src":"entente","mark":"gb_arc_tempest","off":0.3,"label":"CASUALTIES CHARGE YOUR AETHER"},{"src":"central","mark":"ah_dread_toll","off":0.5,"label":"8 BATTLEFIELD SPELLS"}]},
- {"clips":[{"src":"conquest","mark":"sector1_flip","off":-2.2,"w":1.2,"label":"CAPTURE A SECTOR"},{"src":"conquest","mark":"sector2_flip","off":-1.7,"w":1.5,"label":"2 SECTORS OR THE COMMAND TRENCH WINS","size":46},{"src":"defeat","mark":"defeat_result","off":-1,"w":1,"label":"DEFEND: HOLD THE LINE"}]},
- {"hold":3,"clips":[{"src":"conquest","mark":"metz_before","off":0.2,"w":0.65,"label":"METZ: ENEMY HELD"},{"src":"conquest","mark":"metz_after","off":0.1,"w":1,"label":"METZ: CAPTURED"},{"src":"conquest","mark":"campaign_won","until":true,"w":1.7,"label":"PUSH THE FRONT"},{"src":"conquest","mark":"campaign_won","off":0,"w":1.6,"label":"BREAK THEIR EMPIRE, WIN THE WAR"}]},
- {"art":"close","texts":[{"text":"OVER THE VEIL","size":170,"color":"0xF3DFAE","y":400,"from":0.06},{"text":"Europe, 1914 — where the trenches bleed Aether","size":46,"color":"0xC9A6FF","y":620,"from":0.3}]}
+ {"art":"open","hold":0.8,"texts":[{"text":"AUGUST 1914","size":110,"color":"0xF3DFAE","y":430,"from":0.08,"to":0.75}]},
+ {"cue":"hit","hold":0.3,"clips":[{"src":"central","mark":"muddead","off":0.05}]},
+ {"hold":0.6,"clips":[{"src":"central","mark":"golem_late","off":0.1,"w":1.2},{"src":"entente","mark":"gb_arc_tempest","off":0.4,"w":0.85},{"src":"central","mark":"de_viridian_barrage","off":0.6,"w":1.05}]},
+ {"cue":"drumsIn","hold":0.8,"clips":[{"src":"campaign","mark":"province","until":true}]},
+ {"hold":1.6,"clips":[{"src":"conquest","mark":"recruit","off":0.6,"w":1,"hud":true,"label":"TURN-BASED CAMPAIGN"},{"src":"conquest","mark":"orders","off":0.8,"w":0.8},{"src":"conquest","mark":"march","off":0.2,"w":1}]},
+ {"clips":[{"src":"conquest","mark":"plan","off":0,"speed":0.78,"hud":true,"label":"REAL-TIME BATTLES WITH PAUSE"}]},
+ {"cue":"whistle","silent":true,"hold":6.6,"clips":[{"src":"entente","mark":"charge","off":0,"w":0.65},{"src":"entente","mark":"behind","off":0.3,"w":1.2},{"src":"conquest","mark":"advance","off":1.5,"w":1}]},
+ {"hold":0.9,"clips":[{"src":"entente","mark":"templars","off":0.7,"w":1,"label":"TEMPLARS OF THE MARNE"},{"src":"entente","mark":"landship","off":2.6,"w":1.15,"label":"MARK IV LANDSHIP"}]},
+ {"cue":"hit","hold":1.3,"clips":[{"src":"central","mark":"ironhex","off":0.05,"w":1.05,"label":"IRON HEX SQUADS"},{"src":"central","mark":"defence","off":0.1,"w":0.75},{"src":"central","mark":"golem","off":0.35,"w":1.45,"label":"THE PRAGUE GOLEM"}]},
+ {"hold":0.8,"clips":[{"src":"conquest","mark":"sector1_flip","off":1.35,"w":0.9},{"src":"central","mark":"ah_dread_toll","off":0.65,"w":1}]},
+ {"cue":"hit","hold":1.4,"clips":[{"src":"conquest","mark":"sector1","off":2.3,"w":0.9},{"src":"central","mark":"defence","off":2.5,"w":0.9},{"src":"conquest","mark":"campaign_won","until":true,"speed":2,"w":1.4}]},
+ {"cue":"drumsOut","hold":1.6,"clips":[{"src":"central","mark":"ah_dread_toll","until":true}]},
+ {"cue":"hit","art":"close","hold":2.4,"texts":[{"text":"OVER THE VEIL","size":170,"color":"0xF3DFAE","y":400,"from":0.06},{"text":"Lead an alliance. Hold the trenches. Survive the Aether.","size":44,"color":"0xC9A6FF","y":620,"from":0.3}]}
 ]

@@ -28,7 +28,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | UI, menus | | UI/WarRoomTheme, UiKit, IconFactory, MainMenu, GameOverlayModals, FieldManualModal, UnitBadgeOverlay |
 | Audio | Audio/AudioSettings | Audio/AudioManager, ProceduralAudioFactory |
 | Balance playtests | Battle/Playtest/PlaytestRunner, ArmyPresets, PlaytestCommander | Battle/Playtest/PlaytestScreen |
-| Trailer, capture | App/FrontAdvancePlan, SectorAssaultPlan | App/TrailerShotRunner, TrailerConquestShot, VerifyShotsRunner, MotionProbe |
+| Trailer, capture | App/FrontAdvancePlan, SectorAssaultPlan | App/TrailerShotRunner, TrailerBattleShots, TrailerCamera, TrailerConquestShot, VerifyShotsRunner, MotionProbe |
 
 ## Grep anchors in the big files
 - BattleSim is one partial class in small files; open only the part you need:

@@ -21,7 +21,9 @@ public static class TrailerConquestShot
         var campaign = game.EnsureCampaign();
         var (screen, view) = await OpenCampaignAsync(game);
 
+        TrailerShotRunner.SetHud(screen, false);
         await TrailerShotRunner.Film(game, "metz_before", 75, t => MetzCamera(view, t));
+        TrailerShotRunner.SetHud(screen, true);
         await MarchAsync(game, screen, view, campaign);
         if (campaign.PendingClash is null) throw new InvalidOperationException("The march on Metz did not start a battle.");
 
@@ -33,6 +35,7 @@ public static class TrailerConquestShot
         game.State.PendingBattle = null;
         GD.Print($"[Trailer] metz owner={campaign.Provinces.GetCity(CityId).OwnerAlliance}");
         (screen, view) = await OpenCampaignAsync(game);
+        TrailerShotRunner.SetHud(screen, false);
         await TrailerShotRunner.Film(game, "metz_after", 105, t => MetzCamera(view, t));
 
         var plan = new FrontAdvancePlan(game.State, campaign);
@@ -41,7 +44,7 @@ public static class TrailerConquestShot
             plan.PlayTurn();
             screen.RefreshAll();
             string mark = campaign.IsCampaignOver ? "campaign_won" : $"turn_{game.State.Turn}";
-            await TrailerShotRunner.Film(game, mark, campaign.IsCampaignOver ? 150 : 20, _ => view.SetCameraView(new Vector3(1f, 0f, 1f), 44f));
+            await TrailerShotRunner.Film(game, mark, campaign.IsCampaignOver ? 60 : 20, _ => view.SetCameraView(new Vector3(1f, 0f, 1f), 44f));
         }
         foreach (var line in plan.BattleLog) GD.Print($"[Trailer] {line}");
         int cities = campaign.Provinces.Cities.Count(c => c.OwnerAlliance == Alliance.Entente);
@@ -103,18 +106,22 @@ public static class TrailerConquestShot
             cam.SetView(centre, 34f, 26f, 180f + Mathf.Lerp(22f, -10f, t));
         });
 
+        TrailerBattleShots.HideInterface(battle);
+        var film = TrailerCamera.Attach(battle);
         foreach (var (sector, name) in new[] { (first, "sector1"), (second, "sector2") })
         {
             await SkipUntilAsync(game, sim, () => sector.CaptureProgress > 0.6f);
-            var focus = new Vector3(sector.Position.X, 1.5f, sector.Position.Z);
+            film.Cut();
+            float turn = 0f;
+            void Orbit() => film.Follow(new Vector2(sector.Position.X, sector.Position.Z), 2f, 18f, 8.5f, 200f - (turn += 0.06f), 38f);
             TrailerShotRunner.Mark(name);
             for (int f = 0; f < 1800 && !sim.IsFinished && sector.Controller != Alliance.Entente; f++)
             {
-                cam.SetView(focus, 23f, 52f, 190f - f * 0.04f); // steep, so dead trees never hide the flag
+                Orbit();
                 await game.WaitFrames(1);
             }
             TrailerShotRunner.Mark($"{name}_flip");
-            await game.WaitFrames(sim.IsFinished ? 100 : 50);
+            for (int f = 0; f < 60; f++) { Orbit(); await game.WaitFrames(1); }
         }
         GD.Print($"[Trailer] conquest: finished={sim.IsFinished} winner={sim.Winner} reason={sim.WinReason} time={sim.ElapsedTime:0}s");
     }
