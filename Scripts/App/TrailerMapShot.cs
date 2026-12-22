@@ -28,5 +28,14 @@ public static class TrailerMapShot
             var (x, z) = EuropeMapData.Geo(lon, lat);
             await TrailerShotRunner.Film(game, name, 40, _ => view.SetCameraView(new Vector3(x, 0f, z), zoom));
         }
+        var army = game.Campaign!.Armies.First(a => a.Owner == Alliance.Entente);
+        var from = new Vector3(army.WorldPos.X, 0f, army.WorldPos.Z);
+        int frame = 0;
+        await TrailerShotRunner.Film(game, "march", 60, _ =>
+        {
+            var at = from + new Vector3(0.6f, 0f, 1f) * (0.03f * frame++);
+            view.SetCameraView(from + new Vector3(0f, 0f, 1f), 9f);
+            view.UpdateArmyVisualPos(army.Id, at with { Y = MapRelief.HeightAt(at.X, at.Z) + 0.035f });
+        });
     }
 }

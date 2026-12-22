@@ -220,7 +220,7 @@ void fragment() {
 	vec3 ink_col = vec3(0.10, 0.08, 0.06);
 	vec3 border_col = clamp(pol * 1.48 + vec3(0.08), 0.0, 1.0);
 	vec3 bdr_thread_col = mix(ink_col, border_col * 1.15, 0.72);
-	float thread_alpha = clamp(nat_ink * mix(0.28, 0.90, bdr_dash) + prov_dash * 0.22, 0.0, 1.0) * land_mask;
+	float thread_alpha = clamp(nat_ink * mix(0.28, 0.90, bdr_dash) + prov_dash * 0.22, 0.0, 1.0) * land_mask * (1.0 - rock_mask * 0.8);
 
 	vec3 tac_out = mix(relief_base, border_col, inner_shade * 0.26 * land_mask);
 	tac_out = mix(tac_out, bdr_thread_col, thread_alpha * 0.78);

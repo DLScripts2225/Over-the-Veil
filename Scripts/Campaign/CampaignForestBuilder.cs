@@ -1,11 +1,9 @@
 using Godot;
-using OverTheVeil.Battle;
 
 namespace OverTheVeil.Campaign;
 
 /// <summary>
-/// Scatters Europe's deciduous and evergreen woodland canopy tufts via a single
-/// MultiMeshInstance3D draw call with per-instance color variation and real shadows,
+/// Scatters Europe's broadleaf and pine woods as baked clumps (MapModels), one MultiMesh per clump shape,
 /// giving forested hills (Vosges, Ardennes, Black Forest, Bavaria, Massif Central)
 /// tangible 3D depth without cluttering cities or rivers.
 /// </summary>
@@ -13,14 +11,15 @@ public partial class CampaignForestBuilder : Node3D
 {
     private const float GridStep = 0.54f;
     private const int MaxTrees = 3600;
+    private static readonly string[] Shapes = { "pines_0", "pines_1", "leaves_0", "leaves_1" };
 
     public void Build(Func<float, float, float> sampleMeshHeight)
     {
         foreach (Node c in GetChildren()) c.QueueFree();
 
         var cities = EuropeMapData.Cities;
-        var transforms = new List<Transform3D>(MaxTrees);
-        var colors = new List<Color>(MaxTrees);
+        var clumps = Shapes.Select(_ => new List<(Transform3D At, Color Tint)>()).ToArray();
+        int planted = 0;
 
         // Precompute woodland focus centers in world space (Vosges, Ardennes, Black Forest, Bavaria, Harz, Brandenburg, Massif Central, Brittany, Carpathian foothills)
         var regions = new (float X, float Z, float Rx, float Rz, float W)[]
@@ -43,9 +42,9 @@ public partial class CampaignForestBuilder : Node3D
         float minZ = -EuropeMapData.HalfD + 1.5f;
         float maxZ = EuropeMapData.HalfD - 1.5f;
 
-        for (float gz = minZ; gz <= maxZ && transforms.Count < MaxTrees; gz += GridStep)
+        for (float gz = minZ; gz <= maxZ && planted < MaxTrees; gz += GridStep)
         {
-            for (float gx = minX; gx <= maxX && transforms.Count < MaxTrees; gx += GridStep)
+            for (float gx = minX; gx <= maxX && planted < MaxTrees; gx += GridStep)
             {
                 float x = gx + ((float)rng.NextDouble() - 0.5f) * GridStep * 0.85f;
                 float z = gz + ((float)rng.NextDouble() - 0.5f) * GridStep * 0.85f;
@@ -89,66 +88,38 @@ public partial class CampaignForestBuilder : Node3D
                 // Thin slightly for natural glades
                 if (rng.NextDouble() > Math.Clamp((density - 0.56f) * 1.35f, 0.25f, 0.92f)) continue;
 
-                float scaleXZ = 0.16f + (float)rng.NextDouble() * 0.13f;
-                float scaleY = 0.18f + (float)rng.NextDouble() * 0.18f;
+                float size = 0.72f + (float)rng.NextDouble() * 0.42f;
+                float tall = size * (0.85f + (float)rng.NextDouble() * 0.35f);
                 float yaw = (float)rng.NextDouble() * MathF.Tau;
-                var basis = Basis.FromEuler(new Vector3(0f, yaw, 0f)).Scaled(new Vector3(scaleXZ, scaleY, scaleXZ));
-                transforms.Add(new Transform3D(basis, new Vector3(x, h - 0.02f, z)));
-
-                // Vary between deep evergreen pine (high/east) and rich deciduous green
-                bool evergreen = h > 0.42f || rng.NextDouble() < 0.52;
-                float tint = 0.85f + (float)rng.NextDouble() * 0.30f;
-                var col = evergreen
-                    ? new Color(0.08f * tint, 0.16f * tint, 0.075f * tint)
-                    : new Color(0.14f * tint, 0.24f * tint, 0.105f * tint);
-                colors.Add(col);
+                var basis = Basis.FromEuler(new Vector3(0f, yaw, 0f)) * Basis.FromScale(new Vector3(size, tall, size));
+                bool evergreen = h > 0.42f || rng.NextDouble() < 0.38;
+                float tint = 0.82f + (float)rng.NextDouble() * 0.18f;
+                clumps[(evergreen ? 0 : 2) + rng.Next(2)].Add((new Transform3D(basis, new Vector3(x, h - 0.02f, z)), new Color(tint, tint, tint)));
+                planted++;
             }
         }
 
-        if (transforms.Count == 0) return;
-
-        var mat = new StandardMaterial3D
+        for (int shape = 0; shape < Shapes.Length; shape++)
         {
-            VertexColorUseAsAlbedo = true,
-            Roughness = 0.93f,
-            Metallic = 0.0f,
-        };
-        var mesh = BuildCanopyClusterMesh(mat);
-
-        var mm = new MultiMesh
-        {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            UseColors = true,
-            Mesh = mesh,
-            InstanceCount = transforms.Count,
-        };
-        for (int i = 0; i < transforms.Count; i++)
-        {
-            mm.SetInstanceTransform(i, transforms[i]);
-            mm.SetInstanceColor(i, colors[i]);
+            var mm = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                UseColors = true,
+                Mesh = MapModels.Load(Shapes[shape]),
+                InstanceCount = clumps[shape].Count,
+            };
+            for (int i = 0; i < clumps[shape].Count; i++)
+            {
+                mm.SetInstanceTransform(i, clumps[shape][i].At);
+                mm.SetInstanceColor(i, clumps[shape][i].Tint);
+            }
+            AddChild(new MultiMeshInstance3D { Name = $"Woods_{Shapes[shape]}", Multimesh = mm });
         }
-
-        AddChild(new MultiMeshInstance3D
-        {
-            Name = "ForestCanopyMultiMesh",
-            Multimesh = mm,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-        });
     }
 
     private static (float X, float Z, float Rx, float Rz, float W) MakeRegion(float lon, float lat, float sLon, float sLat, float w)
     {
         var (x, z) = EuropeMapData.Geo(lon, lat);
         return (x, z, sLon * EuropeMapData.DegLonToX, sLat * EuropeMapData.DegLatToZ, w);
-    }
-
-    private static Mesh BuildCanopyClusterMesh(Material mat)
-    {
-        var b = new MeshPartBuilder();
-        // Compact 3-crown conifer/broadleaf cluster for organic silhouette in 1 draw call
-        b.AddCylinder(mat, 0.08f, 0.62f, 1.05f, new Vector3(0f, 0.52f, 0f), segs: 6);
-        b.AddCylinder(mat, 0.06f, 0.48f, 0.80f, new Vector3(0.32f, 0.40f, 0.18f), segs: 6);
-        b.AddCylinder(mat, 0.06f, 0.46f, 0.76f, new Vector3(-0.28f, 0.38f, -0.22f), segs: 6);
-        return b.Commit();
     }
 }

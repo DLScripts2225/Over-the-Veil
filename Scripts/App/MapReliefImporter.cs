@@ -50,7 +50,9 @@ public static class MapReliefImporter
             });
             foreach (float v in values) file.Write(v);
         }
-        GD.Print("[Map] exported base.f32");
+        var cities = EuropeMapData.Cities.Select(c => new { id = c.Id, tier = c.Tier.ToString(), role = c.Role.ToString(), port = c.Role == CityRole.Port, south = c.Z > 10f });
+        File.WriteAllText(Path.Combine(folder, "cities.json"), System.Text.Json.JsonSerializer.Serialize(cities));
+        GD.Print("[Map] exported base.f32 and cities.json");
     }
 
     private static void Import(string folder)
@@ -72,5 +74,36 @@ public static class MapReliefImporter
         var error = ResourceSaver.Save(image, MapRelief.ResourcePath, ResourceSaver.SaverFlags.Compress);
         if (error != Error.Ok) throw new InvalidOperationException(error.ToString());
         GD.Print("[Map] imported the relief");
+        ImportModels(folder);
+    }
+
+    /// <summary>Corners written by shapes.py: position, normal and colour, three to a triangle.</summary>
+    private static void ImportModels(string folder)
+    {
+        DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(MapModels.Folder));
+        int triangles = 0;
+        var files = Directory.GetFiles(folder, "*.map");
+        foreach (string file in files)
+        {
+            using var reader = new BinaryReader(File.OpenRead(file));
+            Vector3 Next() => new(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            var corners = new (Vector3 At, Vector3 Normal, Color Colour)[reader.ReadInt32()];
+            for (int i = 0; i < corners.Length; i++)
+                corners[i] = (Next(), Next(), new Color(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()));
+            var st = new SurfaceTool();
+            st.Begin(Mesh.PrimitiveType.Triangles);
+            for (int i = 0; i < corners.Length; i++)
+            {
+                var (at, normal, colour) = corners[i - i % 3 + (3 - i % 3) % 3]; // Godot winds its faces clockwise
+                st.SetNormal(normal);
+                st.SetColor(colour);
+                st.AddVertex(at);
+            }
+            st.Index();
+            var error = ResourceSaver.Save(st.Commit(), $"{MapModels.Folder}{Path.GetFileNameWithoutExtension(file)}.res", ResourceSaver.SaverFlags.Compress);
+            if (error != Error.Ok) throw new InvalidOperationException($"{file}: {error}");
+            triangles += corners.Length / 3;
+        }
+        GD.Print($"[Map] imported {files.Length} models, {triangles} triangles");
     }
 }

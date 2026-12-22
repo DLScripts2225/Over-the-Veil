@@ -21,7 +21,8 @@ public partial class CampaignView : Node3D
     private CampaignRailAndFrontBuilder _railFronts = null!;
 
     private readonly List<(string CityId, Node3D Root, Node3D Model, Label3D Label, SettlementTier Tier)> _cityVisuals = new();
-    private readonly List<(string ArmyId, Node3D Root, Vector3 BasePos, float Phase, bool Marching)> _armyVisuals = new();
+    private readonly Dictionary<string, ArmyMarker> _armies = new();
+    private readonly MapLabels _labels = new();
     private readonly Dictionary<string, CampaignFaction> _lastOwners = new();
 
     public bool InputBlocked { get; set; }
@@ -149,29 +150,12 @@ public partial class CampaignView : Node3D
 
     public void SetArmyMarching(string armyId, bool marching)
     {
-        for (int i = 0; i < _armyVisuals.Count; i++)
-        {
-            if (_armyVisuals[i].ArmyId == armyId)
-            {
-                var v = _armyVisuals[i];
-                _armyVisuals[i] = (v.ArmyId, v.Root, v.BasePos, v.Phase, marching);
-                return;
-            }
-        }
+        if (!marching && _armies.TryGetValue(armyId, out var marker)) marker.Halt();
     }
 
     public void UpdateArmyVisualPos(string armyId, Vector3 worldPos)
     {
-        for (int i = 0; i < _armyVisuals.Count; i++)
-        {
-            if (_armyVisuals[i].ArmyId == armyId)
-            {
-                var v = _armyVisuals[i];
-                v.Root.Position = worldPos;
-                _armyVisuals[i] = (v.ArmyId, v.Root, worldPos, v.Phase, true);
-                return;
-            }
-        }
+        if (_armies.TryGetValue(armyId, out var marker)) marker.MarchTo(worldPos);
     }
 
     public void Refresh(CampaignSim sim, string? selectedArmyId)
@@ -182,7 +166,8 @@ public partial class CampaignView : Node3D
         foreach (Node c in _citiesRoot.GetChildren()) c.QueueFree();
         foreach (Node c in _armiesRoot.GetChildren()) c.QueueFree();
         _cityVisuals.Clear();
-        _armyVisuals.Clear();
+        _armies.Clear();
+        _labels.Clear();
 
         var cityOwners = sim.Provinces.Cities.ToDictionary(c => c.Def.Id, c => c.OwnerFaction);
         bool ownersChanged = _lastOwners.Count != cityOwners.Count;
@@ -234,7 +219,7 @@ public partial class CampaignView : Node3D
             {
                 Text = city.Tier == SettlementTier.Capital ? $"★ {city.Name}" : city.Name,
                 Font = WarRoomTheme.Serif(city.Tier == SettlementTier.Capital),
-                Position = new Vector3(0f, city.Tier == SettlementTier.Town ? 0.78f : 0.96f, plinthR + 0.36f),
+                Position = new Vector3(0f, 0.10f, plinthR + 0.30f),
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
                 FontSize = city.Tier switch
                 {
@@ -259,6 +244,7 @@ public partial class CampaignView : Node3D
             };
             root.AddChild(label);
             _cityVisuals.Add((city.Id, root, model, label, city.Tier));
+            _labels.Add(city.Id, label, isArmy: false, rank: city.Tier switch { SettlementTier.Capital => 0, SettlementTier.MajorCity => 2, _ => 3 });
         }
 
         var selectedArmy = selectedArmyId is not null ? sim.ArmyById(selectedArmyId) : null;
@@ -276,64 +262,15 @@ public partial class CampaignView : Node3D
         {
             var (ax, az) = ResolveArmyCoords(sim, army);
             float y = Terrain.SampleMeshHeight(ax, az);
-            var basePos = new Vector3(ax, y + 0.035f, az);
-            var root = new Node3D { Position = basePos, Name = $"Army_{army.Id}" };
-            _armiesRoot.AddChild(root);
-
-            bool isEntente = army.Owner == Alliance.Entente;
-            var primary = UiKit.ToColor(NationInfo.PrimaryColor(army.PrimaryNation));
-            var enamel = isEntente ? new Color(0.20f, 0.34f, 0.58f) : new Color(0.55f, 0.18f, 0.16f);
-
-            // Grounded antique-brass pedestal ring + faction enamel disc (no floating)
-            root.AddChild(new MeshInstance3D
-            {
-                Mesh = TabletopPieces.ArmyBrassBase(),
-                Position = Vector3.Zero,
-            });
-            root.AddChild(new MeshInstance3D
-            {
-                Mesh = TabletopPieces.ArmyEnamelDisc(),
-                MaterialOverride = new StandardMaterial3D
-                {
-                    AlbedoColor = enamel,
-                    Roughness = 0.38f,
-                    Metallic = 0.25f,
-                },
-                Position = Vector3.Zero,
-            });
-
-            root.AddChild(new MeshInstance3D
-            {
-                Mesh = TabletopPieces.Infantry(brass: isEntente),
-                Position = new Vector3(0f, 0.08f, 0f),
-                Scale = Vector3.One * 0.80f,
-                RotationDegrees = new Vector3(0f, isEntente ? 35f : 215f, 0f),
-            });
-
-            var banner = TabletopPieces.Banner(primary, enamel, army.Id.Length * 1.1f);
-            banner.Position = new Vector3(0.38f, 0.08f, 0.26f);
-            banner.Scale = Vector3.One * 0.82f;
-            root.AddChild(banner);
-
-            if (army.Id == selectedArmyId)
-            {
-                root.AddChild(new MeshInstance3D
-                {
-                    Mesh = new TorusMesh { InnerRadius = 0.65f, OuterRadius = 0.76f, Rings = 36 },
-                    MaterialOverride = new StandardMaterial3D
-                    {
-                        AlbedoColor = WarRoomTheme.BrassBright,
-                        EmissionEnabled = true,
-                        Emission = new Color(1f, 0.82f, 0.38f),
-                        EmissionEnergyMultiplier = 0.65f,
-                    },
-                    Position = new Vector3(0f, 0.04f, 0f),
-                });
-            }
+            var marker = ArmyMarker.Create(army, army.Id == selectedArmyId);
+            marker.Position = new Vector3(ax, y + 0.035f, az);
+            _armiesRoot.AddChild(marker);
+            _armies[army.Id] = marker;
+            _labels.Add(army.Id, marker.Label, isArmy: true, rank: 1);
 
             if (selectedArmy is not null && army.Owner != selectedArmy.Owner)
             {
-                root.AddChild(new MeshInstance3D
+                marker.AddChild(new MeshInstance3D
                 {
                     Mesh = zocMesh,
                     MaterialOverride = zocMat,
@@ -341,30 +278,6 @@ public partial class CampaignView : Node3D
                 });
             }
 
-            int bars = (int)MathF.Round(Math.Clamp(army.FreeMp / Math.Max(1f, army.MaxFreeMp), 0f, 1f) * 5f);
-            string mpBar = new string('█', bars) + new string('░', 5 - bars);
-            string mpLine = army.IsEntrenched
-                ? "ENTRENCHED (+1 Fort)"
-                : (army.CanMove
-                    ? $"MP {mpBar} {army.FreeMp:0}/{army.MaxFreeMp:0} ({army.Fatigue})"
-                    : "EXHAUSTED — End Turn to Rest");
-
-            root.AddChild(new Label3D
-            {
-                Text = $"{army.Name} [{army.Regiments.Count}]\n{mpLine}",
-                Font = WarRoomTheme.Serif(bold: true),
-                Position = new Vector3(0f, 1.98f, 0f),
-                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-                FontSize = 22,
-                PixelSize = 0.012f,
-                Modulate = !army.CanMove
-                    ? new Color(1.0f, 0.52f, 0.42f)
-                    : (isEntente ? new Color(0.80f, 0.89f, 1f) : new Color(1f, 0.80f, 0.74f)),
-                OutlineModulate = new Color(0.06f, 0.05f, 0.04f, 0.95f),
-                OutlineSize = 8,
-            });
-
-            _armyVisuals.Add((army.Id, root, basePos, army.Id.GetHashCode() * 0.1f, false));
         }
 
         _railFronts.RefreshFronts(sim, Terrain.SampleMeshHeight);
@@ -376,7 +289,7 @@ public partial class CampaignView : Node3D
 
     public override void _Process(double delta)
     {
-        // Army miniatures remain firmly grounded on their brass tabletop rings (no floating bob).
+        _labels.Arrange(CameraController.Camera);
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -402,7 +315,7 @@ public partial class CampaignView : Node3D
     private void HandleLeftPick(Vector2 screenPos, Vector3? groundHit)
     {
         // 1. City label screen-space hit (so garrisoned armies never make city badges unclickable)
-        string? hitCityLabel = PickCityLabelScreen(screenPos);
+        string? hitCityLabel = _labels.Pick(screenPos, army: false);
         if (hitCityLabel is not null)
         {
             CityClicked?.Invoke(hitCityLabel);
@@ -438,7 +351,7 @@ public partial class CampaignView : Node3D
             return;
         }
 
-        string? hitCityId = PickCityLabelScreen(screenPos) ?? PickCityGround(groundHit)?.Id;
+        string? hitCityId = _labels.Pick(screenPos, army: false) ?? PickCityGround(groundHit)?.Id;
         if (hitCityId is not null)
         {
             CityRightClicked?.Invoke(hitCityId);
@@ -449,40 +362,19 @@ public partial class CampaignView : Node3D
             TerrainRightClicked?.Invoke(groundHit.Value);
     }
 
-    private string? PickCityLabelScreen(Vector2 screenPos)
-    {
-        var cam = CameraController.Camera;
-        string? bestId = null;
-        float bestDist = float.MaxValue;
-        foreach (var (cityId, _, _, label, _) in _cityVisuals)
-        {
-            var wp = label.GlobalPosition;
-            if (cam.IsPositionBehind(wp)) continue;
-            var sp = cam.UnprojectPosition(wp);
-            float dx = MathF.Abs(sp.X - screenPos.X);
-            float dy = MathF.Abs(sp.Y - screenPos.Y);
-            if (dx <= 58f && dy <= 16f)
-            {
-                float d = sp.DistanceSquaredTo(screenPos);
-                if (d < bestDist) { bestDist = d; bestId = cityId; }
-            }
-        }
-        return bestId;
-    }
-
     private Army? PickArmy(Vector2 screenPos, Vector3? groundHit)
     {
         if (_lastSim is null) return null;
         var cam = CameraController.Camera;
+        string? labelled = _labels.Pick(screenPos, army: true);
         Army? bestArmy = null;
         float bestScore = float.MaxValue;
 
         foreach (var army in _lastSim.Armies)
         {
             var (ax, az) = ResolveArmyCoords(_lastSim, army);
-            float ay = MapRelief.HeightAt(ax, az) + 0.1f;
-
-            var pawnWp = new Vector3(ax, ay + 0.45f, az);
+            if (!_armies.TryGetValue(army.Id, out var marker)) continue;
+            var pawnWp = marker.PickPoint;
             if (!cam.IsPositionBehind(pawnWp))
             {
                 float pxDist = cam.UnprojectPosition(pawnWp).DistanceTo(screenPos);
@@ -493,20 +385,7 @@ public partial class CampaignView : Node3D
                 }
             }
 
-            var labelWp = new Vector3(ax, ay + 1.95f, az);
-            if (!cam.IsPositionBehind(labelWp))
-            {
-                var lsp = cam.UnprojectPosition(labelWp);
-                if (MathF.Abs(lsp.X - screenPos.X) <= 62f && MathF.Abs(lsp.Y - screenPos.Y) <= 16f)
-                {
-                    float pxDist = lsp.DistanceTo(screenPos);
-                    if (pxDist < bestScore)
-                    {
-                        bestScore = pxDist;
-                        bestArmy = army;
-                    }
-                }
-            }
+            if (army.Id == labelled) return army;
 
             if (groundHit.HasValue)
             {

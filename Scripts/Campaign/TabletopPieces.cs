@@ -73,24 +73,6 @@ public static class TabletopPieces
         return b.Commit();
     });
 
-    /// <summary>Cast-metal rifleman on a round base: greatcoat, pack, helmet with brim, slung rifle.</summary>
-    public static Mesh Infantry(bool brass) => Cached(brass ? "inf_b" : "inf_p", () =>
-    {
-        var m = brass ? BrassMat : Pewter;
-        var b = new MeshPartBuilder();
-        b.AddCylinder(DarkPewter, 0.3f, 0.28f, 0.06f, new Vector3(0f, 0.03f, 0f), segs: 18);
-        b.AddCylinder(m, 0.055f, 0.05f, 0.36f, new Vector3(-0.07f, 0.24f, 0f), new Vector3(0f, 0f, 0.06f), segs: 8);
-        b.AddCylinder(m, 0.055f, 0.05f, 0.36f, new Vector3(0.07f, 0.24f, 0.04f), new Vector3(-0.25f, 0f, -0.06f), segs: 8);
-        b.AddCylinder(m, 0.2f, 0.13f, 0.42f, new Vector3(0f, 0.56f, 0f), segs: 12);           // greatcoat skirt + torso
-        b.AddBox(m, new Vector3(0.2f, 0.22f, 0.1f), new Vector3(0f, 0.66f, -0.14f));           // pack
-        b.AddSphere(m, 0.09f, new Vector3(0f, 0.86f, 0.01f));                                 // head
-        b.AddSphere(m, 0.105f, new Vector3(0f, 0.92f, 0.01f), new Vector3(1f, 0.55f, 1f));    // helmet dome
-        b.AddCylinder(m, 0.15f, 0.15f, 0.015f, new Vector3(0f, 0.9f, 0.01f), segs: 14);       // brim
-        b.AddCylinder(m, 0.035f, 0.035f, 0.32f, new Vector3(-0.15f, 0.58f, 0.05f), new Vector3(0.2f, 0f, 0.35f), segs: 6); // arm
-        b.AddBox(DarkPewter, new Vector3(0.03f, 0.78f, 0.035f), new Vector3(0.15f, 0.62f, 0.08f), new Vector3(0.25f, 0f, -0.35f)); // rifle
-        return b.Commit();
-    });
-
     /// <summary>Cast field gun: spoked-wheel discs, shield, barrel and trail.</summary>
     public static Mesh FieldGun() => Cached("gun", () =>
     {

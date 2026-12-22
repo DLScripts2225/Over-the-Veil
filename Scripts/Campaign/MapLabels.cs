@@ -1,0 +1,92 @@
+using Godot;
+
+namespace OverTheVeil.Campaign;
+
+/// <summary>
+/// Keeps the names on the campaign map apart: the most important are placed first, armies move up or down out of the way,
+/// and a town's name is left out while there is no room for it. Also answers which name is under the mouse.
+/// </summary>
+public sealed class MapLabels
+{
+    private const float Gap = 3f; // screen pixels between two names
+    private const int MaxSteps = 4;
+    private const float StepSize = 0.3f; // of the height of the name
+
+    private sealed class Entry
+    {
+        public required string Id;
+        public required Label3D Label;
+        public required bool IsArmy;
+        public required int Rank; // 0 is placed first
+        public Vector2 TextSize; // in font pixels, for FontSize
+        public int FontSize;
+        public Rect2 OnScreen;
+    }
+
+    private readonly List<Entry> _entries = new();
+    private readonly List<Rect2> _taken = new();
+
+    public void Clear() => _entries.Clear();
+
+    public void Add(string id, Label3D label, bool isArmy, int rank)
+    {
+        label.NoDepthTest = true; // readable in front of a mountain
+        label.RenderPriority = 11;
+        label.OutlineRenderPriority = 10;
+        int at = _entries.FindIndex(e => e.Rank > rank);
+        _entries.Insert(at < 0 ? _entries.Count : at, new Entry { Id = id, Label = label, IsArmy = isArmy, Rank = rank });
+    }
+
+    public void Arrange(Camera3D cam)
+    {
+        _taken.Clear();
+        float screenHeight = cam.GetViewport().GetVisibleRect().Size.Y;
+        var forward = -cam.GlobalBasis.Z;
+        foreach (var e in _entries)
+        {
+            var at = e.Label.GlobalPosition;
+            float depth = (at - cam.GlobalPosition).Dot(forward);
+            e.OnScreen = default;
+            if (depth < 0.5f) continue;
+            if (e.FontSize != e.Label.FontSize)
+            {
+                e.FontSize = e.Label.FontSize;
+                e.TextSize = e.Label.Font.GetMultilineStringSize(e.Label.Text, HorizontalAlignment.Center, -1f, e.FontSize);
+            }
+            float scale = e.Label.PixelSize * screenHeight / (2f * depth * MathF.Tan(Mathf.DegToRad(cam.Fov) * 0.5f));
+            var size = e.TextSize * scale;
+            var rect = new Rect2(cam.UnprojectPosition(at) - size * 0.5f, size);
+            float moved = 0f; // upwards
+            bool free = IsFree(rect);
+            for (int i = 2; i < 2 + 2 * MaxSteps && !free && e.IsArmy; i++)
+            {
+                float shift = size.Y * StepSize * (i / 2) * (i % 2 == 0 ? 1f : -1f); // a little up, a little down, further up...
+                if (!IsFree(new Rect2(rect.Position - new Vector2(0f, shift), size))) continue;
+                free = true;
+                moved = shift;
+                rect.Position -= new Vector2(0f, shift);
+            }
+            e.Label.Visible = free || e.IsArmy;
+            if (!e.Label.Visible) continue;
+            var offset = new Vector2(0f, MathF.Round(moved / scale));
+            if (e.Label.Offset != offset) e.Label.Offset = offset;
+            e.OnScreen = rect;
+            _taken.Add(rect.Grow(Gap));
+        }
+    }
+
+    private bool IsFree(Rect2 rect)
+    {
+        foreach (var other in _taken)
+            if (other.Intersects(rect)) return false;
+        return true;
+    }
+
+    /// <summary>The city or army whose name is under a point on the screen.</summary>
+    public string? Pick(Vector2 screenPos, bool army)
+    {
+        foreach (var e in _entries)
+            if (e.IsArmy == army && e.OnScreen.HasArea() && e.OnScreen.Grow(Gap).HasPoint(screenPos)) return e.Id;
+        return null;
+    }
+}

@@ -60,3 +60,13 @@ Guns, the tank hull, the Golem and the trench kit (`trench`, from `trench.py`) a
 2. `<godot> --headless --path . -- --import-ground=artifacts/ground` compresses them into `Assets/Textures/Ground`.
 
 How much grass and rubble each battlefield has is set in `materials/terrain_*.tres` (`grass_amount`, `rubble_amount`).
+
+## Campaign map (`map/`)
+
+Work files go to `artifacts/map` (git-ignored). Movement, borders and terrain costs stay in `EuropeMapData`; this only changes what is drawn.
+
+1. `<godot> --headless --path . -- --export-map=artifacts/map` writes the rough heights and the city list.
+2. `blender -b --python Tools/AssetPipeline/map/make_relief.py -- artifacts/map` erodes the heights into ridges, valleys and coasts.
+3. `blender -b --python Tools/AssetPipeline/map/cities.py -- artifacts/map [city ids]` builds every city (intact and `_ruined`) and the tree clumps. Landmarks are in `landmarks.py`; which city has which is the `KNOWN` table in `cities.py`.
+4. `<godot> --headless --path . -- --import-map=artifacts/map` saves `Assets/Textures/Map` and `Assets/Models/Map`.
+5. Check with `--trailer-shot=review-map`.
