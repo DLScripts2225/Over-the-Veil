@@ -18,10 +18,10 @@ public sealed class Regiment
     /// <summary>How much each unit is really worth in a trench battle against its raw stats, fitted to 7,000 random playtest match-ups.</summary>
     private static readonly Dictionary<string, float> BattleWorth = new()
     {
-        ["fr_poilu"] = 0.95f, ["fr_chasseurs"] = 1.20f, ["fr_canon75"] = 0.54f, ["fr_templars"] = 0.66f, ["fr_cuirassiers"] = 0.64f,
+        ["fr_poilu"] = 0.95f, ["fr_chasseurs"] = 1.20f, ["fr_canon75"] = 0.67f, ["fr_templars"] = 0.66f, ["fr_cuirassiers"] = 0.64f,
         ["gb_tommy"] = 0.99f, ["gb_vickers"] = 1.63f, ["gb_markiv"] = 0.84f, ["gb_mistwalkers"] = 0.79f, ["gb_sappers"] = 0.95f,
-        ["de_infanterie"] = 1.03f, ["de_sturm"] = 0.82f, ["de_minenwerfer"] = 0.32f, ["de_ironhex"] = 0.62f, ["de_alchemists"] = 1.20f,
-        ["ah_landwehr"] = 1.02f, ["ah_bosniaks"] = 1.06f, ["ah_skoda"] = 0.29f, ["ah_muddead"] = 1.44f, ["ah_golem"] = 0.57f,
+        ["de_infanterie"] = 1.03f, ["de_sturm"] = 0.82f, ["de_minenwerfer"] = 0.42f, ["de_ironhex"] = 0.62f, ["de_alchemists"] = 1.20f,
+        ["ah_landwehr"] = 1.02f, ["ah_bosniaks"] = 1.06f, ["ah_skoda"] = 0.36f, ["ah_muddead"] = 1.44f, ["ah_golem"] = 0.57f,
     };
 
     /// <summary>
@@ -31,10 +31,10 @@ public sealed class Regiment
     private static float GunneryWorth(string unitId, int warYear) => (unitId, warYear) switch
     {
         (_, <= 1915) => 1f,
-        ("fr_canon75", 1916) => 1.3f,
-        ("fr_canon75", _) => 1.6f,
-        ("de_minenwerfer", 1916) => 1.4f,
-        ("de_minenwerfer", _) => 1.6f,
+        ("fr_canon75", 1916) => 1.35f,
+        ("fr_canon75", _) => 1.65f,
+        ("de_minenwerfer", 1916) => 1.45f,
+        ("de_minenwerfer", _) => 1.75f,
         ("ah_skoda", 1916) => 1.6f,
         ("ah_skoda", _) => 2.15f,
         _ => 1f,
@@ -175,7 +175,7 @@ public sealed class Army
     public float StrengthIn(int warYear) => CombinedStrength(Regiments, warYear);
 
     /// <summary>What each gun regiment after the strongest one counts for: all batteries draw on one ammunition supply.</summary>
-    public const float ExtraGunShare = 0.5f;
+    public const float ExtraGunShare = 0.1f;
 
     /// <summary>Rating of regiments fighting together. Supernatural units are scaled by <paramref name="supernaturalMult"/>.</summary>
     public static float CombinedStrength(IEnumerable<Regiment> regiments, int warYear, float supernaturalMult = 1f)

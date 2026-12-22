@@ -125,7 +125,7 @@ public sealed class CampaignAiTests
     }
 
     [Fact]
-    public void ExtraGuns_CountHalf_AndTheStrongestCountsInFull()
+    public void ExtraGuns_CountLittle_AndTheStrongestCountsInFull()
     {
         var infantry = new Regiment("de_infanterie");
         var weak = new Regiment("de_minenwerfer");

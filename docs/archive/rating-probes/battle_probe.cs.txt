@@ -4,7 +4,7 @@ bool ge=args[0]=="E"; bool sm=args[1]=="S"; int year=int.Parse(args[2]); int run
 string ent=(sm?"fr_poilu*2,gb_tommy":"fr_poilu*2,gb_tommy*2,fr_templars")+(ge?",fr_canon75*2":(sm?",gb_tommy":",fr_chasseurs"));
 string cen=(sm?"de_infanterie*2,ah_landwehr":"de_infanterie*2,ah_landwehr*2,de_ironhex")+(ge?(sm?",ah_landwehr":",ah_bosniaks"):",de_minenwerfer,ah_skoda");
 bool G(string id)=>UnitRoster.Get(id).Has(UnitTrait.Artillery);
-foreach(var ss in args.Skip(4)){ float sh=0.5f; int ng=int.Parse(ss[..1]); bool sameOpp=ss.EndsWith("m");
+foreach(var ss in args.Skip(4)){ float sh=Army.ExtraGunShare; int ng=int.Parse(ss[..1]); bool sameOpp=ss.EndsWith("m");
  ent=(sm?"fr_poilu*2,gb_tommy":"fr_poilu*2,gb_tommy*2,fr_templars"); cen=(sm?"de_infanterie*2,ah_landwehr":"de_infanterie*2,ah_landwehr*2,de_ironhex");
  if(ge){ ent+=ng==0?"":",fr_canon75*"+ng; if(!sameOpp)cen+=sm?",ah_landwehr":",ah_bosniaks"; } else { cen+=ng==0?"":ng==1?",ah_skoda":",de_minenwerfer,ah_skoda"; if(!sameOpp)ent+=sm?",gb_tommy":",fr_chasseurs"; }
  float Pw(List<BattleRegimentSpec> l){ var g=l.Where(r=>G(r.UnitId)).Select(r=>new Regiment(r.UnitId,r.ModelCount).StrengthIn(year)).OrderDescending().ToList(); return l.Where(r=>!G(r.UnitId)).Sum(r=>new Regiment(r.UnitId,r.ModelCount).StrengthIn(year))+g.Select((v,i)=>i==0?v:v*sh).Sum(); }
