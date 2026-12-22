@@ -50,7 +50,7 @@ public partial class CampaignForestBuilder : Node3D
                 float x = gx + ((float)rng.NextDouble() - 0.5f) * GridStep * 0.85f;
                 float z = gz + ((float)rng.NextDouble() - 0.5f) * GridStep * 0.85f;
 
-                if (EuropeMapData.SampleCoastSignedDist(x, z) <= 0.38f) continue;
+                if (MapRelief.CoastAt(x, z) <= 0.30f) continue;
 
                 float h = sampleMeshHeight(x, z);
                 if (h < 0.17f || h > 1.08f) continue;

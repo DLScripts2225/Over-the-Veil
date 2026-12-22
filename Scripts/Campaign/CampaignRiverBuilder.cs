@@ -102,7 +102,7 @@ public partial class CampaignRiverBuilder : Node3D
                     totalArc += p.DistanceTo(prev);
                 }
                 arcV[i] = totalArc * 1.4f;
-                offshore[i] = EuropeMapData.SampleCoastSignedDist(p.X, p.Y) < -0.10f;
+                offshore[i] = MapRelief.CoastAt(p.X, p.Y) < -0.05f;
 
                 Vector2 pPrev = i > 0 ? new Vector2(rawPts[i - 1].X, rawPts[i - 1].Z) : p;
                 Vector2 pNext = i < n - 1 ? new Vector2(rawPts[i + 1].X, rawPts[i + 1].Z) : p;

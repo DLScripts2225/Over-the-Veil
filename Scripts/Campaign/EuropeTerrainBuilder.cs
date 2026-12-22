@@ -6,32 +6,25 @@ namespace OverTheVeil.Campaign;
 
 /// <summary>
 /// Builds the sculpted 1914 European terrain mesh, physical relief &amp; vintage atlas textures,
-/// continuous national &amp; dashed provincial borders, inner-border shading, sea lanes, and NavigationRegion3D.
+/// continuous national &amp; dashed provincial borders, inner-border shading, and sea lanes.
 /// </summary>
 public partial class EuropeTerrainBuilder : Node3D
 {
-    private const int GridX = 384;
-    private const int GridZ = 256;
     private const int TexW = 1024;
     private const int TexH = 682;
 
     public ShaderMaterial TerrainMaterial { get; private set; } = null!;
     public ImageTexture PoliticalTexture { get; private set; } = null!;
-    public NavigationRegion3D NavRegion { get; private set; } = null!;
 
-    private float[] _heights = Array.Empty<float>();
     private Image _politicalImg = null!;
     private Image _borderImg = null!;
     private ImageTexture _borderTex = null!;
-    private MeshInstance3D _terrainMeshInst = null!;
     private Node3D _seaLanesRoot = null!;
     private CampaignRiverBuilder? _rivers;
     private CampaignForestBuilder? _forests;
 
     public void Build(IReadOnlyDictionary<string, CampaignFaction> cityOwners)
     {
-        var mesh = BuildTerrainMesh();
-
         var tacTex = BuildTacticalTexture();
         _politicalImg = Image.CreateEmpty(TexW, TexH, true, Image.Format.Rgb8);
         _borderImg = Image.CreateEmpty(TexW, TexH, true, Image.Format.Rgba8);
@@ -58,19 +51,10 @@ public partial class EuropeTerrainBuilder : Node3D
         TerrainMaterial.SetShaderParameter("border_mask", _borderTex);
         TerrainMaterial.SetShaderParameter("strategic_blend", 0f);
 
-        _terrainMeshInst = new MeshInstance3D
-        {
-            Name = "EuropeTerrainMesh",
-            Mesh = mesh,
-            MaterialOverride = TerrainMaterial,
-        };
-
-        NavRegion = new NavigationRegion3D { Name = "EuropeNavRegion" };
-        var navMesh = new NavigationMesh();
-        navMesh.CreateFromMesh(mesh);
-        NavRegion.NavigationMesh = navMesh;
-        NavRegion.AddChild(_terrainMeshInst);
-        AddChild(NavRegion);
+        TerrainMaterial.SetShaderParameter("relief_map", MapRelief.BuildTexture());
+        var ground = new Node3D { Name = "EuropeTerrain" };
+        AddChild(ground);
+        MapTerrainMesh.Build(ground, TerrainMaterial);
 
         BuildSeaLanes();
 
@@ -83,31 +67,8 @@ public partial class EuropeTerrainBuilder : Node3D
         _forests.Build(SampleMeshHeight);
     }
 
-    /// <summary>
-    /// Exact triangle-interpolated height lookup matching the rendered terrain mesh quads:
-    /// (p00, p10, p01) when tx + tz &lt;= 1, (p10, p11, p01) when tx + tz &gt; 1.
-    /// </summary>
-    public float SampleMeshHeight(float x, float z)
-    {
-        if (_heights.Length == 0) return EuropeMapData.SampleHeight(x, z);
-
-        float gx = Math.Clamp(x / EuropeMapData.MapWidth + 0.5f, 0f, 1f) * GridX;
-        float gz = Math.Clamp(z / EuropeMapData.MapDepth + 0.5f, 0f, 1f) * GridZ;
-        int ix = Math.Min((int)gx, GridX - 1);
-        int iz = Math.Min((int)gz, GridZ - 1);
-        float tx = gx - ix;
-        float tz = gz - iz;
-
-        int stride = GridX + 1;
-        float h00 = _heights[iz * stride + ix];
-        float h10 = _heights[iz * stride + ix + 1];
-        float h01 = _heights[(iz + 1) * stride + ix];
-        float h11 = _heights[(iz + 1) * stride + ix + 1];
-
-        if (tx + tz <= 1f)
-            return h00 + tx * (h10 - h00) + tz * (h01 - h00);
-        return h11 + (1f - tx) * (h01 - h11) + (1f - tz) * (h10 - h11);
-    }
+    /// <summary>Height of the drawn ground.</summary>
+    public float SampleMeshHeight(float x, float z) => MapRelief.HeightAt(x, z);
 
     public void SetStrategicBlend(float blend)
     {
@@ -152,9 +113,9 @@ public partial class EuropeTerrainBuilder : Node3D
             {
                 float u = (float)px / (TexW - 1);
                 float wx = (u - 0.5f) * EuropeMapData.MapWidth;
-                float sd = EuropeMapData.SampleCoastSignedDist(wx, wz);
+                float sd = MapRelief.CoastAt(wx, wz);
 
-                if (sd <= 0f)
+                if (sd <= -0.25f) // land colour runs on a little way under the water; the shader draws the exact shore
                 {
                     float bathy = EuropeMapData.SampleBathymetry(wx, wz);
                     Color ocean = bathy < 0.45f
@@ -256,66 +217,12 @@ public partial class EuropeTerrainBuilder : Node3D
         _borderTex.Update(_borderImg);
     }
 
-    private ArrayMesh BuildTerrainMesh()
-    {
-        int stride = GridX + 1;
-        _heights = new float[stride * (GridZ + 1)];
-        for (int gz = 0; gz <= GridZ; gz++)
-        {
-            float v = (float)gz / GridZ;
-            float z = (v - 0.5f) * EuropeMapData.MapDepth;
-            for (int gx = 0; gx <= GridX; gx++)
-            {
-                float u = (float)gx / GridX;
-                float x = (u - 0.5f) * EuropeMapData.MapWidth;
-                _heights[gz * stride + gx] = EuropeMapData.SampleHeight(x, z);
-            }
-        }
-
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-
-        for (int gz = 0; gz < GridZ; gz++)
-        {
-            float v0 = (float)gz / GridZ;
-            float v1 = (float)(gz + 1) / GridZ;
-            float z0 = (v0 - 0.5f) * EuropeMapData.MapDepth;
-            float z1 = (v1 - 0.5f) * EuropeMapData.MapDepth;
-
-            for (int gx = 0; gx < GridX; gx++)
-            {
-                float u0 = (float)gx / GridX;
-                float u1 = (float)(gx + 1) / GridX;
-                float x0 = (u0 - 0.5f) * EuropeMapData.MapWidth;
-                float x1 = (u1 - 0.5f) * EuropeMapData.MapWidth;
-
-                var p00 = new Vector3(x0, _heights[gz * stride + gx], z0);
-                var p10 = new Vector3(x1, _heights[gz * stride + gx + 1], z0);
-                var p01 = new Vector3(x0, _heights[(gz + 1) * stride + gx], z1);
-                var p11 = new Vector3(x1, _heights[(gz + 1) * stride + gx + 1], z1);
-
-                st.SetUV(new Vector2(u0, v0)); st.AddVertex(p00);
-                st.SetUV(new Vector2(u1, v0)); st.AddVertex(p10);
-                st.SetUV(new Vector2(u0, v1)); st.AddVertex(p01);
-
-                st.SetUV(new Vector2(u1, v0)); st.AddVertex(p10);
-                st.SetUV(new Vector2(u1, v1)); st.AddVertex(p11);
-                st.SetUV(new Vector2(u0, v1)); st.AddVertex(p01);
-            }
-        }
-
-        st.Index();
-        st.GenerateNormals();
-        return st.Commit();
-    }
-
     private static ImageTexture BuildTacticalTexture()
     {
         var img = Image.CreateEmpty(TexW, TexH, true, Image.Format.Rgb8);
         var seaDeep = new Color(0.05f, 0.12f, 0.21f);
         var seaMid = new Color(0.09f, 0.22f, 0.32f);
         var seaShallow = new Color(0.18f, 0.39f, 0.46f);
-        var shoreLine = new Color(0.12f, 0.17f, 0.20f);
         var sand = new Color(0.62f, 0.57f, 0.45f);
         var britishEmerald = new Color(0.22f, 0.42f, 0.20f);
         var flandersOchre = new Color(0.41f, 0.46f, 0.25f);
@@ -323,23 +230,14 @@ public partial class EuropeTerrainBuilder : Node3D
         var industrialValley = new Color(0.29f, 0.30f, 0.26f);
         var danubePlain = new Color(0.34f, 0.44f, 0.24f);
         var medWarm = new Color(0.42f, 0.43f, 0.28f);
-        var hills = new Color(0.36f, 0.34f, 0.25f);
         var highlandOlive = new Color(0.31f, 0.33f, 0.24f);
-        var mountainRock = new Color(0.40f, 0.38f, 0.35f);
-        var ridgeSlate = new Color(0.48f, 0.47f, 0.44f);
-        var snowCap = new Color(0.76f, 0.78f, 0.80f);
-        var river = new Color(0.13f, 0.29f, 0.40f);
         var riverBank = new Color(0.25f, 0.30f, 0.22f);
-        var road = new Color(0.50f, 0.44f, 0.34f);
 
         static float SmoothStep(float e0, float e1, float x)
         {
             float t = Math.Clamp((x - e0) / (e1 - e0), 0f, 1f);
             return t * t * (3f - 2f * t);
         }
-
-        // NW directional light vector for baked hillshading (reads crisply at all zoom levels)
-        var sunDir = new Vector3(-0.62f, 0.60f, -0.50f).Normalized();
 
         for (int py = 0; py < TexH; py++)
         {
@@ -351,7 +249,7 @@ public partial class EuropeTerrainBuilder : Node3D
                 float u = (float)px / (TexW - 1);
                 float wx = (u - 0.5f) * EuropeMapData.MapWidth;
 
-                float sd = EuropeMapData.SampleCoastSignedDist(wx, wz);
+                float sd = MapRelief.CoastAt(wx, wz);
                 float bathy = EuropeMapData.SampleBathymetry(wx, wz);
                 Color waterCol = bathy < 0.45f
                     ? seaDeep.Lerp(seaMid, bathy / 0.45f)
@@ -367,16 +265,7 @@ public partial class EuropeTerrainBuilder : Node3D
                     continue;
                 }
 
-                float h = EuropeMapData.SampleHeight(wx, wz);
-                var kind = EuropeMapData.SampleTerrainKind(wx, wz);
-                float ridge = EuropeMapData.RidgedFbm(wx * 0.46f, wz * 0.46f, 3);
-
-                // Central-difference elevation normal for crisp directional hillshading
-                const float eps = 0.22f;
-                float hx = EuropeMapData.SampleHeight(wx + eps, wz) - EuropeMapData.SampleHeight(wx - eps, wz);
-                float hz = EuropeMapData.SampleHeight(wx, wz + eps) - EuropeMapData.SampleHeight(wx, wz - eps);
-                var nrm = new Vector3(-hx / (2f * eps) * 1.45f, 1f, -hz / (2f * eps) * 1.45f).Normalized();
-                float shade = Math.Clamp(0.68f + 0.52f * nrm.Dot(sunDir), 0.50f, 1.24f);
+                float h = MapRelief.HeightAt(wx, wz);
 
                 // Regional layered natural biomes (using geographic lon/lat)
                 float lon = wx / EuropeMapData.DegLonToX + EuropeMapData.CenterLon;
@@ -402,24 +291,8 @@ public partial class EuropeTerrainBuilder : Node3D
                 if (ruhrDist < 2.8f) baseBiome = baseBiome.Lerp(industrialValley, (1f - ruhrDist / 2.8f) * 0.58f);
                 if (lilleDist < 2.0f) baseBiome = baseBiome.Lerp(industrialValley, (1f - lilleDist / 2.0f) * 0.45f);
 
-                Color c = kind switch
-                {
-                    EuropeTerrainKind.Mountain => highlandOlive.Lerp(mountainRock, SmoothStep(0.95f, 1.45f, h))
-                        .Lerp(ridgeSlate, SmoothStep(0.42f, 0.78f, ridge) * 0.65f),
-                    EuropeTerrainKind.Hills => baseBiome.Lerp(hills, 0.62f),
-                    EuropeTerrainKind.Forest => baseBiome.Lerp(forestDark, 0.62f),
-                    _ => baseBiome,
-                };
-
-                // Baked snow only on the very highest peaks; shader handles crisp crest snow & dark rock
-                if (h > 1.55f && ridge > 0.55f)
-                {
-                    float snow = SmoothStep(1.55f, 2.25f, h) * SmoothStep(0.55f, 0.84f, ridge);
-                    c = c.Lerp(snowCap, snow * 0.62f);
-                }
-
-                // Apply baked directional hillshade before rivers
-                c *= shade;
+                // Hills fade to thin upland grass; the shader lays forest, rock and snow over it.
+                Color c = baseBiome.Lerp(highlandOlive, SmoothStep(0.45f, 1.0f, h) * 0.75f);
 
                 // Soft valley bank tinting (actual water surface rendered as conformed 3D ribbons)
                 float rDist = EuropeMapData.SampleRiverDist(wx, wz);
@@ -430,9 +303,6 @@ public partial class EuropeTerrainBuilder : Node3D
                 // Soft sunlit coastal foreshore transition (no harsh dark ink edge)
                 float shoreSand = (1f - SmoothStep(0.0f, 0.55f, sd)) * 0.36f;
                 c = c.Lerp(sand, shoreSand);
-
-                float cov = SmoothStep(-0.32f, 0.22f, sd);
-                c = waterCol.Lerp(c, cov);
 
                 float grain = 0.95f + 0.05f * MathF.Sin(wx * 1.3f + wz * 1.1f);
                 img.SetPixel(px, py, c * grain);

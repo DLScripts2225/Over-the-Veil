@@ -480,7 +480,7 @@ public partial class CampaignView : Node3D
         foreach (var army in _lastSim.Armies)
         {
             var (ax, az) = ResolveArmyCoords(_lastSim, army);
-            float ay = EuropeMapData.SampleHeight(ax, az) + 0.1f;
+            float ay = MapRelief.HeightAt(ax, az) + 0.1f;
 
             var pawnWp = new Vector3(ax, ay + 0.45f, az);
             if (!cam.IsPositionBehind(pawnWp))
@@ -549,13 +549,13 @@ public partial class CampaignView : Node3D
 
         // Coarse-to-fine heightfield raymarch for accurate clicking on Alps/Vosges peaks
         float prevT = 0f;
-        float prevDiff = origin.Y - EuropeMapData.SampleHeight(origin.X, origin.Z);
+        float prevDiff = origin.Y - MapRelief.HeightAt(origin.X, origin.Z);
         const float maxT = 140f;
         const float stepT = 1.4f;
         for (float t = stepT; t <= maxT; t += stepT)
         {
             var p = origin + dir * t;
-            float diff = p.Y - EuropeMapData.SampleHeight(p.X, p.Z);
+            float diff = p.Y - MapRelief.HeightAt(p.X, p.Z);
             if (diff <= 0f)
             {
                 float lo = prevT, hi = t;
@@ -563,11 +563,11 @@ public partial class CampaignView : Node3D
                 {
                     float mid = (lo + hi) * 0.5f;
                     var mp = origin + dir * mid;
-                    if (mp.Y - EuropeMapData.SampleHeight(mp.X, mp.Z) > 0f) lo = mid;
+                    if (mp.Y - MapRelief.HeightAt(mp.X, mp.Z) > 0f) lo = mid;
                     else hi = mid;
                 }
                 var hit = origin + dir * ((lo + hi) * 0.5f);
-                hit.Y = EuropeMapData.SampleHeight(hit.X, hit.Z);
+                hit.Y = MapRelief.HeightAt(hit.X, hit.Z);
                 return hit;
             }
             prevT = t;
@@ -577,7 +577,7 @@ public partial class CampaignView : Node3D
         var fallback = new Plane(Vector3.Up, 0.2f).IntersectsRay(origin, dir);
         if (fallback is null) return null;
         var fp = fallback.Value;
-        fp.Y = EuropeMapData.SampleHeight(fp.X, fp.Z);
+        fp.Y = MapRelief.HeightAt(fp.X, fp.Z);
         return fp;
     }
 

@@ -94,6 +94,8 @@ public partial class GameStateNode : Node
             MachineModelImporter.Run(this, machineModel);
         else if (GroundTileImporter.Requested() is { } groundTiles)
             GroundTileImporter.Run(this, groundTiles);
+        else if (MapReliefImporter.Requested() is { } mapRelief)
+            MapReliefImporter.Run(this, mapRelief);
     }
 
     private async Task CaptureScreenshotsAsync()

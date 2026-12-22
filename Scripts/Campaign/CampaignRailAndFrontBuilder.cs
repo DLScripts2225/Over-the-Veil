@@ -135,16 +135,16 @@ public partial class CampaignRailAndFrontBuilder : Node3D
                     var anchor = new Vector3(mid.X, surfaceY, mid.Z);
 
                     // Gravel ballast bed
-                    var ballastBasis = basis.Scaled(new Vector3(1f, 1f, segLen * 1.12f));
+                    var ballastBasis = basis.ScaledLocal(new Vector3(1f, 1f, segLen * 1.12f));
                     ballastTransforms.Add(new Transform3D(ballastBasis, anchor + up * 0.022f));
 
                     // Wooden railroad tie
                     tieTransforms.Add(new Transform3D(basis, anchor + up * 0.036f));
 
                     // Parallel steel rails (left + right)
-                    var railBasis = basis.Scaled(new Vector3(1f, 1f, segLen * 1.08f));
-                    railTransforms.Add(new Transform3D(railBasis, anchor + side * 0.052f + up * 0.056f));
-                    railTransforms.Add(new Transform3D(railBasis, anchor - side * 0.052f + up * 0.056f));
+                    var railBasis = basis.ScaledLocal(new Vector3(1f, 1f, segLen * 1.08f));
+                    railTransforms.Add(new Transform3D(railBasis, anchor + side * 0.040f + up * 0.056f));
+                    railTransforms.Add(new Transform3D(railBasis, anchor - side * 0.040f + up * 0.056f));
                 }
                 prev = cur;
             }
@@ -155,7 +155,7 @@ public partial class CampaignRailAndFrontBuilder : Node3D
             var ballastMm = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                Mesh = new BoxMesh { Size = new Vector3(0.22f, 0.018f, 1.0f) },
+                Mesh = new BoxMesh { Size = new Vector3(0.17f, 0.018f, 1.0f) },
                 InstanceCount = ballastTransforms.Count,
             };
             for (int i = 0; i < ballastTransforms.Count; i++)
@@ -174,7 +174,7 @@ public partial class CampaignRailAndFrontBuilder : Node3D
             var tieMm = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                Mesh = new BoxMesh { Size = new Vector3(0.18f, 0.018f, 0.052f) },
+                Mesh = new BoxMesh { Size = new Vector3(0.14f, 0.018f, 0.052f) },
                 InstanceCount = tieTransforms.Count,
             };
             for (int i = 0; i < tieTransforms.Count; i++)
@@ -193,7 +193,7 @@ public partial class CampaignRailAndFrontBuilder : Node3D
             var railMm = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                Mesh = new BoxMesh { Size = new Vector3(0.024f, 0.024f, 1.0f) },
+                Mesh = new BoxMesh { Size = new Vector3(0.016f, 0.018f, 1.0f) },
                 InstanceCount = railTransforms.Count,
             };
             for (int i = 0; i < railTransforms.Count; i++)

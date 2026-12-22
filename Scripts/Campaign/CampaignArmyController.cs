@@ -140,8 +140,8 @@ public partial class CampaignArmyController : Node3D
             float mx = (a.X + b.X) * 0.5f;
             float mz = (a.Z + b.Z) * 0.5f;
             float yaw = MathF.Atan2(b.X - a.X, b.Z - a.Z);
-            var basis = new Basis(Vector3.Up, yaw).Scaled(new Vector3(1f, 1f, len * 0.95f));
-            var pos = new Vector3(mx, EuropeMapData.SampleHeight(mx, mz) + 0.12f, mz);
+            var basis = new Basis(Vector3.Up, yaw).ScaledLocal(new Vector3(1f, 1f, len * 0.95f));
+            var pos = new Vector3(mx, MapRelief.HeightAt(mx, mz) + 0.12f, mz);
             mm.SetInstanceTransform(n++, new Transform3D(basis, pos));
         }
         mm.VisibleInstanceCount = n;
@@ -161,7 +161,7 @@ public partial class CampaignArmyController : Node3D
         _lastHoverCell = cell;
         _lastHoverArmyId = selectedArmy.Id;
 
-        float gy = EuropeMapData.SampleHeight(worldPos.X, worldPos.Z);
+        float gy = MapRelief.HeightAt(worldPos.X, worldPos.Z);
         if (!selectedArmy.CanMove)
         {
             ResetPreviewPools();
@@ -209,7 +209,7 @@ public partial class CampaignArmyController : Node3D
             if (!reachableNow && !placedBoundary)
             {
                 placedBoundary = true;
-                _boundaryTorus.Position = new Vector3(a.X, EuropeMapData.SampleHeight(a.X, a.Z) + 0.18f, a.Z);
+                _boundaryTorus.Position = new Vector3(a.X, MapRelief.HeightAt(a.X, a.Z) + 0.18f, a.Z);
                 _boundaryTorus.Visible = true;
             }
 
@@ -227,8 +227,8 @@ public partial class CampaignArmyController : Node3D
             float len = Math.Max(0.18f, d * 0.85f);
             float yaw = MathF.Atan2(b.X - a.X, b.Z - a.Z);
             var xf = new Transform3D(
-                new Basis(Vector3.Up, yaw).Scaled(new Vector3(1f, 1f, len)),
-                new Vector3(mx, EuropeMapData.SampleHeight(mx, mz) + 0.16f, mz));
+                new Basis(Vector3.Up, yaw).ScaledLocal(new Vector3(1f, 1f, len)),
+                new Vector3(mx, MapRelief.HeightAt(mx, mz) + 0.16f, mz));
 
             if (hostileSeg && reachableNow && rIdx < _previewRed.Multimesh.InstanceCount)
                 _previewRed.Multimesh.SetInstanceTransform(rIdx++, xf);
@@ -354,7 +354,7 @@ public partial class CampaignArmyController : Node3D
                 Mathf.Lerp(_stepStart.Z, nextPt.Z, _stepProgress));
         }
 
-        float y = EuropeMapData.SampleHeight(_movingArmy.WorldPos.X, _movingArmy.WorldPos.Z);
+        float y = MapRelief.HeightAt(_movingArmy.WorldPos.X, _movingArmy.WorldPos.Z);
         _view.UpdateArmyVisualPos(_movingArmy.Id, new Vector3(_movingArmy.WorldPos.X, y + 0.1f, _movingArmy.WorldPos.Z));
     }
 
