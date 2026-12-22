@@ -21,7 +21,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Artillery | Battle/**ArtillerySystem**, ArtilleryDispersion (accuracy by war year) | Battle/**ArtilleryController** |
 | Routes and spacing | Battle/BattlePathfinder, RouteBarriers, SquadMarch, SquadSlotPlanner, SquadSpacing, SectorSpots | |
 | Individual soldiers | Battle/SquadSoldiers, **SoldierLocomotion**, SoldierGround, FormationLayout | Battle/**RegimentView** |
-| Unit models | Battle/SoldierGear | Battle/UnitMeshBuilder, SoldierMeshBuilder, AetherUnitBuilder, MarkIvTankVisuals, GolemRig, HeavyUnitMotion, UnitMaterials |
+| Unit models | Battle/SoldierGear | Battle/UnitMeshBuilder, SoldierMeshBuilder, AetherUnitBuilder, MarkIvTankVisuals, MarkIvTrack, GolemRig, HeavyUnitMotion, UnitMaterials |
 | Battlefield | Battle/BattlefieldLayout, TrenchLines, TrenchCrossings, TerrainField, TerrainMovement | Battle/BattlefieldGenerator, TerrainMeshBuilder, TrenchBuilder, ScatterBuilder, BattleAtmosphere |
 | Combat effects | | Battle/**CombatVfx**, CombatLightPool, BattleParticles, DynamicCraterPool |
 | Magic | Magic/AetherPool, SpellBook (casting is in Battle/BattleSim.MortarsAndSpells) | Magic/SpellVfx, AetherRiftSceneBuilder |

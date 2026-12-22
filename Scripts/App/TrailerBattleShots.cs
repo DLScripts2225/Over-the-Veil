@@ -87,9 +87,11 @@ public static class TrailerBattleShots
     public static async Task EntenteAsync(GameStateNode game)
     {
         var s = await OpenAsync(game, TrailerShotRunner.EntenteAttack);
+        // The landship goes first: it reaches its own front trench within seconds and halts to fire once it is across.
+        await s.RunUntilAsync(() => s.Mine("gb_markiv") is { } tank && TerrainMovement.IsCrossingTrench(tank.Position.X, tank.Position.Z), 10f);
+        await s.FollowAsync("landship", s.Mine("gb_markiv"), 210, t => new(Mix(12.5f, 10f, t), 4.4f, 1f, Mix(66f, 44f, t), 36f));
         await s.FollowAsync("templars", s.Mine("fr_templars"), 130, t => new(Mix(12f, 9f, t), 1.7f, 1.2f, Mix(38f, 20f, t), 30f));
         await s.FollowAsync("charge", s.Mine("fr_poilu"), 90, t => new(Mix(15f, 12.5f, t), 3.6f, 0.9f, Mix(34f, 22f, t), 36f));
-        await s.FollowAsync("landship", s.Mine("gb_markiv"), 210, t => new(Mix(13f, 9.5f, t), 2.6f, 1.2f, Mix(42f, 24f, t), 34f));
         await s.FollowAsync("behind", s.Mine("fr_poilu"), 120, t => new(Mix(17f, 13f, t), 3f, 1.4f, Mix(172f, 185f, t), 38f));
         await s.SpellAsync("gb_arc_tempest", s.NearestEnemy(), t => new(Mix(24f, 19f, t), 11f, 1f, Mix(30f, 12f, t), 38f));
         await s.SpellAsync("fr_solar_flare", s.NearestEnemy(), t => new(Mix(24f, 19f, t), 11f, 1f, Mix(200f, 185f, t), 38f));

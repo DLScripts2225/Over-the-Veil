@@ -6,7 +6,7 @@
  {"hold":1.6,"clips":[{"src":"conquest","mark":"recruit","off":0.6,"w":1,"hud":true,"label":"TURN-BASED CAMPAIGN"},{"src":"conquest","mark":"orders","off":0.8,"w":0.8},{"src":"conquest","mark":"march","off":0.2,"w":1}]},
  {"clips":[{"src":"conquest","mark":"plan","off":0,"speed":0.78,"hud":true,"label":"REAL-TIME BATTLES WITH PAUSE"}]},
  {"cue":"whistle","silent":true,"hold":6.6,"clips":[{"src":"entente","mark":"charge","off":0,"w":0.65},{"src":"entente","mark":"behind","off":0.3,"w":1.2},{"src":"conquest","mark":"advance","off":1.5,"w":1}]},
- {"hold":0.9,"clips":[{"src":"entente","mark":"templars","off":0.7,"w":1,"label":"TEMPLARS OF THE MARNE"},{"src":"entente","mark":"landship","off":2.6,"w":1.15,"label":"MARK IV LANDSHIP"}]},
+ {"hold":0.9,"clips":[{"src":"entente","mark":"templars","off":0.7,"w":1,"label":"TEMPLARS OF THE MARNE"},{"src":"entente","mark":"landship","off":0.4,"w":1.15,"label":"MARK IV LANDSHIP"}]},
  {"cue":"hit","hold":1.3,"clips":[{"src":"central","mark":"ironhex","off":0.05,"w":1.05,"label":"IRON HEX SQUADS"},{"src":"central","mark":"defence","off":0.1,"w":0.75},{"src":"central","mark":"golem","off":0.35,"w":1.45,"label":"THE PRAGUE GOLEM"}]},
  {"hold":0.8,"clips":[{"src":"conquest","mark":"sector1_flip","off":1.35,"w":0.9},{"src":"central","mark":"ah_dread_toll","off":0.65,"w":1}]},
  {"cue":"hit","hold":1.4,"clips":[{"src":"conquest","mark":"sector1","off":2.3,"w":0.9},{"src":"central","mark":"defence","off":2.5,"w":0.9},{"src":"conquest","mark":"campaign_won","until":true,"speed":2,"w":1.4}]},

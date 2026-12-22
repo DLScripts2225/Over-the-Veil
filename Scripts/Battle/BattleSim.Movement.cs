@@ -35,7 +35,13 @@ public sealed partial class BattleSim
                 if (target is null || !target.IsAlive)
                 {
                     s.Order = OrderKind.Hold;
-                    Decelerate(s, dt);
+                    if (IsBridgingTrench(s))
+                    {
+                        // Nothing left to shoot at, but do not park across the trench: roll clear of it first.
+                        s.Order = OrderKind.Move;
+                        s.TargetPos = ClearOfTrenchAhead(s);
+                    }
+                    else Decelerate(s, dt);
                     continue;
                 }
                 float dist = s.Position.DistanceTo(target.Position);
@@ -44,6 +50,12 @@ public sealed partial class BattleSim
                 // Once in range, stay put until the target has clearly moved off.
                 if (dist > desiredRange + (s.CurrentSpeed < 0.1f && s.March.RouteGoal is not null ? 0.5f : 0f))
                     FollowRoute(s, target.Position, 1f, dt);
+                // A landship does not halt astride its own trench: it rolls straight off it first, firing on the move.
+                else if (dist > MinCrossingRange && IsBridgingTrench(s))
+                {
+                    Vec2 clear = ClearOfTrenchAhead(s), off = clear - s.Position;
+                    MoveToward(s, clear, EffectiveSpeed(s, off.Normalized()), dt, off.Length);
+                }
                 else
                 {
                     Decelerate(s, dt);
@@ -84,6 +96,34 @@ public sealed partial class BattleSim
                 Decelerate(s, dt);
             }
         }
+    }
+
+    private const float MinCrossingRange = 6f, HullHalfLength = 2.4f;
+
+    /// <summary>True while a trench-crossing vehicle has one of its own side's fire trenches under any part of its hull.</summary>
+    private static bool IsBridgingTrench(SquadState s) => s.Def.Has(UnitTrait.TrenchCrosser)
+        && (s.Side == Alliance.Entente ? s.Position.Z < 0f : s.Position.Z > 0f) && HullOverTrench(s.Position, s.Facing);
+
+    private static bool HullOverTrench(Vec2 at, Vec2 facing)
+    {
+        for (float z = -HullHalfLength; z <= HullHalfLength; z += 1.2f)
+        {
+            Vec2 p = at + facing * z;
+            if (TerrainMovement.IsOverFireTrench(p.X, p.Z)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>The first spot towards the enemy lines where the whole hull is off the trench.</summary>
+    private Vec2 ClearOfTrenchAhead(SquadState s)
+    {
+        Vec2 front = new(0f, s.Side == Alliance.Entente ? 1f : -1f);
+        for (float d = 1f; d <= 14f; d += 0.5f)
+        {
+            Vec2 p = ClampToField(s.Position + front * d);
+            if (!HullOverTrench(p, front)) return p;
+        }
+        return s.Position;
     }
 
     /// <summary>Walks the squad along its route, planning a new one when the goal moves or it gets pushed off or stuck.</summary>

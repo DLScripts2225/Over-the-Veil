@@ -45,6 +45,15 @@ public static class TerrainMovement
         return false;
     }
 
+    /// <summary>True when (x, z) lies over the open gap of a fire trench. Communication trenches run towards the enemy, so they do not count.</summary>
+    public static bool IsOverFireTrench(float x, float z)
+    {
+        if (MathF.Abs(x) > TrenchLines.HalfLength) return false;
+        foreach (var l in TrenchLines.All)
+            if (l.Query(x, z).Item1 < TrenchLines.TopHalfWidth) return true;
+        return false;
+    }
+
     public static float TrenchSpeedMultiplier(float x, float z, bool trenchRaider, bool heavyCrusher, bool trenchCrosser = false)
     {
         if (trenchCrosser) return 1f;
