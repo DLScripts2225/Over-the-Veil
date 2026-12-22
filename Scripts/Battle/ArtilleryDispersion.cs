@@ -42,8 +42,8 @@ public static class ArtilleryDispersion
 
     public static ArtilleryEra EraFor(int warYear) => warYear switch
     {
-        <= 1914 => new(1.75f, 0.35f, 0.5f),
-        1915 => new(1.60f, 0.30f, 0.5f),
+        <= 1914 => new(1.60f, 0.35f, 0.5f),
+        1915 => new(1.50f, 0.30f, 0.5f),
         1916 => new(1.25f, 0.20f, 1f),
         1917 => new(1.00f, 0.10f, 1f),
         _ => new(0.95f, 0.05f, 1f),
