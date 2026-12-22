@@ -1,7 +1,7 @@
 namespace OverTheVeil.Battle;
 
 /// <summary>
-/// Solid things for individual soldiers: fire trench walls with their sandbags, and pillboxes. Men use the ramps and
+/// Solid things for individual soldiers: fire trench walls with their sandbags, and structures. Men use the ramps and
 /// trench mouths to get in and out. Pure C#, visual only.
 /// </summary>
 public static class SoldierGround
@@ -11,7 +11,7 @@ public static class SoldierGround
     private const float WallMiddle = 0.95f;
     private const float PlaceLimit = 2.4f;
     private const float SlideStep = 0.12f;      // metres per tick a man is eased off a wall
-    private const float PillboxMargin = 0.4f;
+    private const float StructureMargin = 0.4f;
 
     /// <summary>0 = on the trench floor, otherwise which side of the trench (+1 = +Z).</summary>
     public static int Region(TrenchLine line, float x, float z)
@@ -25,6 +25,12 @@ public static class SoldierGround
     /// <summary>Where to walk right now to reach a place: the place itself, or the way round through the nearest crossing.</summary>
     public static (float X, float Z) StepToward(float x, float z, float toX, float toZ, List<float>? squadCrossings = null)
     {
+        foreach (var box in TerrainField.ActiveLayout?.Structures ?? Array.Empty<StructureDef>())
+        {
+            if (PillboxInterior.StepThrough(box, x, z, toX, toZ, out var door) is not { } next) continue;
+            if (next != (door.X, door.Z) || box.Contains(new Vec2(x, z))) return next;
+            (toX, toZ) = next; // walk to the back door first, by the usual ways round
+        }
         var lines = TrenchLines.All;
         bool up = toZ >= z;
         for (int n = 0; n < lines.Length; n++)
@@ -59,20 +65,20 @@ public static class SoldierGround
             bool inMouth = MathF.Abs(x - gate.X) <= inside + 0.1f || (line.IsOpenAt(x, here) && MathF.Abs(x - gate.X) < gate.HalfWidth + 1f);
             return !inMouth ? (lane, gate.Z + here * 2.3f) : (lane, gate.Z + (there == 0 ? 0f : there * 2.3f));
         }
-        return AroundPillboxes(x, z, toX, toZ);
+        return AroundStructures(x, z, toX, toZ);
     }
 
     /// <summary>The nearer corner to aim for when a pillbox stands in the way.</summary>
-    private static (float X, float Z) AroundPillboxes(float x, float z, float toX, float toZ)
+    private static (float X, float Z) AroundStructures(float x, float z, float toX, float toZ)
     {
-        if (TerrainField.ActiveLayout?.Pillboxes is not { Length: > 0 } boxes) return (toX, toZ);
+        if (TerrainField.ActiveLayout?.Structures is not { Length: > 0 } boxes) return (toX, toZ);
         foreach (var pb in boxes)
         {
-            if ((x - pb.X) * (x - pb.X) + (z - pb.Z) * (z - pb.Z) > 64f) continue;
+            if ((x - pb.X) * (x - pb.X) + (z - pb.Z) * (z - pb.Z) > 144f) continue;
             float sin = MathF.Sin(pb.YawRad), cos = MathF.Cos(pb.YawRad);
             Vec2 Local(float wx, float wz) => new((wx - pb.X) * cos - (wz - pb.Z) * sin, (wx - pb.X) * sin + (wz - pb.Z) * cos);
             Vec2 from = Local(x, z), to = Local(toX, toZ);
-            float halfW = pb.Width * 0.5f + PillboxMargin, halfD = pb.Depth * 0.5f + PillboxMargin;
+            float halfW = pb.Width * 0.5f + StructureMargin, halfD = pb.Depth * 0.5f + StructureMargin;
             if (!Crosses(from, to, halfW - 0.05f, halfD - 0.05f)) continue;
             Vec2 corner = to;
             float best = float.MaxValue;
@@ -118,7 +124,7 @@ public static class SoldierGround
             int here = Region(line, x, z);
             if (here == 0 || here != Region(line, toX, toZ)) return false;
         }
-        return AroundPillboxes(x, z, toX, toZ) == (toX, toZ);
+        return AroundStructures(x, z, toX, toZ) == (toX, toZ);
     }
 
     private static (float X, float Z) AlongFloor(TrenchLine line, float x, float toX)
@@ -143,7 +149,7 @@ public static class SoldierGround
             z += (z - centre.Z) / dist * change;
             moved = true;
         }
-        return KeepOutOfPillboxes(ref x, ref z, SlideStep) || moved;
+        return KeepOutOfStructures(ref x, ref z, SlideStep, (fromX, fromZ)) || moved;
     }
 
     /// <summary>Keeps a man's place in the column on the same side of every trench wall as the path he follows.</summary>
@@ -174,21 +180,21 @@ public static class SoldierGround
             // Ranks that do not fit stand closer together behind the lip.
             if (off < PlaceLimit) z = centre + side * (PlaceLimit + MathF.Min(2.2f, (PlaceLimit - off) * 0.35f));
         }
-        ThisSideOfPillboxes(squad, ref x, ref z);
-        KeepOutOfPillboxes(ref x, ref z, float.MaxValue);
+        ThisSideOfStructures(squad, ref x, ref z);
+        KeepOutOfStructures(ref x, ref z, float.MaxValue);
     }
 
     /// <summary>A line passing a pillbox bunches up on the squad's side of it instead of splitting around it.</summary>
-    private static void ThisSideOfPillboxes(Vec2 squad, ref float x, ref float z)
+    private static void ThisSideOfStructures(Vec2 squad, ref float x, ref float z)
     {
-        if (TerrainField.ActiveLayout?.Pillboxes is not { Length: > 0 } boxes) return;
+        if (TerrainField.ActiveLayout?.Structures is not { Length: > 0 } boxes) return;
         foreach (var pb in boxes)
         {
-            if ((x - pb.X) * (x - pb.X) + (z - pb.Z) * (z - pb.Z) > 100f) continue;
+            if ((x - pb.X) * (x - pb.X) + (z - pb.Z) * (z - pb.Z) > 144f) continue;
             float sin = MathF.Sin(pb.YawRad), cos = MathF.Cos(pb.YawRad);
             Vec2 Local(float wx, float wz) => new((wx - pb.X) * cos - (wz - pb.Z) * sin, (wx - pb.X) * sin + (wz - pb.Z) * cos);
             Vec2 from = Local(squad.X, squad.Z), to = Local(x, z);
-            float halfW = pb.Width * 0.5f + PillboxMargin, halfD = pb.Depth * 0.5f + PillboxMargin;
+            float halfW = pb.Width * 0.5f + StructureMargin, halfD = pb.Depth * 0.5f + StructureMargin;
             if (!Crosses(from, to, halfW, halfD, out float enter) || enter <= 0f) continue;
             float t = MathF.Max(0f, enter - 0.04f) * 0.8f + 0.2f * enter * enter;
             x = squad.X + (x - squad.X) * t;
@@ -196,17 +202,18 @@ public static class SoldierGround
         }
     }
 
-    private static bool KeepOutOfPillboxes(ref float x, ref float z, float step)
+    private static bool KeepOutOfStructures(ref float x, ref float z, float step, (float X, float Z)? from = null)
     {
-        if (TerrainField.ActiveLayout?.Pillboxes is not { Length: > 0 } boxes) return false;
+        if (TerrainField.ActiveLayout?.Structures is not { Length: > 0 } boxes) return false;
         bool moved = false;
         foreach (var pb in boxes)
         {
             float dx = x - pb.X, dz = z - pb.Z;
-            if (dx * dx + dz * dz > 25f) continue;
+            if (dx * dx + dz * dz > 49f) continue;
+            if (from is { } was && PillboxInterior.Admits(pb, was.X, was.Z, x, z)) continue;
             float sin = MathF.Sin(pb.YawRad), cos = MathF.Cos(pb.YawRad);
             float u = dx * cos - dz * sin, v = dx * sin + dz * cos;
-            float overU = pb.Width * 0.5f + PillboxMargin - MathF.Abs(u), overV = pb.Depth * 0.5f + PillboxMargin - MathF.Abs(v);
+            float overU = pb.Width * 0.5f + StructureMargin - MathF.Abs(u), overV = pb.Depth * 0.5f + StructureMargin - MathF.Abs(v);
             if (overU <= 0f || overV <= 0f) continue;
             if (overU < overV) u += MathF.CopySign(MathF.Min(overU, step), u);
             else v += MathF.CopySign(MathF.Min(overV, step), v);

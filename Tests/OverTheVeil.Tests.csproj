@@ -38,6 +38,8 @@
     <Compile Include="..\Scripts\Battle\AiTacticalMemory.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\TrenchLines.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattleTrees.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\StructurePlacer.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\PillboxInterior.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattlefieldLayout.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\TerrainField.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\TerrainMovement.cs" LinkBase="Battle" />

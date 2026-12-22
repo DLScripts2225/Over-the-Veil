@@ -110,6 +110,8 @@ public sealed partial class BattleSim
                 Trenches.Add(new TrenchSegment($"tr_fort_{idx++}", Setup.DefenderAlliance, new Vec2(fx, defZ), 7.5f));
         }
 
+        BuildStructures();
+
         // Campaign terrain continuity: add battle-specific craters/cover zones
         if (Setup.TerrainType is "hills" or "mountain")
         {
@@ -162,12 +164,11 @@ public sealed partial class BattleSim
                     .FirstOrDefault();
                 if (cmdTrench is not null) orderedTrenches.Add(cmdTrench);
             }
-            foreach (var t in sideTrenches)
+            foreach (var t in sideTrenches.OrderBy(t => t.IsPillbox ? 0 : 1)) // pillboxes before the reserve trenches
             {
                 if (!orderedTrenches.Contains(t)) orderedTrenches.Add(t);
             }
 
-            int trenchIdx = 0;
             int supportIdx = 0;
             int artIdx = 0;
             float rearBaseZ = sideSign * 36f;
@@ -179,16 +180,16 @@ public sealed partial class BattleSim
                 var def = UnitRoster.Get(spec.UnitId);
                 bool canGarrison = def.CanGarrison;
                 SquadState sq;
-                if (canGarrison && trenchIdx < orderedTrenches.Count)
+                if (canGarrison && orderedTrenches.Find(t => t.Suits(def)) is { } tr)
                 {
-                    var tr = orderedTrenches[trenchIdx++];
+                    orderedTrenches.Remove(tr);
                     sq = new SquadState($"{side}_{i}", i, side, def, spec.ModelCount, tr.Center, facing)
                     {
                         Order = OrderKind.Garrison,
                         GarrisonTrenchId = tr.Id,
                         IsGarrisoned = true,
                         TargetPos = tr.Center,
-                        CurrentCover = CoverState.Trench,
+                        CurrentCover = tr.IsPillbox ? CoverState.Pillbox : CoverState.Trench,
                     };
                     tr.OccupantSquadId = sq.Id;
                 }

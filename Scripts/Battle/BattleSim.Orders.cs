@@ -46,7 +46,7 @@ public sealed partial class BattleSim
         var s = GetSquad(squadId);
         var tr = Trenches.FirstOrDefault(x => x.Id == trenchId);
         if (s is null || tr is null || tr.IsDestroyed || !s.IsCombatEffective) return;
-        if (tr.OccupantSquadId is not null && tr.OccupantSquadId != s.Id) return;
+        if (tr.OccupantSquadId is not null && tr.OccupantSquadId != s.Id || !tr.Suits(s.Def)) return;
         SlotPlanner.Release(s.Id);
         CancelDigHastyTrench(s);
         LeaveTrench(s);
@@ -70,11 +70,13 @@ public sealed partial class BattleSim
             .OrderBy(t => t.Center.DistanceTo(primaryTrench.Center))
             .ToList();
 
-        int idx = 0;
         foreach (var id in ids)
         {
-            if (idx < available.Count)
-                IssueGarrison(id, available[idx++].Id);
+            if (GetSquad(id) is { } man && available.Find(t => t.Suits(man.Def)) is { } free)
+            {
+                available.Remove(free);
+                IssueGarrison(id, free.Id);
+            }
             else
             {
                 var sq = GetSquad(id);

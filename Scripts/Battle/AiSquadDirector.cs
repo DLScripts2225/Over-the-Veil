@@ -48,6 +48,7 @@ public sealed class AiSidePlanState
     public string? ActivePlugGapSquadId { get; set; }
     /// <summary>Salvos already spent on cutting wire.</summary>
     public int WireSalvos { get; set; }
+    public int PillboxSalvos { get; set; }
     public string? ActiveCounterSectorId { get; set; }
     public readonly HashSet<string> ActiveCounterSquadIds = new();
 }
@@ -859,7 +860,7 @@ public static class AiSquadDirector
     private static bool AssignNearestOpenTrench(BattleSim sim, SquadState s, Alliance aiSide)
     {
         var openTrench = sim.Trenches
-            .Where(t => t.Side == aiSide && !t.IsDestroyed && t.OccupantSquadId is null)
+            .Where(t => t.Side == aiSide && !t.IsDestroyed && t.OccupantSquadId is null && t.Suits(s.Def))
             .OrderBy(t => MathF.Abs(t.Center.Z) < 22f ? 0 : 1)
             .ThenBy(t => s.Position.DistanceTo(t.Center))
             .FirstOrDefault();

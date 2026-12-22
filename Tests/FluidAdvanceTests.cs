@@ -136,7 +136,7 @@ public sealed partial class FluidMovementTests
 
     private static bool IsInPillbox(BattlefieldLayout layout, float x, float z)
     {
-        foreach (var pb in layout.Pillboxes)
+        foreach (var pb in layout.Structures)
         {
             float sin = MathF.Sin(pb.YawRad), cos = MathF.Cos(pb.YawRad), dx = x - pb.X, dz = z - pb.Z;
             if (MathF.Abs(dx * cos - dz * sin) < pb.Width * 0.5f && MathF.Abs(dx * sin + dz * cos) < pb.Depth * 0.5f) return true;

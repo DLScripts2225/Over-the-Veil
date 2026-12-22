@@ -68,8 +68,16 @@ public partial class BattleMinimap : Control
                 DrawLine(ToMap(new Vec2(s.AX, s.AZ)), ToMap(new Vec2(s.BX, s.BZ)), ac, 1.3f);
         }
         // Highlight hasty forward trenches and destroyed garrison segments
+        foreach (var st in _sim.Structures)
+        {
+            if (st.IsCollapsed) continue;
+            float hw = st.Def.Width * 0.5f, hd = st.Def.Depth * 0.5f;
+            var box = new[] { (-hw, -hd), (hw, -hd), (hw, hd), (-hw, hd) }.Select(c => ToMap(st.Def.ToWorld(c.Item1, c.Item2))).ToArray();
+            DrawColoredPolygon(box, st.Def.Kind == StructureKind.Pillbox ? new Color(0.72f, 0.71f, 0.66f) : new Color(0.50f, 0.36f, 0.29f));
+        }
         foreach (var tr in _sim.Trenches)
         {
+            if (tr.IsPillbox) continue;
             var a = ToMap(new Vec2(tr.Center.X - tr.HalfWidth, tr.Center.Z));
             var b = ToMap(new Vec2(tr.Center.X + tr.HalfWidth, tr.Center.Z));
             if (tr.IsDestroyed)

@@ -13,6 +13,8 @@ public static class ScatterBuilder
         BuildBattleDebris(parent);
     }
 
+    private static ArrayMesh Stone(int seed) => ShapeKit.Lump(new Vector3(0.55f, 0.5f, 0.55f), seed, 0.5f, 7, 5);
+
     // Ruins -----------------------------------------------------------------------------------
 
     private static void BuildRuins(Node3D parent, IReadOnlyList<BattleObjective> objectives)
@@ -21,7 +23,6 @@ public static class ScatterBuilder
         var rng = new Random((layout?.Seed ?? 1871) + 31);
         float density = layout?.RuinDensity ?? 1.0f;
         int perObj = Math.Max(10, (int)MathF.Round(24 * density));
-        var walls = new List<Transform3D>();
         var stones = new List<Transform3D>();
         foreach (var obj in objectives)
         {
@@ -31,13 +32,10 @@ public static class ScatterBuilder
                 float dist = 4.6f + (float)rng.NextDouble() * 4.2f;
                 float x = obj.Position.X + MathF.Cos(ang) * dist, z = obj.Position.Z + MathF.Sin(ang) * dist;
                 if (BattleTrees.InCrater(x, z)) continue;
-                bool wall = i < (int)(4 * density);
-                var size = wall
-                    ? new Vector3(1.4f + (float)rng.NextDouble() * 2.2f, 0.6f + (float)rng.NextDouble() * 1.3f, 0.42f)
-                    : new Vector3(0.25f + (float)rng.NextDouble() * 0.5f, 0.18f + (float)rng.NextDouble() * 0.3f, 0.25f + (float)rng.NextDouble() * 0.45f);
-                var basis = Basis.FromEuler(new Vector3(wall ? 0.03f : (float)rng.NextDouble(), (float)rng.NextDouble() * MathF.Tau, wall ? 0.02f : (float)rng.NextDouble())).Scaled(size);
+                var size = new Vector3(0.25f + (float)rng.NextDouble() * 0.5f, 0.18f + (float)rng.NextDouble() * 0.3f, 0.25f + (float)rng.NextDouble() * 0.45f);
+                var basis = Basis.FromEuler(new Vector3((float)rng.NextDouble(), (float)rng.NextDouble() * MathF.Tau, (float)rng.NextDouble())).Scaled(size);
                 float y = TerrainField.SampleHeight(x, z);
-                (wall ? walls : stones).Add(new Transform3D(basis, new Vector3(x, y + size.Y * (wall ? 0.4f : 0.15f), z)));
+                stones.Add(new Transform3D(basis, new Vector3(x, y + size.Y * 0.15f, z)));
             }
         }
         var stone = new StandardMaterial3D
@@ -47,13 +45,7 @@ public static class ScatterBuilder
             Uv1Triplanar = true,
             Uv1WorldTriplanar = true,
         };
-        const int shapes = 4;
-        for (int k = 0; k < shapes; k++)
-        {
-            var some = walls.Where((_, i) => i % shapes == k).ToList();
-            if (some.Count > 0) parent.AddChild(TrenchBuilder.Instance(RuinMeshes.BrokenWall(k + 5), stone, some, $"RuinWalls{k}"));
-        }
-        if (stones.Count > 0) parent.AddChild(TrenchBuilder.Instance(RuinMeshes.Stone(3), stone, stones, "RuinStones"));
+        if (stones.Count > 0) parent.AddChild(TrenchBuilder.Instance(Stone(3), stone, stones, "RuinStones"));
     }
 
     // No Man's Land debris --------------------------------------------------------------------
@@ -108,7 +100,7 @@ public static class ScatterBuilder
                 Uv1Triplanar = true,
                 Uv1WorldTriplanar = true,
             };
-            parent.AddChild(TrenchBuilder.Instance(RuinMeshes.Stone(9), rMat, rubble, "DebrisRubble"));
+            parent.AddChild(TrenchBuilder.Instance(Stone(9), rMat, rubble, "DebrisRubble"));
         }
     }
 }

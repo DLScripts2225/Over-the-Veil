@@ -142,11 +142,14 @@ public partial class BattleScreen
                     ? $" | DIGGING {sq.DigProgress * 100f:0}% (EXPOSED)"
                     : sq.CurrentCover switch
                     {
+                        CoverState.Pillbox => " | IN PILLBOX (-78% Rifle / -92% Arty)",
+                        CoverState.BreachedPillbox => " | PILLBOX BREACHED (-65% Rifle / -75% Arty)",
                         CoverState.Trench => " | IN TRENCH (-70% Arty)",
                         CoverState.HastyTrench => $" | HASTY TRENCH (-{(1f - _sim.Rules.HastyTrenchRifleDamageMult) * 100f:0}% Rifle / -{(1f - _sim.Rules.HastyTrenchArtilleryDamageMult) * 100f:0}% Arty)",
                         CoverState.Crater => " | CRATER COVER (-50% Arty)",
+                        _ when sq.IsByWalls && !sq.IsInWoods && !sq.IsGoneToGround => $" | BY WALLS (-{(1f - _sim.Rules.WoodsRifleDamageMult) * 100f:0}% Rifle)",
                         _ when sq.IsInWoods && !sq.IsGoneToGround => $" | IN WOODS (-{(1f - _sim.Rules.WoodsRifleDamageMult) * 100f:0}% Rifle)",
-                        _ when sq.IsGoneToGround => $"{(sq.IsInWoods ? " | WOODS" : "")} | DOWN (-{(1f - _sim.Rules.GroundRifleDamageMult) * 100f:0}% Rifle / -{(1f - _sim.Rules.GroundArtilleryDamageMult) * 100f:0}% Arty)",
+                        _ when sq.IsGoneToGround => $"{(sq.IsInWoods ? " | WOODS" : sq.IsByWalls ? " | WALLS" : "")} | DOWN (-{(1f - _sim.Rules.GroundRifleDamageMult) * 100f:0}% Rifle / -{(1f - _sim.Rules.GroundArtilleryDamageMult) * 100f:0}% Arty)",
                         _ => "",
                     };
                 _cardLabel.Text = $"{sq.Def.Name} [{sq.Stance}] | {sq.AliveModels}/{sq.Def.ModelCount} | HP {sq.TotalHp:0} | Mor {sq.Morale:0} | Sup {sq.Suppression:0}%{coverTag}";
@@ -174,6 +177,7 @@ public partial class BattleScreen
                 ? $" [DIG {sq.DigProgress * 100f:0}%]"
                 : sq.CurrentCover switch
                 {
+                    CoverState.Pillbox or CoverState.BreachedPillbox => " [PILLBOX]",
                     CoverState.Trench => " [TRENCH]",
                     CoverState.HastyTrench => " [HASTY]",
                     CoverState.Crater => " [CRATER]",
@@ -224,8 +228,11 @@ public partial class BattleScreen
         if (sq is null) return "";
         string cov = sq.CurrentCover switch
         {
+            CoverState.Pillbox => "In Pillbox (safe from all sides; only heavy guns can break it)",
+            CoverState.BreachedPillbox => "In a breached Pillbox (little better than a trench, and close to collapse)",
             CoverState.Trench => "In Trench (-70% artillery dmg, -50% suppression)",
             CoverState.Crater => "Crater Cover (-50% artillery dmg, -35% suppression)",
+            _ when sq.IsByWalls && !sq.IsInWoods => $"By Walls (-{(1f - _sim.Rules.WoodsRifleDamageMult) * 100f:0}% rifle dmg while they stand)",
             _ when sq.IsInWoods => $"In Woods (-{(1f - _sim.Rules.WoodsRifleDamageMult) * 100f:0}% rifle dmg while the trees stand)",
             _ => "Open Ground (100% artillery exposure)",
         };

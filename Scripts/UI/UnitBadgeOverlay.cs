@@ -244,6 +244,8 @@ public partial class UnitBadgeOverlay : Control
         if (sq.CorrodedTimer > 0f) return "CORR";
         if (sq.BlindedTimer > 0f) return "BLIND";
         if (sq.IsDiggingHastyTrench) return "DIGGING";
+        if (sq.CurrentCover == CoverState.Pillbox) return "PILLBOX";
+        if (sq.CurrentCover == CoverState.BreachedPillbox) return "BREACHED";
         if (sq.CurrentCover == CoverState.Trench) return "TRENCH";
         if (sq.CurrentCover == CoverState.HastyTrench) return "HASTY";
         if (sq.CurrentCover == CoverState.Crater) return "CRATER";

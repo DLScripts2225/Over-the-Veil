@@ -33,7 +33,7 @@ public static class BattleTrees
                 float angle = (float)rng.NextDouble() * MathF.Tau;
                 float reach = MathF.Sqrt((float)rng.NextDouble()) * wood.Radius;
                 float x = wood.X + MathF.Cos(angle) * reach, z = wood.Z + MathF.Sin(angle) * reach;
-                if (NearTrench(x, z, 3.6f) || InCrater(x, z)) continue;
+                if (NearTrench(x, z, 3.6f) || InCrater(x, z) || layout.Structures.Any(s => s.DistanceTo(new Vec2(x, z)) < 1.2f)) continue;
                 float size = 0.75f + (float)rng.NextDouble() * 0.55f;
                 trees.Add(new BattleTree
                 {

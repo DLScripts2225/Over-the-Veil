@@ -70,3 +70,12 @@ Work files go to `artifacts/map` (git-ignored). Movement, borders and terrain co
 3. `blender -b --python Tools/AssetPipeline/map/cities.py -- artifacts/map [city ids]` builds every city (intact and `_ruined`) and the tree clumps. Landmarks are in `landmarks.py`; which city has which is the `KNOWN` table in `cities.py`.
 4. `<godot> --headless --path . -- --import-map=artifacts/map` saves `Assets/Textures/Map` and `Assets/Models/Map`.
 5. Check with `--trailer-shot=review-map`.
+
+## Buildings and pillboxes (`structures/`)
+
+Work files go to `artifacts/structures` (git-ignored). Sizes must match `StructurePlacer`; `solid.py` holds the shared geometry.
+
+1. `blender -b --python Tools/AssetPipeline/structures/make_masonry.py -- artifacts/structures 1024 2` bakes the six surfaces.
+2. `blender -b --python Tools/AssetPipeline/structures/make_structures.py -- artifacts/structures [pillbox farm church wall]` builds each in four stages.
+3. `<godot> --headless --path . -- --import-structures=artifacts/structures` saves `Assets/Textures/Masonry` and `Assets/Models/Structures`.
+4. Check with `--trailer-shot=review-structures`.

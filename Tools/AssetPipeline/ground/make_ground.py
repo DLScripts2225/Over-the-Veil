@@ -9,9 +9,10 @@ import sys
 import bpy
 import numpy as np
 
-METRES = 4.0
-work = sys.argv[sys.argv.index("--") + 1]
-N = int((sys.argv[sys.argv.index("--") + 2:] or [2048])[0])
+args = sys.argv[sys.argv.index("--") + 1:]
+work = args[0]
+N = int((args[1:] or [2048])[0])
+METRES = float((args[2:] or [4.0])[0])
 PX = METRES / N
 freq = np.hypot(np.fft.fftfreq(N)[:, None], np.fft.rfftfreq(N)[None, :]) * N  # waves per tile
 
@@ -211,5 +212,6 @@ def grass():
     t.finish("grass", 1.6)
 
 
-for build in (mud, trampled, rubble, grass):
-    build()
+if __name__ == "__main__":
+    for build in (mud, trampled, rubble, grass):
+        build()

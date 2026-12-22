@@ -6,7 +6,7 @@ using OverTheVeil.Magic;
 // Cover, craters, target finding and damage.
 public sealed partial class BattleSim
 {
-    public void RegisterDynamicCrater(float x, float z, float radius, float depth)
+    public void RegisterDynamicCrater(float x, float z, float radius, float depth, bool heavyShell = false)
     {
         if (DynamicCraters.Count >= TerrainField.MaxDynamicCraters)
             DynamicCraters.RemoveAt(0);
@@ -14,6 +14,7 @@ public sealed partial class BattleSim
         CraterSpawned?.Invoke(x, z, radius, depth);
         FellTrees(x, z, radius);
         ShellWire(x, z, radius);
+        ShellStructures(x, z, radius, heavyShell);
     }
 
     public bool IsInAnyCrater(float x, float z)
@@ -37,10 +38,11 @@ public sealed partial class BattleSim
             {
                 var tr = Trenches[i];
                 if (tr.Id == sq.GarrisonTrenchId && !tr.IsDestroyed)
-                    return tr.IsHasty ? CoverState.HastyTrench : CoverState.Trench;
+                    return tr.Pillbox is { } box ? box.Stage >= StructureStage.Breached ? CoverState.BreachedPillbox : CoverState.Pillbox
+                        : tr.IsHasty ? CoverState.HastyTrench : CoverState.Trench;
             }
         }
-        if (IsInAnyCrater(sq.Position.X, sq.Position.Z)) return CoverState.Crater;
+        if (IsInAnyCrater(sq.Position.X, sq.Position.Z) || IsInRubble(sq.Position)) return CoverState.Crater;
         return CoverState.Open;
     }
 
@@ -55,6 +57,8 @@ public sealed partial class BattleSim
     public static (float DamageMult, float SuppressionMult) ArtilleryCoverMultipliers(CoverState cover, bool directHit = false, BattleRulesConfig? rules = null) =>
         cover switch
         {
+            CoverState.Pillbox => directHit ? (0.12f, 0.45f) : (0.08f, 0.30f),
+            CoverState.BreachedPillbox => directHit ? (0.45f, 0.60f) : (0.25f, 0.45f),
             CoverState.Trench => directHit ? (0.45f, 0.60f) : (0.30f, 0.50f), // -70% dmg, -50% sup (direct still reduced)
             CoverState.HastyTrench => directHit
                 ? (0.95f, 0.95f)
@@ -69,6 +73,7 @@ public sealed partial class BattleSim
         {
             sq.CurrentCover = EvaluateCoverFor(sq);
             sq.IsInWoods = IsInWoods(sq.Position);
+            sq.IsByWalls = IsByWalls(sq.Position);
         }
     }
 
@@ -126,12 +131,13 @@ public sealed partial class BattleSim
             // Directional flanking: frontDot < 0.25 = flank, < -0.35 = rear
             var dirToAtk = (atk.Position - target.Position).Normalized();
             float frontDot = target.Facing.X * dirToAtk.X + target.Facing.Z * dirToAtk.Z;
-            bool isRear = frontDot < -0.35f;
-            bool isFlank = !isRear && frontDot < 0.25f;
+            bool inPillbox = target.CurrentCover is CoverState.Pillbox or CoverState.BreachedPillbox; // walls and slits on every side
+            bool isRear = !inPillbox && frontDot < -0.35f;
+            bool isFlank = !inPillbox && !isRear && frontDot < 0.25f;
             float flankDmgMult = isRear ? 1.35f : (isFlank ? 1.20f : 1f);
             float blindMult = atk.BlindedTimer > 0f ? 0.55f : 1f;
 
-            if (dist <= 2.8f)
+            if (dist <= MeleeReach(target))
             {
                 float elanMult = atk.Def.Has(UnitTrait.Elan) ? 1.25f : 1f;
                 float chargeMult = atk.Stance == UnitStance.Charge ? 1.30f : 1f;
@@ -140,7 +146,8 @@ public sealed partial class BattleSim
 
                 float parapetMult = target.CurrentCover switch
                 {
-                    CoverState.Trench => 0.65f,
+                    CoverState.Pillbox => 0.45f,
+                    CoverState.Trench or CoverState.BreachedPillbox => 0.65f,
                     CoverState.HastyTrench => 0.85f,
                     _ => 1f,
                 };
@@ -157,14 +164,15 @@ public sealed partial class BattleSim
             {
                 bool ap = atk.Def.Has(UnitTrait.ArmorPiercing) || target.CorrodedTimer > 0f;
                 float armorMult = ap ? 1f : 1f - target.Def.Armor / 100f;
-                bool ignoresCover = isFlank || isRear
+                bool ignoresCover = !inPillbox && (isFlank || isRear
                     || atk.Def.Has(UnitTrait.Indirect)
                     || atk.Def.Has(UnitTrait.HighArcBombard)
-                    || (atk.Def.Has(UnitTrait.TrenchRaiders) && dist <= 7f);
+                    || (atk.Def.Has(UnitTrait.TrenchRaiders) && dist <= 7f));
                 float coverMult = 1f;
                 if (!ignoresCover)
                 {
-                    if (target.CurrentCover == CoverState.Trench) coverMult = 0.35f;
+                    if (target.CurrentCover == CoverState.Pillbox) coverMult = 0.22f;
+                    else if (target.CurrentCover is CoverState.Trench or CoverState.BreachedPillbox) coverMult = 0.35f;
                     else if (target.CurrentCover == CoverState.HastyTrench) coverMult = Rules.HastyTrenchRifleDamageMult;
                     else if (target.CurrentCover == CoverState.Crater) coverMult = 0.68f;
                 }
@@ -189,11 +197,11 @@ public sealed partial class BattleSim
                 }
                 bool defenderInSmoke = IsDefendingInSmoke(atk, target);
                 float smokeMult = !obscured ? 1f : (defenderInSmoke ? 0.20f : 0.85f);
-                float bombardMult = (atk.Def.Has(UnitTrait.HighArcBombard) && target.IsInTrench) ? 1.20f : 1f;
+                float bombardMult = (atk.Def.Has(UnitTrait.HighArcBombard) && target.IsInTrench && !inPillbox) ? 1.20f : 1f;
                 float rapidMult = atk.Def.Has(UnitTrait.RapidFire) ? 1.25f : 1f;
                 float madMinuteMult = (atk.Def.Has(UnitTrait.MadMinute) && (atk.IsStationary || atk.IsInTrench)) ? 1.35f : 1f;
                 float volleyMult = (atk.Def.Has(UnitTrait.DisciplinedVolley) && atk.IsStationary && atk.Suppression < 30f) ? 1.20f : 1f;
-                bool bracedInTrench = atk.CurrentCover == CoverState.Trench && atk.IsStationary;
+                bool bracedInTrench = atk.CurrentCover is CoverState.Trench or CoverState.Pillbox or CoverState.BreachedPillbox && atk.IsStationary;
                 float bracedFireMult = bracedInTrench ? 1.15f : 1f;
                 float moveFireMult = (!atk.IsStationary && !atk.Def.Has(UnitTrait.Armored)) ? 0.72f : 1f;
                 float dps = DefenseMult(atk, target) * atk.Def.RangedDps * scale * supPenalty * armorMult * coverMult * wardMult * concealMult * smokeMult * bombardMult * rapidMult * madMinuteMult * volleyMult * bracedFireMult * moveFireMult * flankDmgMult * blindMult;
@@ -207,10 +215,14 @@ public sealed partial class BattleSim
                     if (target.Morale <= 0f) { target.IsRouted = true; CancelDigHastyTrench(target); LeaveTrench(target); }
                 }
 
+                // The landship's six-pounders fire straight into the slits: it is what the Entente has against concrete.
+                if (inPillbox && atk.Def.Has(UnitTrait.TrenchCrosser) && atk.Def.Has(UnitTrait.Armored)) DamageTrench(target.GarrisonTrenchId, dt / 12f);
+
                 // FortressBreaker: destroys trench cover, shocks morale, 45% AoE splash within 8m
                 if (atk.Def.Has(UnitTrait.FortressBreaker))
                 {
-                    if (target.IsInTrench) DestroyTrench(target.GarrisonTrenchId);
+                    if (inPillbox) DamageTrench(target.GarrisonTrenchId, dt / 4f);
+                    else if (target.IsInTrench) DestroyTrench(target.GarrisonTrenchId);
                     if (!target.Def.IsUnbreakable && !target.IsRouted)
                     {
                         target.Morale = Math.Max(0f, target.Morale - 14f * dt);
@@ -263,7 +275,8 @@ public sealed partial class BattleSim
                     if (target.AegisTimer > 0f || hasAegisAura) supGain *= Rules.WardSuppressionMult;
                     float targetSupMult = target.CurrentCover switch
                     {
-                        CoverState.Trench => 0.40f,
+                        CoverState.Pillbox => 0.28f,
+                        CoverState.Trench or CoverState.BreachedPillbox => 0.40f,
                         CoverState.HastyTrench => 0.62f,
                         CoverState.Crater => 0.72f,
                         _ => 1f,

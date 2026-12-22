@@ -8,7 +8,7 @@ namespace OverTheVeil.Battle;
 /// </summary>
 public static class TrenchBuilder
 {
-    /// <summary>Adds pillboxes and causeways to <paramref name="parent"/> and returns the trench pieces for TrenchWreckage to draw.</summary>
+    /// <summary>Adds causeways to <paramref name="parent"/> and returns the trench pieces for TrenchWreckage to draw.</summary>
     public static List<TrenchPiece> Build(Node3D parent)
     {
         var pieces = new List<TrenchPiece>();
@@ -19,7 +19,6 @@ public static class TrenchBuilder
         foreach (var line in TrenchLines.All) DressLine(line, false, pieces, rng, wallMid, lean);
         foreach (var aux in TrenchLines.AuxLines) DressLine(aux, true, pieces, rng, wallMid * 0.78f, lean);
 
-        PillboxMeshBuilder.Build(parent);
         BuildBogCauseways(parent);
         return pieces;
     }

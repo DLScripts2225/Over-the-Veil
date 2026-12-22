@@ -2,7 +2,7 @@ namespace OverTheVeil.Battle;
 
 /// <summary>
 /// Picks where squads sent to an objective stand: as many as fit inside the capture radius, the rest in support
-/// on their own side of it. Spots stay clear of wire, trench walls, pillboxes and each other. Pure C#.
+/// on their own side of it. Spots stay clear of wire, trench walls, structures and each other. Pure C#.
 /// </summary>
 public static class SectorSpots
 {
@@ -33,7 +33,7 @@ public static class SectorSpots
         if (sim.Layout is not { } layout) return null;
         var middle = GroundAt(objective, halfWidth, halfDepth);
         if (IsFree(objective, middle.HalfWidth, middle.HalfDepth, taken, FloorSpacing)
-            && ClearOfPillboxes(objective, middle.HalfWidth, middle.HalfDepth, layout)) return objective;
+            && ClearOfStructures(objective, middle.HalfWidth, middle.HalfDepth, layout)) return objective;
 
         float radius = sim.Rules.CaptureZoneRadius - RadiusMargin;
         if (AlongFloor(objective, radius, SquadMarch.FloorHalfWidth(halfWidth), taken, layout) is { } beside) return beside;
@@ -79,7 +79,7 @@ public static class SectorSpots
                 float c = cost(p) + p.DistanceTo(centre) * 0.01f;
                 if (c >= bestCost) continue;
                 if (MathF.Abs(p.X) > BattleSim.FieldHalfWidth - hw || MathF.Abs(p.Z) > BattleSim.FieldHalfDepth - hd) continue;
-                if (!IsFree(p, hw, hd, taken, Spacing) || !IsOpenGround(p, hw, hd, layout) || !ClearOfPillboxes(p, hw, hd, layout)) continue;
+                if (!IsFree(p, hw, hd, taken, Spacing) || !IsOpenGround(p, hw, hd, layout) || !ClearOfStructures(p, hw, hd, layout)) continue;
                 best = p;
                 bestCost = c;
             }
@@ -111,9 +111,9 @@ public static class SectorSpots
         return true;
     }
 
-    private static bool ClearOfPillboxes(Vec2 p, float hw, float hd, BattlefieldLayout layout)
+    private static bool ClearOfStructures(Vec2 p, float hw, float hd, BattlefieldLayout layout)
     {
-        foreach (var pb in layout.Pillboxes)
+        foreach (var pb in layout.Structures)
         {
             float r = MathF.Max(pb.Width, pb.Depth) * 0.5f + 0.6f;
             float dx = MathF.Max(0f, MathF.Abs(p.X - pb.X) - hw), dz = MathF.Max(0f, MathF.Abs(p.Z - pb.Z) - hd);

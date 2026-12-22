@@ -29,7 +29,7 @@ public sealed partial class BattleSim
             reason = "Blocked by barbed wire";
             return false;
         }
-        foreach (var pb in Layout.Pillboxes)
+        foreach (var pb in Layout.Structures)
         {
             if (candidate.DistanceTo(new Vec2(pb.X, pb.Z)) < 4.5f)
             {
@@ -151,11 +151,19 @@ public sealed partial class BattleSim
         }
     }
 
-    /// <summary>Shell damage to a trench; forts and entrenchment make it hold longer.</summary>
+    /// <summary>What flattens a trench in five seconds needs over ten for concrete.</summary>
+    private const float PillboxToughness = 0.45f;
+
+    /// <summary>Damage to a trench; forts and entrenchment make it hold longer.</summary>
     public void DamageTrench(string? trenchId, float amount)
     {
         var tr = Trenches.FirstOrDefault(x => x.Id == trenchId);
         if (tr is null || tr.IsDestroyed) return;
+        if (tr.Pillbox is { } box)
+        {
+            DamageStructure(box, amount * PillboxToughness);
+            return;
+        }
         int works = tr.Side == Setup.DefenderAlliance ? Setup.DefenderFortLevel + (Setup.DefenderEntrenched ? 1 : 0) : 0;
         tr.Integrity -= amount / (1f + 0.5f * works);
         if (tr.Integrity <= 0f) DestroyTrench(trenchId);
@@ -166,6 +174,11 @@ public sealed partial class BattleSim
         if (trenchId is null) return;
         var tr = Trenches.FirstOrDefault(x => x.Id == trenchId);
         if (tr is null || tr.IsDestroyed) return;
+        if (tr.Pillbox is { IsCollapsed: false } box)
+        {
+            DamageStructure(box, 1f); // which comes back here once it is down
+            return;
+        }
         tr.IsDestroyed = true;
         AiMemory.GetPlan(tr.Side).HasAnyUrgent = true;
         if (tr.OccupantSquadId is not null)

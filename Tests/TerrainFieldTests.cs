@@ -6,6 +6,9 @@ namespace OverTheVeil.Tests;
 [Collection("TerrainStaticState")]
 public class TerrainFieldTests
 {
+    /// <summary>These check the default field, whatever battle another test left behind.</summary>
+    public TerrainFieldTests() => TerrainField.ResetDefault();
+
     [Fact]
     public void TrenchLinesAreContinuousZigzagWithinBounds()
     {

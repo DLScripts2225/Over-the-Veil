@@ -10,10 +10,10 @@ public static class GroundTiles
     private static StandardMaterial3D? _earth;
 
     /// <summary>Tint around middle grey; height in alpha.</summary>
-    public static Texture2DArray Colour => _colour ??= Stack("colour");
+    public static Texture2DArray Colour => _colour ??= Stack(Layers.Select(l => PathOf(l, "colour")));
 
     /// <summary>Slope along world x and z in red and green; roughness in blue.</summary>
-    public static Texture2DArray Normal => _normal ??= Stack("normal");
+    public static Texture2DArray Normal => _normal ??= Stack(Layers.Select(l => PathOf(l, "normal")));
 
     public static string PathOf(string layer, string kind) => $"res://Assets/Textures/Ground/{layer}_{kind}.res";
 
@@ -29,10 +29,10 @@ public static class GroundTiles
     };
 
     // Kept as images: Godot cannot save a texture array from a headless import.
-    private static Texture2DArray Stack(string kind)
+    internal static Texture2DArray Stack(IEnumerable<string> images)
     {
         var array = new Texture2DArray();
-        array.CreateFromImages(new Godot.Collections.Array<Image>(Layers.Select(l => GD.Load<Image>(PathOf(l, kind)))));
+        array.CreateFromImages(new Godot.Collections.Array<Image>(images.Select(path => GD.Load<Image>(path))));
         return array;
     }
 }

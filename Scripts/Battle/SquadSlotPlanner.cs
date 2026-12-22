@@ -163,8 +163,8 @@ public sealed class SquadSlotPlanner
 
     private bool IsClear(Vec2 candidate, float hw, float hd, Vec2 fwd, Vec2 right, string selfId, BattleSim sim)
     {
-        // Reject overlaps with pillboxes
-        if (sim.Layout?.Pillboxes is { Length: > 0 } pbs)
+        // Reject overlaps with structures
+        if (sim.Layout?.Structures is { Length: > 0 } pbs)
         {
             for (int i = 0; i < pbs.Length; i++)
             {
@@ -210,7 +210,7 @@ public sealed class SquadSlotPlanner
     private static Vec2 ClampAndNudge(Vec2 p, float hw, float hd, BattleSim sim)
     {
         float x = p.X, z = p.Z;
-        if (sim.Layout?.Pillboxes is { Length: > 0 } pbs)
+        if (sim.Layout?.Structures is { Length: > 0 } pbs)
         {
             for (int i = 0; i < pbs.Length; i++)
             {

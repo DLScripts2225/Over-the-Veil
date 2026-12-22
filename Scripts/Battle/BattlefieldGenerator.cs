@@ -13,6 +13,7 @@ public partial class BattlefieldGenerator : Node3D
     private TrenchWreckage _trenches = null!;
     private TreeView _trees = null!;
     private WireView _wire = null!;
+    private StructureView _structures = null!;
     private DynamicCraterPool _craters = null!;
     private Node3D _hastyTrenchesRoot = null!;
     private readonly Dictionary<string, TrenchWreckage> _hastyNodes = new();
@@ -24,13 +25,16 @@ public partial class BattlefieldGenerator : Node3D
         AddChild(TerrainMeshBuilder.Build());
         _trenches = new TrenchWreckage { Name = "Trenches" };
         AddChild(_trenches);
-        _trenches.Build(TrenchBuilder.Build(this), sim.Trenches.Where(t => !t.IsHasty));
+        _trenches.Build(TrenchBuilder.Build(this), sim.Trenches.Where(t => !t.IsHasty && !t.IsPillbox));
         _trees = new TreeView { Name = "Trees" };
         AddChild(_trees);
         _trees.Build(sim.Trees, sim.Layout);
         _wire = new WireView { Name = "Wire" };
         AddChild(_wire);
         _wire.Build(sim.Wire, sim.Layout);
+        _structures = new StructureView { Name = "Structures" };
+        AddChild(_structures);
+        _structures.Build(sim.Structures);
         ScatterBuilder.Build(this, sim.Objectives);
         BattleParticles.Build(this);
 
@@ -62,10 +66,13 @@ public partial class BattlefieldGenerator : Node3D
 
     public void TearWire(WireSection wire) => _wire.OnHit(wire);
 
+    public void BreakStructure(BattleStructure structure) => _structures.OnBroken(structure);
+
     public void SyncDamage(float dt)
     {
-        _trees.Burst = _trenches.Burst = DirtBurst;
+        _structures.Burst = _trees.Burst = _trenches.Burst = DirtBurst;
         _wire.Sync();
+        _structures.Sync(dt);
         _trees.Sync(dt);
         _trenches.Sync(dt);
         foreach (var hasty in _hastyNodes.Values) hasty.Sync(dt);

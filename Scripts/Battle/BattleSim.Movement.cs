@@ -45,7 +45,7 @@ public sealed partial class BattleSim
                     continue;
                 }
                 float dist = s.Position.DistanceTo(target.Position);
-                float desiredRange = s.Def.HasRanged ? s.Def.Range * 0.85f : 2.2f;
+                float desiredRange = s.Def.HasRanged ? s.Def.Range * 0.85f : MeleeReach(target) - 0.6f;
                 Vec2 toTarget = (target.Position - s.Position).Normalized();
                 // Once in range, stay put until the target has clearly moved off.
                 if (dist > desiredRange + (s.CurrentSpeed < 0.1f && s.March.RouteGoal is not null ? 0.5f : 0f))
@@ -200,17 +200,17 @@ public sealed partial class BattleSim
             sx += push.X;
             sz += push.Z;
 
-            // 2. Obstacle avoidance around reinforced concrete pillboxes
-            if (Layout?.Pillboxes is { Length: > 0 } pillboxes)
+            // 2. Obstacle avoidance around pillboxes and buildings, but not the one being manned or stormed
+            if (Layout?.Structures is { Length: > 0 } structures)
             {
-                for (int p = 0; p < pillboxes.Length; p++)
+                for (int p = 0; p < structures.Length; p++)
                 {
-                    var pb = pillboxes[p];
+                    var pb = structures[p];
                     float avoidR = MathF.Max(pb.Width, pb.Depth) * 0.58f + MathF.Min(s.FootprintHalfWidth, 2.0f) + 0.85f;
                     float dx = s.Position.X - pb.X;
                     float dz = s.Position.Z - pb.Z;
                     float dSq = dx * dx + dz * dz;
-                    if (dSq >= avoidR * avoidR || dSq < 1e-5f) continue;
+                    if (dSq >= avoidR * avoidR || dSq < 1e-5f || IsGoingInto(s, pb)) continue;
                     float d = MathF.Sqrt(dSq);
                     float strength = (avoidR - d) / avoidR;
                     Vec2 off = new(dx / d * strength * 2.2f, dz / d * strength * 2.2f);
@@ -223,6 +223,14 @@ public sealed partial class BattleSim
         }
         return new Vec2(sx, sz);
     }
+
+    private bool IsGoingInto(SquadState s, StructureDef box) => box.Kind == StructureKind.Pillbox
+        && (s.HasGarrisonOrder ? box.Contains(s.TargetPos)
+            : s.Order == OrderKind.Attack && s.TargetSquadId is { } id && GetSquad(id) is { } enemy && box.Contains(enemy.Position));
+
+    /// <summary>How near hand-to-hand fighting starts: men in a pillbox are fought through its door and slits.</summary>
+    private static float MeleeReach(SquadState target) =>
+        target.CurrentCover is CoverState.Pillbox or CoverState.BreachedPillbox ? 4.4f : 2.8f;
 
     private float EffectiveSpeed(SquadState s, Vec2 moveDir)
     {

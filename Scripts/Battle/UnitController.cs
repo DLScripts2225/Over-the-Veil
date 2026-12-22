@@ -44,6 +44,7 @@ public sealed class UnitController
         // 2. Check trench segment under cursor
         var trench = sim.Trenches
             .Where(t => !t.IsDestroyed && MathF.Abs(t.Center.X - hit.Value.X) <= t.HalfWidth && MathF.Abs(t.Center.Z - hit.Value.Z) < 2.8f)
+            .OrderBy(t => t.IsPillbox ? 0 : 1)
             .FirstOrDefault();
 
         if (trench is not null)
@@ -55,7 +56,9 @@ public sealed class UnitController
                 // Enemy trench: Over the Top assault! Single squad keeps exact spot; group spreads via SlotPlanner.
                 if (selectedIds.Count == 1)
                 {
-                    sim.IssueAssault(selectedIds.First(), trench.Center);
+                    // An empty enemy pillbox is stormed up to its walls.
+                    float shortOf = trench.IsPillbox ? 5f : 0f;
+                    sim.IssueAssault(selectedIds.First(), trench.Center + new Vec2(0f, playerSide == Alliance.Entente ? -shortOf : shortOf));
                 }
                 else
                 {

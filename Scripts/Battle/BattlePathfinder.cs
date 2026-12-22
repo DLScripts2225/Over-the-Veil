@@ -3,7 +3,7 @@ namespace OverTheVeil.Battle;
 using OverTheVeil.Core;
 
 /// <summary>
-/// Plans a squad's route through wire gaps and trench crossings and around pillboxes. Called when an order is given,
+/// Plans a squad's route through wire gaps and trench crossings and around structures. Called when an order is given,
 /// when its target moves, or when the squad is pushed off its route; never every tick. Pure C#.
 /// </summary>
 public static class BattlePathfinder
@@ -55,7 +55,9 @@ public static class BattlePathfinder
         else AddLeg(draft, start, goal, layout, ignoreTrenches, squadsUsing);
 
         float clearance = MathF.Min(squad.FootprintHalfWidth, 2.2f) + 0.9f;
-        draft = Smooth(AvoidPillboxes(draft, layout.Pillboxes, clearance), layout.Pillboxes, clearance);
+        // The pillbox a squad leaves, mans or storms does not stand in its own way.
+        var solid = layout.Structures.Where(p => !p.Contains(start) && !p.Contains(goal)).ToArray();
+        draft = Smooth(AvoidStructures(draft, solid, clearance), solid, clearance);
 
         // Waypoint 0 is the first point ahead, not the start.
         for (int i = 1; i < draft.Points.Count; i++) outWaypoints.Add(draft.Points[i]);
@@ -144,7 +146,7 @@ public static class BattlePathfinder
         }
     }
 
-    private static Draft AvoidPillboxes(Draft from, PillboxDef[]? pillboxes, float clearance)
+    private static Draft AvoidStructures(Draft from, StructureDef[]? structures, float clearance)
     {
         var to = new Draft();
         var moved = new int[from.Points.Count];
@@ -153,7 +155,7 @@ public static class BattlePathfinder
             if (i > 0 && !from.Narrow.Exists(n => n.First < i && i <= n.Last))
             {
                 var around = new List<Vec2>();
-                BypassPillboxes(from.Points[i - 1], from.Points[i], pillboxes, clearance, around);
+                BypassStructures(from.Points[i - 1], from.Points[i], structures, clearance, around);
                 foreach (var p in around) to.Add(p, false);
             }
             to.Add(from.Points[i], from.Pinned[i]);
@@ -163,7 +165,7 @@ public static class BattlePathfinder
         return to;
     }
 
-    public static bool SegmentHitsPillbox(Vec2 a, Vec2 b, PillboxDef pb, float extraClearance)
+    public static bool SegmentHitsStructure(Vec2 a, Vec2 b, StructureDef pb, float extraClearance)
     {
         float r = MathF.Max(pb.Width, pb.Depth) * 0.52f + extraClearance;
         float dx = b.X - a.X;
@@ -178,21 +180,21 @@ public static class BattlePathfinder
         return ex * ex + ez * ez < r * r;
     }
 
-    private static void BypassPillboxes(Vec2 a, Vec2 b, PillboxDef[]? pillboxes, float extraClearance, List<Vec2> outPts, int depth = 0)
+    private static void BypassStructures(Vec2 a, Vec2 b, StructureDef[]? structures, float extraClearance, List<Vec2> outPts, int depth = 0)
     {
-        if (pillboxes is null || pillboxes.Length == 0 || depth > 2) return;
+        if (structures is null || structures.Length == 0 || depth > 2) return;
 
-        PillboxDef? closestHit = null;
+        StructureDef? closestHit = null;
         float closestT = float.MaxValue;
         float dx = b.X - a.X;
         float dz = b.Z - a.Z;
         float lenSq = dx * dx + dz * dz;
         if (lenSq < 1e-4f) return;
 
-        for (int i = 0; i < pillboxes.Length; i++)
+        for (int i = 0; i < structures.Length; i++)
         {
-            var pb = pillboxes[i];
-            if (!SegmentHitsPillbox(a, b, pb, extraClearance)) continue;
+            var pb = structures[i];
+            if (!SegmentHitsStructure(a, b, pb, extraClearance)) continue;
             float t = Math.Clamp(((pb.X - a.X) * dx + (pb.Z - a.Z) * dz) / lenSq, 0f, 1f);
             if (t < closestT)
             {
@@ -211,7 +213,7 @@ public static class BattlePathfinder
         Vec2 left = new(hit.X + perpX * r, hit.Z + perpZ * r);
         Vec2 right = new(hit.X - perpX * r, hit.Z - perpZ * r);
 
-        // Choose side with shorter total detour that stays within field bounds and clear of other pillboxes.
+        // Choose side with shorter total detour that stays within field bounds and clear of other structures.
         float leftScore = a.DistanceTo(left) + left.DistanceTo(b) + OutOfBoundsPenalty(left);
         float rightScore = a.DistanceTo(right) + right.DistanceTo(b) + OutOfBoundsPenalty(right);
         Vec2 chosen = leftScore <= rightScore ? left : right;
@@ -219,16 +221,16 @@ public static class BattlePathfinder
             Math.Clamp(chosen.X, -BattleSim.FieldHalfWidth + 2f, BattleSim.FieldHalfWidth - 2f),
             Math.Clamp(chosen.Z, -BattleSim.FieldHalfDepth + 2f, BattleSim.FieldHalfDepth - 2f));
 
-        BypassPillboxes(a, chosen, pillboxes, extraClearance, outPts, depth + 1);
+        BypassStructures(a, chosen, structures, extraClearance, outPts, depth + 1);
         outPts.Add(chosen);
-        BypassPillboxes(chosen, b, pillboxes, extraClearance, outPts, depth + 1);
+        BypassStructures(chosen, b, structures, extraClearance, outPts, depth + 1);
     }
 
     private static float OutOfBoundsPenalty(Vec2 p) =>
         (MathF.Abs(p.X) > BattleSim.FieldHalfWidth - 2f || MathF.Abs(p.Z) > BattleSim.FieldHalfDepth - 2f) ? 40f : 0f;
 
-    /// <summary>Rounds off the corners of the open parts of a route, keeping clear of pillboxes.</summary>
-    private static Draft Smooth(Draft from, PillboxDef[]? pillboxes, float clearance)
+    /// <summary>Rounds off the corners of the open parts of a route, keeping clear of structures.</summary>
+    private static Draft Smooth(Draft from, StructureDef[]? structures, float clearance)
     {
         var to = new Draft();
         var moved = new int[from.Points.Count];
@@ -240,8 +242,8 @@ public static class BattlePathfinder
             {
                 Vec2 q1 = from.Points[i - 1] + (here - from.Points[i - 1]) * 0.72f;
                 Vec2 q2 = here + (from.Points[i + 1] - here) * 0.28f;
-                if (pillboxes is not null)
-                    foreach (var pb in pillboxes) corner &= !SegmentHitsPillbox(q1, q2, pb, clearance * 0.85f);
+                if (structures is not null)
+                    foreach (var pb in structures) corner &= !SegmentHitsStructure(q1, q2, pb, clearance * 0.85f);
                 if (corner)
                 {
                     to.Add(q1, false);

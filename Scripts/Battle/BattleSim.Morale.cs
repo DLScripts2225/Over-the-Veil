@@ -43,7 +43,7 @@ public sealed partial class BattleSim
             if (!s.IsAlive) continue;
             float supDecay = s.CurrentCover switch
             {
-                CoverState.Trench => 9f,
+                CoverState.Trench or CoverState.Pillbox or CoverState.BreachedPillbox => 9f,
                 CoverState.HastyTrench => 7.5f,
                 CoverState.Crater => 7f,
                 _ => 5f,

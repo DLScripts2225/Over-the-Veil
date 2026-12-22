@@ -18,9 +18,7 @@ public static class GroundTileImporter
     {
         try
         {
-            DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(GroundTiles.PathOf("mud", "colour").GetBaseDir()));
-            Pack(folder, "colour", Image.CompressSource.Srgb);
-            Pack(folder, "normal", Image.CompressSource.Generic);
+            Pack(folder, GroundTiles.Layers, GroundTiles.PathOf);
         }
         catch (Exception ex)
         {
@@ -29,16 +27,23 @@ public static class GroundTileImporter
         game.GetTree().Quit();
     }
 
-    private static void Pack(string folder, string kind, Image.CompressSource source)
+    internal static void Pack(string folder, string[] layers, Func<string, string, string> pathOf)
     {
-        foreach (var layer in GroundTiles.Layers)
+        DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(pathOf(layers[0], "colour").GetBaseDir()));
+        Pack(folder, layers, pathOf, "colour", Image.CompressSource.Srgb);
+        Pack(folder, layers, pathOf, "normal", Image.CompressSource.Generic);
+    }
+
+    private static void Pack(string folder, string[] layers, Func<string, string, string> pathOf, string kind, Image.CompressSource source)
+    {
+        foreach (var layer in layers)
         {
             var image = Image.LoadFromFile(Path.Combine(folder, $"ground_{layer}_{kind}.png"))
                 ?? throw new FileNotFoundException($"{layer} {kind}");
             image.Convert(Image.Format.Rgba8);
             Check(image.GenerateMipmaps());
             Check(image.Compress(Image.CompressMode.Bptc, source));
-            Check(ResourceSaver.Save(image, GroundTiles.PathOf(layer, kind), ResourceSaver.SaverFlags.Compress));
+            Check(ResourceSaver.Save(image, pathOf(layer, kind), ResourceSaver.SaverFlags.Compress));
             GD.Print($"[Ground] imported {layer} {kind}: {image.GetWidth()} px");
         }
     }

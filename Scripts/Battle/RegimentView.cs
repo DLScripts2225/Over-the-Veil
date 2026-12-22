@@ -574,6 +574,7 @@ public partial class RegimentView : Node3D
         _banner.Position = center + new Vector3(0f, bannerY, 0f);
         string state = Squad.IsRouted ? " [ROUTED]"
             : Squad.Def.Has(UnitTrait.Artillery) && !string.IsNullOrEmpty(Squad.ArtilleryStatusTag) ? $" {Squad.ArtilleryStatusTag}"
+            : Squad.CurrentCover is CoverState.Pillbox or CoverState.BreachedPillbox ? " [IN PILLBOX]"
             : Squad.CurrentCover == CoverState.Trench ? " [IN TRENCH]"
             : Squad.CurrentCover == CoverState.Crater ? " [CRATER]"
             : "";

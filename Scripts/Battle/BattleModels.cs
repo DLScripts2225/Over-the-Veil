@@ -19,7 +19,7 @@ public enum UnitStance { Standard, HoldFire, DugIn, Charge, FallBack }
 
 public enum SquadMortarKind { None, HighExplosive, Smoke }
 
-public enum CoverState { Open, Crater, HastyTrench, Trench }
+public enum CoverState { Open, Crater, HastyTrench, Trench, Pillbox, BreachedPillbox }
 
 public sealed record QueuedMortarOrder(SquadMortarKind Kind, Vec2 TargetPos);
 
@@ -61,6 +61,12 @@ public sealed class TrenchSegment
     public bool IsDestroyed { get; set; }
     /// <summary>1 = sound, 0 = blown in. Shells wear a trench down instead of erasing it in one hit.</summary>
     public float Integrity { get; set; } = 1f;
+    /// <summary>The strongpoint this position is inside, if it is not a trench at all.</summary>
+    public BattleStructure? Pillbox { get; init; }
+    public bool IsPillbox => Pillbox is not null;
+
+    /// <summary>Any infantry can line a trench, but only men on foot who can shoot are of use behind a slit.</summary>
+    public bool Suits(UnitDefinition def) => !IsPillbox || (def.CanGarrison && def.HasRanged && !def.Has(UnitTrait.Cavalry));
 
     public TrenchSegment(string id, Alliance side, Vec2 center, float halfWidth = 6.5f, bool isHasty = false)
     {
@@ -174,6 +180,8 @@ public sealed class SquadState
     public float HaltedSeconds { get; set; }
     /// <summary>Among standing trees (BattleSim.Trees).</summary>
     public bool IsInWoods { get; set; }
+    /// <summary>Close to a wall or building that still stands (BattleSim.Structures).</summary>
+    public bool IsByWalls { get; set; }
     public bool IsConcealed => ConcealedTimer > 0f || (Def.Has(UnitTrait.ShroudStep) && Suppression < 35f);
     public CoverState CurrentCover { get; set; } = CoverState.Open;
     public string ArtilleryStatusTag { get; set; } = "";

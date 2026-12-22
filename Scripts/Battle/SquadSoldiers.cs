@@ -108,8 +108,9 @@ public sealed class SquadSoldiers
             bool fresh = _trenchSlots is null || _trenchId != segment.Id;
             if (fresh)
             {
-                var line = FormationLayout.FindFireLineFor(segment, sim.Layout.FireLines);
-                _trenchSlots = FormationLayout.BuildTrenchSlotsOnLine(Locomotion.Capacity, _seed, segment, line, _variants);
+                _trenchSlots = segment.Pillbox is { } box
+                    ? PillboxInterior.Places(Locomotion.Capacity, _seed, box.Def, _variants)
+                    : FormationLayout.BuildTrenchSlotsOnLine(Locomotion.Capacity, _seed, segment, FormationLayout.FindFireLineFor(segment, sim.Layout.FireLines), _variants);
                 _trenchId = segment.Id;
             }
             Locomotion.UpdateWorldTargets(_trenchSlots!, fresh);

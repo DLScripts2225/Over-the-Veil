@@ -51,7 +51,7 @@ public sealed class ProceduralBattlefieldTests
             Assert.NotEqual(a.Objectives[1].Name, c.Objectives[1].Name);
             Assert.NotEqual(a.Objectives[0].Position, d.Objectives[0].Position);
             Assert.True(c.Craters.Length > b.Craters.Length);
-            Assert.NotEmpty(d.Pillboxes);
+            Assert.NotEmpty(d.Structures);
             Assert.NotEmpty(a.AuxLines);
             Assert.NotEmpty(b.WoodClusters);
             Assert.NotEmpty(a.WireGaps);

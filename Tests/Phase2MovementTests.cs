@@ -85,7 +85,7 @@ public sealed class Phase2MovementTests
         for (int s = 1; s < 20; s++)
         {
             var l = BattlefieldLayout.Generate(s, "verdun", "plains", defenderFortLevel: 1);
-            if (l.Archetype == BattlefieldArchetype.FortifiedRedoubt && l.Pillboxes.Length > 0)
+            if (l.Archetype == BattlefieldArchetype.FortifiedRedoubt && l.Structures.Length > 0)
             {
                 fortifiedSeed = s;
                 check = l;
@@ -96,7 +96,7 @@ public sealed class Phase2MovementTests
 
         var sim = MakeEmptyBattle(1, seed: fortifiedSeed);
         var sq = sim.Squads[0];
-        var pb = sim.Layout.Pillboxes[0];
+        var pb = sim.Layout.Structures[0];
         // Start on one side of the pillbox and order straight across it.
         sq.Position = new Vec2(pb.X, pb.Z - 12f);
         sq.PrevPosition = sq.Position;

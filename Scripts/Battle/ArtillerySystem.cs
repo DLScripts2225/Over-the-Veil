@@ -560,7 +560,7 @@ public sealed class ArtillerySystem
     private static void ResolveShellImpact(BattleSim sim, PendingArtilleryImpact p)
     {
         if (p.IsSmoke) return;
-        sim.RegisterDynamicCrater(p.ImpactPos.X, p.ImpactPos.Z, Math.Clamp(p.Spec.ExplosionRadius * 0.48f, 1.4f, 2.6f), 0.35f);
+        sim.RegisterDynamicCrater(p.ImpactPos.X, p.ImpactPos.Z, Math.Clamp(p.Spec.ExplosionRadius * 0.48f, 1.4f, 2.6f), 0.35f, p.Spec.CanDestroyTrench);
 
         // Apply explosion damage & suppression (hits BOTH sides if friendly troops walk underneath!)
         foreach (var sq in sim.Squads)
@@ -587,7 +587,7 @@ public sealed class ArtillerySystem
 
             if (cover == CoverState.HastyTrench && directHit && p.Spec.Damage >= 40f && sq.IsInTrench)
                 sim.DestroyTrench(sq.GarrisonTrenchId);
-            else if (sq.IsInTrench && d < p.Spec.ExplosionRadius * 0.7f)
+            else if (sq.IsInTrench && cover is CoverState.Trench or CoverState.HastyTrench && d < p.Spec.ExplosionRadius * 0.7f)
                 sim.DamageTrench(sq.GarrisonTrenchId, p.Spec.CanDestroyTrench ? sim.Rules.HeavyShellTrenchDamage : sim.Rules.LightShellTrenchDamage);
         }
     }

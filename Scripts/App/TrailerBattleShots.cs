@@ -175,6 +175,33 @@ public static class TrailerBattleShots
         await s.LookAtAsync("player", middle, 60, t => new(PlayerDistance(t) * 0.695f, PlayerDistance(t) * 0.719f, 0f, 180f, 48f));
     }
 
+    /// <summary>Not in the trailer: every kind of building and a pillbox, shelled stage by stage.</summary>
+    public static async Task ReviewStructuresAsync(GameStateNode game)
+    {
+        var seen = new HashSet<StructureKind>();
+        for (int seed = 1; seed < 60 && seen.Count < 4; seed++)
+        {
+            var probe = BattlefieldLayout.Generate(seed, "review", "plains");
+            if (!probe.Structures.Any(d => !seen.Contains(d.Kind))) continue;
+            var s = await OpenAsync(game, TrailerShotRunner.EntenteAttack with { BattleSeed = seed, TerrainType = "plains" });
+            s.Sim.AiOverride = (_, _) => { };
+            foreach (var structure in s.Sim.Structures.ToArray())
+            {
+                if (!seen.Add(structure.Def.Kind)) continue;
+                string name = structure.Def.Kind.ToString().ToLowerInvariant();
+                float size = MathF.Max(structure.Def.Width, 4f), yaw = Mathf.RadToDeg(structure.Def.YawRad) + 35f;
+                await s.LookAtAsync(name, structure.Position, 45, t => new(size * 1.75f, size * 0.62f, size * 0.16f, yaw, 45f));
+                await s.LookAtAsync(name + "_back", structure.Position, 30, t => new(size * 1.75f, size * 0.8f, size * 0.16f, yaw + 180f, 45f));
+                for (var stage = StructureStage.Cracked; stage <= StructureStage.Collapsed; stage++)
+                {
+                    while (structure.Stage < stage) s.Sim.DamageStructure(structure, 0.05f);
+                    await s.LookAtAsync($"{name}_{(int)stage}", structure.Position, 75, _ => new(size * 1.75f, size * 0.62f, size * 0.16f, yaw, 45f));
+                }
+                await s.LookAtAsync(name + "_player", structure.Position, 45, t => new(PlayerDistance(t) * 0.695f, PlayerDistance(t) * 0.719f, 0f, 180f, 48f));
+            }
+        }
+    }
+
     public static async Task ReviewWireAsync(GameStateNode game)
     {
         var s = await OpenAsync(game, TrailerShotRunner.EntenteAttack);

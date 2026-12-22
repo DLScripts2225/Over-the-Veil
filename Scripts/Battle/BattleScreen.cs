@@ -147,6 +147,7 @@ public partial class BattleScreen : Node3D
         AddChild(_combatVfx);
         _sim.TreeFelled += _field.FellTree;
         _sim.WireHit += _field.TearWire;
+        _sim.StructureBroken += _field.BreakStructure;
         _field.DirtBurst = at => _combatVfx.SpawnMudBurst(at, 7, 0.9f);
         _sim.CraterSpawned += (cx, cz, r, _) => _field.SpawnCrater(new Vector3(cx, TerrainTextures.SampleHeight(cx, cz), cz), r);
         _sim.SquadMortarFired += (from, to, kind) =>

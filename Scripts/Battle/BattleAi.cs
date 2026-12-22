@@ -65,7 +65,7 @@ public static class BattleAi
         foreach (var sec in threatenedSectors)
         {
             var openGuardTrench = sim.Trenches
-                .Where(t => t.Side == aiSide && !t.IsDestroyed && t.OccupantSquadId is null && t.Center.DistanceTo(sec.Position) <= 10f)
+                .Where(t => t.Side == aiSide && !t.IsDestroyed && !t.IsPillbox && t.OccupantSquadId is null && t.Center.DistanceTo(sec.Position) <= 10f)
                 .OrderBy(t => t.Center.DistanceTo(sec.Position))
                 .FirstOrDefault();
             if (openGuardTrench is null) continue;
@@ -158,7 +158,7 @@ public static class BattleAi
             if (s.Order == OrderKind.Hold && !s.Def.Has(UnitTrait.Armored) && !s.Def.Has(UnitTrait.ColossusTerror))
             {
                 var openTrench = sim.Trenches
-                    .Where(t => t.Side == aiSide && !t.IsDestroyed && t.OccupantSquadId is null)
+                    .Where(t => t.Side == aiSide && !t.IsDestroyed && t.OccupantSquadId is null && t.Suits(s.Def))
                     .OrderBy(t => MathF.Abs(t.Center.Z) < 22f ? 0 : 1)
                     .ThenBy(t => s.Position.DistanceTo(t.Center))
                     .FirstOrDefault();
@@ -340,7 +340,7 @@ public static class BattleAi
         if (!s.Def.IsUnbreakable && (s.Suppression >= 78f || hpRatioOpen < 0.38f))
         {
             var fallbackTrench = sim.Trenches
-                .Where(t => t.Side == aiSide && !t.IsDestroyed && t.OccupantSquadId is null)
+                .Where(t => t.Side == aiSide && !t.IsDestroyed && t.OccupantSquadId is null && t.Suits(s.Def))
                 .OrderBy(t => s.Position.DistanceTo(t.Center))
                 .FirstOrDefault();
             if (fallbackTrench is not null)
@@ -376,7 +376,7 @@ public static class BattleAi
 
         // An attacker's guns support the infantry: shell the sectors it is moving on.
         var assaultSectors = prioritizeThreatenedObjectives ? new List<Vec2>() : AssaultSectors(sim, aiSide);
-        if (TryBreachWire(sim, s, aiSide, spec, assaultSectors)) return;
+        if (TryShellPillbox(sim, s, aiSide, spec, assaultSectors) || TryBreachWire(sim, s, aiSide, spec, assaultSectors)) return;
 
         var artTarget = sim.Squads
             .Where(e => e.Side != aiSide && e.IsCombatEffective)
@@ -396,7 +396,8 @@ public static class BattleAi
                 }
                 else
                 {
-                    if (e.IsInTrench) bonus += 20f;
+                    if (e.CurrentCover == CoverState.Pillbox) bonus += spec.CanDestroyTrench ? 20f : -60f; // field guns only scratch concrete
+                    else if (e.IsInTrench) bonus += 20f;
                     if (e.IsInWoods && !e.IsInTrench) bonus += 15f; // brings the trees down as well
                     if (assaultSectors.Any(p => p.DistanceTo(e.Position) <= 14f)) bonus += 60f; // outweighs a juicier target elsewhere
                 }
@@ -412,7 +413,7 @@ public static class BattleAi
             spread.Covers(artTarget.Position, f.Position, spec.ExplosionRadius, ArtillerySystem.AiDangerScale));
         if (friendlyNearTarget) return;
 
-        var mode = artTarget.IsInTrench && sim.Artillery.GetMunitions(aiSide) >= spec.MunitionsPerSalvo * 2
+        var mode = artTarget.IsInTrench && artTarget.CurrentCover != CoverState.Pillbox && sim.Artillery.GetMunitions(aiSide) >= spec.MunitionsPerSalvo * 2
             ? ArtilleryFireMode.CreepingBarrage
             : ArtilleryFireMode.PointBombardment;
         var endPos = mode == ArtilleryFireMode.CreepingBarrage
@@ -420,6 +421,28 @@ public static class BattleAi
             : artTarget.Position;
         if (sim.Artillery.TryOrderFire(sim, s.Id, mode, artTarget.Position, endPos))
             sim.AiMemory.MarkPrepFired(aiSide, sim.ElapsedTime);
+    }
+
+    private const int MaxPillboxSalvos = 4;
+    private const float PillboxReach = 16f; // how far to the side of the line of attack a slit still commands it
+
+    /// <summary>Heavy guns work on a manned pillbox that covers the way to an attacked sector before the infantry gets there.</summary>
+    private static bool TryShellPillbox(BattleSim sim, SquadState s, Alliance aiSide, ArtilleryBatterySpec spec, List<Vec2> assaultSectors)
+    {
+        var plan = sim.AiMemory.GetPlan(aiSide);
+        if (!spec.CanDestroyTrench || assaultSectors.Count == 0 || plan.PillboxSalvos >= MaxPillboxSalvos || sim.Artillery.GetMunitions(aiSide) < spec.MunitionsPerSalvo * 2) return false;
+        var target = sim.Trenches
+            .Where(t => t.Side != aiSide && t.Pillbox is { IsCollapsed: false } && t.OccupantSquadId is not null)
+            .Where(t => assaultSectors.Any(p => MathF.Abs(p.X - t.Center.X) < PillboxReach))
+            .Where(t => s.Position.DistanceTo(t.Center) is var range && range >= spec.MinRange && range <= spec.MaxRange)
+            .OrderBy(t => t.Pillbox!.Integrity).ThenBy(t => assaultSectors.Min(p => p.DistanceTo(t.Center))).FirstOrDefault();
+        if (target is null) return false;
+        var spread = sim.Artillery.SpreadFor(s, target.Center);
+        if (sim.Squads.Any(f => f.Side == aiSide && f.IsCombatEffective && spread.Covers(target.Center, f.Position, spec.ExplosionRadius, ArtillerySystem.AiDangerScale))) return false;
+        if (!sim.Artillery.TryOrderFire(sim, s.Id, ArtilleryFireMode.PointBombardment, target.Center, target.Center)) return false;
+        plan.PillboxSalvos++;
+        sim.AiMemory.MarkPrepFired(aiSide, sim.ElapsedTime);
+        return true;
     }
 
     private const int MaxWireSalvos = 2;

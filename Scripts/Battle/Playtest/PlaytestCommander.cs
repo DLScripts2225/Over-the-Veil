@@ -95,7 +95,7 @@ public sealed class PlaytestCommander
         if (s.Def.Has(UnitTrait.Artillery)) { Charge(sim, s); return; }
         if (s.IsInTrench || s.Order == OrderKind.Garrison) return;
         var trench = sim.Trenches
-            .Where(t => t.Side == Side && !t.IsDestroyed && t.OccupantSquadId is null)
+            .Where(t => t.Side == Side && !t.IsDestroyed && t.OccupantSquadId is null && t.Suits(s.Def))
             .OrderBy(t => s.Position.DistanceTo(t.Center) + MathF.Abs(t.Center.Z) * 0.3f)
             .FirstOrDefault();
         if (trench is not null) sim.IssueGarrison(s.Id, trench.Id);

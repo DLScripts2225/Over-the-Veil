@@ -6,7 +6,6 @@ public enum BattlefieldArchetype { ContestedRidge, ShatteredWoodline, ShellHoleB
 
 public readonly record struct HillFeature(float X, float Z, float RadiusX, float RadiusZ, float Height, float RotationRad = 0f);
 public readonly record struct WoodCluster(float X, float Z, float Radius, int TreeCount, int LogCount);
-public readonly record struct PillboxDef(float X, float Z, float YawRad, float Width, float Depth);
 public readonly record struct WireGap(float X, float Z, float HalfWidth);
 public readonly record struct ObjectiveSpec(string Id, string Name, Vec2 Position, ObjectiveKind Kind = ObjectiveKind.FrontSector);
 public readonly record struct TrenchGarrisonSpec(string Id, Alliance Side, Vec2 Center, float HalfWidth);
@@ -14,7 +13,7 @@ public readonly record struct TrenchGarrisonSpec(string Id, Alliance Side, Vec2 
 /// <summary>
 /// Deterministic, seeded procedural WWI trench battlefield layout generator.
 /// Produces distinct height archetypes, asymmetric curved zigzag fire trenches,
-/// communication/sap trenches, wire breach lanes, wood clusters, pillboxes, craters,
+/// communication/sap trenches, wire breach lanes, wood clusters, structures, craters,
 /// and synced objective/garrison coordinates.
 /// </summary>
 public sealed class BattlefieldLayout
@@ -26,7 +25,8 @@ public sealed class BattlefieldLayout
     public TerrainField.Crater[] Craters { get; }
     public HillFeature[] Hills { get; }
     public WoodCluster[] WoodClusters { get; }
-    public PillboxDef[] Pillboxes { get; }
+    /// <summary>Pillboxes, buildings and walls still standing: solid for squads and soldiers.</summary>
+    public StructureDef[] Structures { get; private set; }
     public WireGap[] WireGaps { get; private set; }
     public ObjectiveSpec[] Objectives { get; }
     public TrenchGarrisonSpec[] Garrisons { get; }
@@ -45,6 +45,9 @@ public sealed class BattlefieldLayout
         WireGaps = WireGaps.Append(gap).ToArray();
         return true;
     }
+
+    /// <summary>Takes a collapsed structure off the map as an obstacle.</summary>
+    public void RemoveStructure(StructureDef structure) => Structures = Structures.Where(s => s != structure).ToArray();
 
     /// <summary>Returns true if (x, z) lies inside a barbed-wire apron in front of a fire trench and outside any breach gap.</summary>
     public bool IsInWire(float x, float z, float bandHalfDepth = WireHalfDepth)
@@ -92,7 +95,7 @@ public sealed class BattlefieldLayout
         TerrainField.Crater[] craters,
         HillFeature[] hills,
         WoodCluster[] woodClusters,
-        PillboxDef[] pillboxes,
+        StructureDef[] structures,
         WireGap[] wireGaps,
         ObjectiveSpec[] objectives,
         TrenchGarrisonSpec[] garrisons,
@@ -107,7 +110,7 @@ public sealed class BattlefieldLayout
         Craters = craters;
         Hills = hills;
         WoodClusters = woodClusters;
-        Pillboxes = pillboxes;
+        Structures = structures;
         WireGaps = wireGaps;
         Objectives = objectives;
         Garrisons = garrisons;
@@ -176,7 +179,7 @@ public sealed class BattlefieldLayout
 
         var hills = new List<HillFeature>();
         var woods = new List<WoodCluster>();
-        var pillboxes = new List<PillboxDef>();
+        var structures = new List<StructureDef>();
         var objectives = new List<ObjectiveSpec>();
         float wetness = 0f, puddle = 0f, ruinDensity = 1.0f;
         int nmlCraters = 70;
@@ -237,17 +240,17 @@ public sealed class BattlefieldLayout
             }
             default: // FortifiedRedoubt
             {
-                // Sunken road trough across No Man's Land + reinforced concrete pillboxes
+                // Sunken road trough across No Man's Land + reinforced concrete structures
                 hills.Add(new HillFeature(0f, 0f, 28f, 3.6f, -0.75f, 0.08f));
                 hills.Add(new HillFeature(-19f, 5f, 9f, 6f, 1.35f));
                 hills.Add(new HillFeature(19f, -5f, 9f, 6f, 1.35f));
                 float defZ = defenderAlliance == Alliance.Entente ? -9f : 9f;
-                pillboxes.Add(new PillboxDef(-20f, defZ * 0.55f, defenderAlliance == Alliance.Entente ? 0f : MathF.PI, 4.2f, 3.0f));
-                pillboxes.Add(new PillboxDef(0f, defZ * 0.25f, defenderAlliance == Alliance.Entente ? 0f : MathF.PI, 4.8f, 3.4f));
-                pillboxes.Add(new PillboxDef(20f, defZ * 0.55f, defenderAlliance == Alliance.Entente ? 0f : MathF.PI, 4.2f, 3.0f));
-                pillboxes.Add(new PillboxDef(-10f, -defZ * 0.75f, defenderAlliance == Alliance.Entente ? MathF.PI : 0f, 3.8f, 2.8f));
+                structures.Add(new StructureDef(-20f, defZ * 0.55f, defenderAlliance == Alliance.Entente ? 0f : MathF.PI, 4.2f, 3.0f));
+                structures.Add(new StructureDef(0f, defZ * 0.25f, defenderAlliance == Alliance.Entente ? 0f : MathF.PI, 4.8f, 3.4f));
+                structures.Add(new StructureDef(20f, defZ * 0.55f, defenderAlliance == Alliance.Entente ? 0f : MathF.PI, 4.2f, 3.0f));
+                structures.Add(new StructureDef(-10f, -defZ * 0.75f, defenderAlliance == Alliance.Entente ? MathF.PI : 0f, 3.8f, 2.8f));
                 if (defenderFortLevel > 0)
-                    pillboxes.Add(new PillboxDef(10f, defZ * 0.8f, defenderAlliance == Alliance.Entente ? 0f : MathF.PI, 4.0f, 2.8f));
+                    structures.Add(new StructureDef(10f, defZ * 0.8f, defenderAlliance == Alliance.Entente ? 0f : MathF.PI, 4.0f, 2.8f));
                 woods.Add(new WoodCluster(-46f, 0f, 11f, 18, 5));
                 woods.Add(new WoodCluster(46f, 0f, 11f, 18, 5));
                 westName = "West Blockhouse";
@@ -328,6 +331,8 @@ public sealed class BattlefieldLayout
             foreach (float gx in gxSlots)
                 garrisons.Add(new TrenchGarrisonSpec($"tr_cp_{gIdx++}", Alliance.CentralPowers, new Vec2(gx, line.CenterZ(gx)), 6.0f));
 
+        StructurePlacer.AddBuildings(structures, effectiveSeed, ruinDensity, fireLines.Concat(aux).ToArray(), craters, gaps, objectives, woods);
+
         return new BattlefieldLayout(
             effectiveSeed,
             arch,
@@ -336,7 +341,7 @@ public sealed class BattlefieldLayout
             craters.ToArray(),
             hills.ToArray(),
             woods.ToArray(),
-            pillboxes.ToArray(),
+            structures.ToArray(),
             gaps.ToArray(),
             objectives.ToArray(),
             garrisons.ToArray(),
