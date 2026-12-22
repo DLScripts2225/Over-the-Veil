@@ -12,6 +12,7 @@ public partial class BattlefieldGenerator : Node3D
     private ObjectiveMarkers _objectives = null!;
     private TrenchWreckage _trenches = null!;
     private TreeView _trees = null!;
+    private WireView _wire = null!;
     private DynamicCraterPool _craters = null!;
     private Node3D _hastyTrenchesRoot = null!;
     private readonly Dictionary<string, TrenchWreckage> _hastyNodes = new();
@@ -27,6 +28,9 @@ public partial class BattlefieldGenerator : Node3D
         _trees = new TreeView { Name = "Trees" };
         AddChild(_trees);
         _trees.Build(sim.Trees, sim.Layout);
+        _wire = new WireView { Name = "Wire" };
+        AddChild(_wire);
+        _wire.Build(sim.Wire, sim.Layout);
         ScatterBuilder.Build(this, sim.Objectives);
         BattleParticles.Build(this);
 
@@ -56,9 +60,12 @@ public partial class BattlefieldGenerator : Node3D
 
     public void FellTree(BattleTree tree) => _trees.OnFelled(tree);
 
+    public void TearWire(WireSection wire) => _wire.OnHit(wire);
+
     public void SyncDamage(float dt)
     {
         _trees.Burst = _trenches.Burst = DirtBurst;
+        _wire.Sync();
         _trees.Sync(dt);
         _trenches.Sync(dt);
         foreach (var hasty in _hastyNodes.Values) hasty.Sync(dt);

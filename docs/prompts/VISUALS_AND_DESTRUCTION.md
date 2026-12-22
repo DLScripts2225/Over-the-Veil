@@ -1,6 +1,6 @@
 # Better visuals and destruction: plan
 
-Status: approved; steps 1 (ground), 2 (trench kit, visible trench damage) and 3 (trees, woods cover) done 2026-12-22; next is step 4. Written 2026-12-22 after all units got human or baked models.
+Status: approved; steps 1 (ground), 2 (trench kit, visible trench damage) 3 (trees, woods cover) and 4 (cuttable wire) done 2026-12-22; next is step 5. Written 2026-12-22 after all units got human or baked models.
 Do one numbered step per conversation, in the order at the bottom.
 
 ## Can Blender and Mixamo make ground and building textures?

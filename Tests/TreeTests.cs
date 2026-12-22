@@ -60,6 +60,35 @@ public class TreeTests
         Assert.False(sim.IsInWoods(at));
     }
 
+    [Theory]
+    [InlineData("gb_markiv", true)]
+    [InlineData("fr_poilu", false)]
+    public void OnlyJuggernauts_PushTreesOver(string unit, bool pushes)
+    {
+        var sim = new BattleSim(new BattleSetup(
+            "wood", "Wood", Alliance.Entente, Alliance.CentralPowers,
+            new BattleRegimentSpec[] { new(unit, UnitRoster.Get(unit).ModelCount) }, new BattleRegimentSpec[] { new("de_infanterie", 28) }, null,
+            PlayerSide: Alliance.Entente, TerrainType: "forest", AttackerMunitions: 0, DefenderMunitions: 0,
+            DefenderFortLevel: 0, DefenderEntrenched: false, BattleSeed: 1916));
+        sim.AiOverride = (_, _) => { };
+        var mine = sim.Squads.First(s => s.Side == Alliance.Entente);
+        var tree = Inner(sim);
+        mine.Position = tree.Position + new Vec2(0f, -5f);
+        sim.IssueMove(mine.Id, tree.Position + new Vec2(0f, 5f));
+        for (int i = 0; i < 200; i++) sim.StepFixed(BattleClock.FixedTick);
+        Assert.Equal(pushes, tree.IsFelled);
+    }
+
+    [Fact]
+    public void NearestWoods_FindsCover_OnlyWhileItStands()
+    {
+        var sim = Forest().Sim;
+        var spot = sim.NearestWoods(new Vec2(-12f, 0f), 12f);
+        Assert.True(spot is { } p && sim.IsInWoods(p));
+        foreach (var t in sim.Trees.ToList()) sim.RegisterDynamicCrater(t.Position.X, t.Position.Z, 1.5f, 0.3f);
+        Assert.Null(sim.NearestWoods(new Vec2(-12f, 0f), 12f));
+    }
+
     [Fact]
     public void StandingWoods_ReduceRifleDamage()
     {

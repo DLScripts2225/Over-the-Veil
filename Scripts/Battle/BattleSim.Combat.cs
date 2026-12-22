@@ -13,6 +13,7 @@ public sealed partial class BattleSim
         DynamicCraters.Add(new DynamicCraterEntry(x, z, radius, depth));
         CraterSpawned?.Invoke(x, z, radius, depth);
         FellTrees(x, z, radius);
+        ShellWire(x, z, radius);
     }
 
     public bool IsInAnyCrater(float x, float z)

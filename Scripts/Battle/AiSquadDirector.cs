@@ -46,6 +46,8 @@ public sealed class AiSidePlanState
     public readonly Dictionary<string, AiSquadAssignment> Assignments = new();
     public bool HasAnyUrgent { get; set; }
     public string? ActivePlugGapSquadId { get; set; }
+    /// <summary>Salvos already spent on cutting wire.</summary>
+    public int WireSalvos { get; set; }
     public string? ActiveCounterSectorId { get; set; }
     public readonly HashSet<string> ActiveCounterSquadIds = new();
 }
@@ -366,13 +368,12 @@ public static class AiSquadDirector
             }
             else if (s.CurrentCover == CoverState.Open && !s.HasGarrisonOrder && s.Suppression >= EnterCoverSuppression)
             {
-                var crater = TerrainField.FindNearestCrater(s.Position.X, s.Position.Z, 12f);
-                if (crater is { } c)
+                if (FindCover(sim, s) is { } cover)
                 {
                     a.ResumeRole = a.Role;
                     a.ResumeSectorId = a.SectorId;
                     a.Role = AiSquadRole.TakeCover;
-                    a.CraterPos = new Vec2(c.X, c.Z);
+                    a.CraterPos = cover;
                     a.HasCraterTarget = true;
                     if (s.Position.DistanceTo(a.CraterPos) > 1.8f)
                         sim.IssueMove(s.Id, a.CraterPos);
@@ -799,6 +800,7 @@ public static class AiSquadDirector
             float score = e.Def.Armor >= 50 ? 3f : 0f;
             if (e.CurrentSpeed < 0.6f || e.IsPinned) score += 1.5f;
             if (e.CurrentCover == CoverState.Open) score += 0.5f;
+            if (e.IsInWoods && !e.IsInTrench) score += 0.75f; // the shell takes their trees away too
             if (score < 1.5f || score <= bestScore) continue;
             Vec2 aim = e.Position + e.Velocity * 1.15f; // lead it by the flight time
             if (sim.Squads.Any(f => f.Side == aiSide && f.IsCombatEffective && f.Position.DistanceTo(aim) < 7f)) continue;
@@ -807,6 +809,15 @@ public static class AiSquadDirector
         }
         if (best is not null)
             sim.TryOrderSquadMortar(s.Id, SquadMortarKind.HighExplosive, best.Position + best.Velocity * 1.15f);
+    }
+
+    /// <summary>The nearest crater, or woods when those are clearly closer: a crater also protects from shells.</summary>
+    private static Vec2? FindCover(BattleSim sim, SquadState s)
+    {
+        const float reach = 12f, craterAdvantage = 4f;
+        Vec2? crater = TerrainField.FindNearestCrater(s.Position.X, s.Position.Z, reach) is { } c ? new Vec2(c.X, c.Z) : null;
+        float woodsReach = crater is { } hole ? s.Position.DistanceTo(hole) - craterAdvantage : reach;
+        return (woodsReach > 0f ? sim.NearestWoods(s.Position, woodsReach) : null) ?? crater;
     }
 
     private static bool TryDefenderSeekCover(BattleSim sim, SquadState s, AiSquadAssignment a, Alliance aiSide)
@@ -823,12 +834,11 @@ public static class AiSquadDirector
         }
         if (s.Suppression >= EnterCoverSuppression - 4f)
         {
-            var crater = TerrainField.FindNearestCrater(s.Position.X, s.Position.Z, 12f);
-            if (crater is { } c)
+            if (FindCover(sim, s) is { } cover)
             {
                 a.ResumeRole = a.Role;
                 a.Role = AiSquadRole.TakeCover;
-                a.CraterPos = new Vec2(c.X, c.Z);
+                a.CraterPos = cover;
                 a.HasCraterTarget = true;
                 sim.IssueMove(s.Id, a.CraterPos);
                 sim.IssueStance(s.Id, UnitStance.DugIn);

@@ -94,6 +94,7 @@ public sealed partial class BattleSim
             Setup.DefenderAlliance);
         TerrainField.ApplyLayout(Layout);
         Trees = BattleTrees.Plant(Layout);
+        BuildWire();
 
         int idx = 0;
         foreach (var g in Layout.Garrisons)

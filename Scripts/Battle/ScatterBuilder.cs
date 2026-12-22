@@ -3,111 +3,14 @@ using Godot;
 namespace OverTheVeil.Battle;
 
 /// <summary>
-/// MultiMesh scatter of battlefield debris: concertina barbed-wire coils on screw pickets in front of each fire trench, and ruined masonry.
+/// MultiMesh scatter of battlefield debris: ruined masonry, planks and rubble.
 /// </summary>
 public static class ScatterBuilder
 {
     public static void Build(Node3D parent, IReadOnlyList<BattleObjective> objectives)
     {
-        BuildWire(parent);
         BuildRuins(parent, objectives);
         BuildBattleDebris(parent);
-    }
-
-    // Barbed wire -----------------------------------------------------------------------------
-
-    private static void BuildWire(Node3D parent)
-    {
-        var layout = TerrainField.ActiveLayout;
-        var rng = new Random((layout?.Seed ?? 1918) + 17);
-        var coils = new List<Transform3D>();
-        var pickets = new List<Transform3D>();
-        const float coilLen = 3.2f;
-
-        bool InWireGap(float x, float z)
-        {
-            if (layout is null) return false;
-            foreach (var g in layout.WireGaps)
-            {
-                if (MathF.Abs(x - g.X) <= g.HalfWidth && MathF.Abs(z - g.Z) <= 4.5f) return true;
-            }
-            return false;
-        }
-
-        foreach (var line in TrenchLines.All)
-        {
-            bool fireTrench = MathF.Abs(line.BaseZ) < 20f;
-            int rows = fireTrench ? 2 : 1;
-            for (int r = 0; r < rows; r++)
-            {
-                for (float x = -45f + r * coilLen * 0.5f; x < 45f; x += coilLen * 0.95f)
-                {
-                    if (rng.NextDouble() < 0.08) continue;
-                    float jx = x + (float)(rng.NextDouble() - 0.5) * 0.5f;
-                    float baseZ = line.CenterZ(jx) + line.FrontDir * (5.0f + r * 1.5f);
-                    float jz = baseZ + (float)(rng.NextDouble() - 0.5) * 0.6f;
-                    if (InWireGap(jx, jz)) continue;
-                    float y = TerrainField.SampleHeight(jx, jz);
-                    var basis = Basis.FromEuler(new Vector3((float)(rng.NextDouble() - 0.5) * 0.15f, (float)(rng.NextDouble() - 0.5) * 0.35f, (float)(rng.NextDouble() - 0.5) * 0.1f))
-                        .Scaled(new Vector3(1f, 0.85f + (float)rng.NextDouble() * 0.25f, 1f));
-                    coils.Add(new Transform3D(basis, new Vector3(jx, y + 0.36f, jz)));
-                    float py = TerrainField.SampleHeight(jx - coilLen * 0.5f, jz);
-                    pickets.Add(new Transform3D(Basis.FromEuler(new Vector3(0.08f, 0f, 0.05f)), new Vector3(jx - coilLen * 0.5f, py + 0.55f, jz)));
-                }
-            }
-        }
-
-        var wireMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.22f, 0.19f, 0.17f),
-            Metallic = 0.75f,
-            Roughness = 0.55f,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        };
-        var picketMat = new StandardMaterial3D { AlbedoColor = new Color(0.17f, 0.15f, 0.13f), Metallic = 0.6f, Roughness = 0.7f };
-        parent.AddChild(TrenchBuilder.Instance(ConcertinaCoil(coilLen), wireMat, coils, "WireCoils"));
-        parent.AddChild(TrenchBuilder.Instance(new CylinderMesh { TopRadius = 0.02f, BottomRadius = 0.025f, Height = 1.2f, RadialSegments = 5 }, picketMat, pickets, "WirePickets"));
-    }
-
-    /// <summary>Helical concertina coil along X, built as a thin 4-sided tube with barb ticks.</summary>
-    private static ArrayMesh ConcertinaCoil(float length)
-    {
-        const int turns = 16, perTurn = 14;
-        const float radius = 0.42f, wire = 0.013f;
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        int count = turns * perTurn;
-        Vector3 P(int i)
-        {
-            float t = (float)i / count;
-            float a = i * MathF.Tau / perTurn;
-            float wobble = 1f + 0.08f * MathF.Sin(i * 0.37f);
-            return new Vector3((t - 0.5f) * length, MathF.Sin(a) * radius * wobble, MathF.Cos(a) * radius * wobble);
-        }
-        for (int i = 0; i < count; i++)
-        {
-            var p0 = P(i);
-            var p1 = P(i + 1);
-            var tdir = (p1 - p0).Normalized();
-            var n1 = tdir.Cross(Vector3.Right).Normalized() * wire;
-            var n2 = tdir.Cross(n1).Normalized() * wire;
-            // Two crossed ribbons are enough at RTS distance and stay cheap.
-            Quad(st, p0 - n1, p0 + n1, p1 + n1, p1 - n1);
-            Quad(st, p0 - n2, p0 + n2, p1 + n2, p1 - n2);
-            if (i % 3 == 0)
-            {
-                var barb = (n1 + n2).Normalized() * 0.04f;
-                Quad(st, p0 - barb - n2 * 0.6f, p0 - barb + n2 * 0.6f, p0 + barb + n2 * 0.6f, p0 + barb - n2 * 0.6f);
-            }
-        }
-        st.GenerateNormals();
-        return st.Commit();
-    }
-
-    private static void Quad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
-    {
-        st.AddVertex(a); st.AddVertex(b); st.AddVertex(c);
-        st.AddVertex(a); st.AddVertex(c); st.AddVertex(d);
     }
 
     // Ruins -----------------------------------------------------------------------------------

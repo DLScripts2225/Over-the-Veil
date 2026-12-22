@@ -27,15 +27,27 @@ public sealed class BattlefieldLayout
     public HillFeature[] Hills { get; }
     public WoodCluster[] WoodClusters { get; }
     public PillboxDef[] Pillboxes { get; }
-    public WireGap[] WireGaps { get; }
+    public WireGap[] WireGaps { get; private set; }
     public ObjectiveSpec[] Objectives { get; }
     public TrenchGarrisonSpec[] Garrisons { get; }
     public float WetnessBoost { get; }
     public float PuddleBoost { get; }
     public float RuinDensity { get; }
 
+    public const float WireOffset = 5.6f, WireHalfDepth = 1.9f;
+
+    public float WireZ(TrenchLine line, float x) => line.CenterZ(x) + line.FrontDir * WireOffset;
+
+    /// <summary>Adds a breach. Existing gaps keep their index, because routes under way refer to it. False when no more can be told apart.</summary>
+    public bool OpenWire(WireGap gap)
+    {
+        if (WireGaps.Length >= RouteBarriers.TrenchKeys) return false;
+        WireGaps = WireGaps.Append(gap).ToArray();
+        return true;
+    }
+
     /// <summary>Returns true if (x, z) lies inside a barbed-wire apron in front of a fire trench and outside any breach gap.</summary>
-    public bool IsInWire(float x, float z, float bandHalfDepth = 1.9f)
+    public bool IsInWire(float x, float z, float bandHalfDepth = WireHalfDepth)
     {
         foreach (var gap in WireGaps)
         {
@@ -45,7 +57,7 @@ public sealed class BattlefieldLayout
         foreach (var line in FireLines)
         {
             if (MathF.Abs(x) > TrenchLines.HalfLength) continue;
-            float wireZ = line.CenterZ(x) + line.FrontDir * 5.6f;
+            float wireZ = WireZ(line, x);
             if (MathF.Abs(z - wireZ) <= bandHalfDepth)
                 return true;
         }

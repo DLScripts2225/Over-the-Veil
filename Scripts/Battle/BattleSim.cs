@@ -171,6 +171,8 @@ public sealed partial class BattleSim
         UpdateMovement(dt);
         foreach (var sq in Squads)
             if (sq.IsAlive) UpdateFormation(sq, dt);
+        PushOverTrees();
+        CrushWire();
         UpdateHastyDigging(dt);
         UpdateCoverStates();
         UpdateGoneToGround(dt);

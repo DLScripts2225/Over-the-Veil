@@ -376,6 +376,7 @@ public static class BattleAi
 
         // An attacker's guns support the infantry: shell the sectors it is moving on.
         var assaultSectors = prioritizeThreatenedObjectives ? new List<Vec2>() : AssaultSectors(sim, aiSide);
+        if (TryBreachWire(sim, s, aiSide, spec, assaultSectors)) return;
 
         var artTarget = sim.Squads
             .Where(e => e.Side != aiSide && e.IsCombatEffective)
@@ -390,11 +391,13 @@ public static class BattleAi
                 if (prioritizeThreatenedObjectives)
                 {
                     if (e.IsDiggingHastyTrench) bonus += 40f;
+                    if (e.IsInWoods) bonus += 15f; // brings the trees down as well
                     if (sim.Objectives.Any(o => o.Position.DistanceTo(e.Position) <= 12f)) bonus += 25f;
                 }
                 else
                 {
                     if (e.IsInTrench) bonus += 20f;
+                    if (e.IsInWoods && !e.IsInTrench) bonus += 15f; // brings the trees down as well
                     if (assaultSectors.Any(p => p.DistanceTo(e.Position) <= 14f)) bonus += 60f; // outweighs a juicier target elsewhere
                 }
                 if (sim.Artillery.SalvosOnTarget(s, e.Position) > 0) bonus += 15f; // keep zeroing in on a ranged target
@@ -417,6 +420,34 @@ public static class BattleAi
             : artTarget.Position;
         if (sim.Artillery.TryOrderFire(sim, s.Id, mode, artTarget.Position, endPos))
             sim.AiMemory.MarkPrepFired(aiSide, sim.ElapsedTime);
+    }
+
+    private const int MaxWireSalvos = 2;
+    private const float BreachDetour = 9f; // a gap this close to the line of attack will do
+
+    /// <summary>Before the infantry goes over the top, guns with shells to spare open the wire in front of a sector that has no gap nearby.</summary>
+    private static bool TryBreachWire(BattleSim sim, SquadState s, Alliance aiSide, ArtilleryBatterySpec spec, List<Vec2> assaultSectors)
+    {
+        var plan = sim.AiMemory.GetPlan(aiSide);
+        if (assaultSectors.Count == 0 || plan.WireSalvos >= MaxWireSalvos || sim.Artillery.GetMunitions(aiSide) < spec.MunitionsPerSalvo * 4) return false;
+        float front = aiSide == Alliance.Entente ? 1f : -1f;
+        foreach (var sector in assaultSectors)
+        {
+            // The belt that covers this sector: the first one on the attacker's side of it.
+            var wire = sim.Wire.Where(w => !w.IsCut && (sector.Z - w.Position.Z) * front is > 0f and < 12f && MathF.Abs(w.Position.X - sector.X) < BreachDetour)
+                .OrderBy(w => MathF.Abs(w.Position.X - sector.X) - w.Hits * 6f).FirstOrDefault();
+            if (wire is null) continue;
+            if (sim.Layout.WireGaps.Any(g => MathF.Abs(g.X - sector.X) < BreachDetour && MathF.Abs(g.Z - wire.Position.Z) < 4f)) continue;
+            float range = s.Position.DistanceTo(wire.Position);
+            if (range < spec.MinRange || range > spec.MaxRange) continue;
+            var spread = sim.Artillery.SpreadFor(s, wire.Position);
+            if (sim.Squads.Any(f => f.Side == aiSide && f.IsCombatEffective && spread.Covers(wire.Position, f.Position, spec.ExplosionRadius, ArtillerySystem.AiDangerScale))) continue;
+            if (!sim.Artillery.TryOrderFire(sim, s.Id, ArtilleryFireMode.PointBombardment, wire.Position, wire.Position)) continue;
+            plan.WireSalvos++;
+            sim.AiMemory.MarkPrepFired(aiSide, sim.ElapsedTime);
+            return true;
+        }
+        return false;
     }
 
     /// <summary>Positions of the sectors this side's infantry is assigned to attack; squads held in reserve do not count.</summary>

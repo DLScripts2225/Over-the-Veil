@@ -175,6 +175,27 @@ public static class TrailerBattleShots
         await s.LookAtAsync("player", middle, 60, t => new(PlayerDistance(t) * 0.695f, PlayerDistance(t) * 0.719f, 0f, 180f, 48f));
     }
 
+    public static async Task ReviewWireAsync(GameStateNode game)
+    {
+        var s = await OpenAsync(game, TrailerShotRunner.EntenteAttack);
+        s.Sim.AiOverride = (_, _) => { };
+        var wire = s.Sim.Wire.Where(w => w.Position.Z is > 0f and < 18f && w.HalfWidth > 2.2f).MinBy(w => MathF.Abs(w.Position.X))!;
+        await s.LookAtAsync("close", wire.Position, 45, _ => new(4.5f, 1.8f, 0.6f, 20f, 50f));
+        await s.LookAtAsync("belt", wire.Position, 45, t => new(13f, 4f, 0.8f, Mix(35f, 20f, t), 45f));
+        for (int hit = 0; hit < WireSection.ShellsToCut; hit++)
+        {
+            s.Sim.RegisterDynamicCrater(wire.Position.X, wire.Position.Z, 1.8f, 0.35f);
+            await s.LookAtAsync("hit", wire.Position, 60, _ => new(8f, 3.5f, 0.5f, 20f, 50f));
+        }
+        await s.LookAtAsync("player", wire.Position, 60, t => new(PlayerDistance(t) * 0.695f, PlayerDistance(t) * 0.719f, 0f, 180f, 48f));
+        // The landship goes through wood and wire alike.
+        var tank = s.Mine("gb_markiv");
+        var next = s.Sim.Wire.Where(w => w.Line == wire.Line && !w.IsCut).MinBy(w => MathF.Abs(w.Position.X - wire.Position.X - 10f))!;
+        tank.Position = tank.PrevPosition = new Vec2(next.Position.X, next.Position.Z - 7f);
+        s.Sim.IssueMove(tank.Id, new Vec2(next.Position.X, next.Position.Z + 2.6f));
+        await s.LookAtAsync("tank", next.Position, 170, _ => new(12f, 5f, 0.5f, 40f, 50f));
+    }
+
     private static async Task LookOverAsync(Stage s, string unitId)
     {
         await s.FollowAsync("front_" + unitId, s.Mine(unitId), 60, t => new(Mix(9f, 7f, t), 1.9f, 1.0f, Mix(30f, 12f, t), 32f));

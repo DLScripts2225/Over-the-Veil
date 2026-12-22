@@ -13,7 +13,7 @@ internal sealed record RouteBarrier(float OrderZ, RoutePortal[] Portals, TrenchL
 internal static class RouteBarriers
 {
     public const int TrenchKeys = 100;      // portal keys from here up are trench crossings, below are wire gaps
-    private const float WireOffset = 5.6f;
+    private const float WireOffset = BattlefieldLayout.WireOffset;
     private const float WireReach = 2.6f;
     private const float CutWireCost = 22f;  // metres of detour a squad accepts before it cuts its own way through
     private const float CrowdCost = 5f;     // per friendly squad already heading for the same gap
