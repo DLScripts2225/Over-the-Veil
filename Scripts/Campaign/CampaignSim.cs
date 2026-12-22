@@ -211,6 +211,8 @@ public sealed class CampaignSim
         _state.Aether(side) == 0 &&
         Economy.CalculateNetIncome(side, Provinces, Armies, _state.GetResources(side).Manpower, _state.GetResources(side).CoalSteel, _state.Turn).Aether < 0;
 
+    private int WarYear => WarCalendar.FromTurn(_state.Turn).WarYear;
+
     public CombatOddsEstimate EstimateCombatOdds(Army attacker, Army defender, string? cityId = null)
     {
         string? resolvedCity = cityId ?? defender.GarrisonedCityId;
@@ -218,7 +220,7 @@ public sealed class CampaignSim
         var terrain = EuropeMapData.SampleTerrainKind(defender.WorldPos.X, defender.WorldPos.Z);
         return AutoResolve.EstimateOdds(
             attacker, defender, fortLevel, terrain, defender.IsEntrenched,
-            IsAetherStarved(attacker.Owner), IsAetherStarved(defender.Owner));
+            IsAetherStarved(attacker.Owner), IsAetherStarved(defender.Owner), WarYear);
     }
 
     private static List<string> GetGarrisonRegimentIds(CityState city)
@@ -489,7 +491,7 @@ public sealed class CampaignSim
         var terrain = EuropeMapData.SampleTerrainKind(def.WorldPos.X, def.WorldPos.Z);
         var res = AutoResolve.Resolve(
             atk, def, _rng, fortLevel, terrain, def.IsEntrenched,
-            IsAetherStarved(atk.Owner), IsAetherStarved(def.Owner));
+            IsAetherStarved(atk.Owner), IsAetherStarved(def.Owner), WarYear);
         int harvest = Math.Min(10, (res.AttackerLosses + res.DefenderLosses) / 25);
         if (harvest > 0)
         {

@@ -52,7 +52,7 @@ public static class PlaytestRunner
     {
         var (atkRaw, defRaw) = attackerIsA ? (armyA, armyB) : (armyB, armyA);
         if (cfg.MatchPower is { } ratio)
-            (atkRaw, defRaw) = ArmyPresets.MatchPower(atkRaw, defRaw, ratio);
+            (atkRaw, defRaw) = ArmyPresets.MatchPower(atkRaw, defRaw, ratio, cfg.WarYear);
         var (effA, effB) = attackerIsA ? (atkRaw, defRaw) : (defRaw, atkRaw);
 
         for (int i = 0; i < cfg.Runs; i++)

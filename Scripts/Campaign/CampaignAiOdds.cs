@@ -1,5 +1,7 @@
 namespace OverTheVeil.Campaign;
 
+using OverTheVeil.Core;
+
 /// <summary>Attack and defence judgement for the campaign AI, using the same odds model as Auto-Resolve.</summary>
 public static class CampaignAiOdds
 {
@@ -10,7 +12,7 @@ public static class CampaignAiOdds
     public const int MinBlockedChance = 55;
 
     /// <summary>Win chance against a city, held by <paramref name="defender"/> or else by its own garrison.</summary>
-    public static int WinChance(Army attacker, Army? defender, CityState city)
+    public static int WinChance(Army attacker, Army? defender, CityState city, int warYear = WarCalendar.StartYear)
     {
         defender ??= CampaignSim.BuildGarrisonArmy(city);
         bool holdsCity = defender.IsGarrison
@@ -21,14 +23,15 @@ public static class CampaignAiOdds
             defender,
             holdsCity ? city.FortLevel : 0,
             EuropeMapData.SampleTerrainKind(defender.WorldPos.X, defender.WorldPos.Z),
-            defender.IsEntrenched).WinChancePercent;
+            defender.IsEntrenched,
+            warYear: warYear).WinChancePercent;
     }
 
     /// <summary>True if the enemy army nearest to <paramref name="reached"/> is worth fighting.</summary>
-    public static bool ShouldFightBlocker(Army army, SectorPoint reached, IEnumerable<Army> armies, ProvinceManager provinces)
+    public static bool ShouldFightBlocker(Army army, SectorPoint reached, IEnumerable<Army> armies, ProvinceManager provinces, int warYear = WarCalendar.StartYear)
     {
         var blocker = armies.Where(e => e.Owner != army.Owner).MinBy(e => e.WorldPos.DistanceTo(reached));
-        return blocker is null || WinChance(army, blocker, provinces.GetCity(blocker.SectorId)) >= MinBlockedChance;
+        return blocker is null || WinChance(army, blocker, provinces.GetCity(blocker.SectorId), warYear) >= MinBlockedChance;
     }
 
     /// <summary>True if no other friendly field army is closer to the city, so only one army answers a threat.</summary>

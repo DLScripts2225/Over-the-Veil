@@ -86,6 +86,45 @@ public sealed class CampaignAiTests
         Assert.True(CampaignAiOdds.WinChance(french, null, essen) < open);
     }
 
+    [Theory]
+    [InlineData("fr_canon75")]
+    [InlineData("de_minenwerfer")]
+    [InlineData("ah_skoda")]
+    public void GunRating_RisesFrom1916_WhileInfantryStaysTheSame(string gunId)
+    {
+        var gun = new Regiment(gunId);
+        Assert.Equal(gun.Strength, gun.StrengthIn(1914));
+        Assert.Equal(gun.Strength, gun.StrengthIn(1915));
+        Assert.True(gun.StrengthIn(1916) > gun.StrengthIn(1915));
+        Assert.True(gun.StrengthIn(1917) > gun.StrengthIn(1916));
+        Assert.Equal(gun.StrengthIn(1917), gun.StrengthIn(1920));
+
+        var infantry = new Regiment("fr_poilu");
+        Assert.Equal(infantry.StrengthIn(1914), infantry.StrengthIn(1918));
+    }
+
+    [Fact]
+    public void OddsCardAndAi_UseTheCampaignYear()
+    {
+        var state = new GameState();
+        state.StartNewCampaign(Alliance.Entente);
+        var sim = new CampaignSim(state);
+        var french = sim.ArmyById("ent_1")!;
+        var german = sim.ArmyById("cp_1")!;
+        french.Regiments.Clear();
+        french.Regiments.AddRange(new[] { new Regiment("fr_poilu"), new Regiment("fr_canon75") });
+        german.Regiments.Clear();
+        german.Regiments.Add(new Regiment("de_infanterie"));
+        var metz = sim.Provinces.GetCity("metz");
+
+        int early = sim.EstimateCombatOdds(french, german, "metz").WinChancePercent;
+        while (WarCalendar.FromTurn(state.Turn).WarYear < 1918) state.AdvanceTurn();
+        int late = sim.EstimateCombatOdds(french, german, "metz").WinChancePercent;
+
+        Assert.True(late > early, $"1914 {early}%, 1918 {late}%");
+        Assert.Equal(late, CampaignAiOdds.WinChance(french, german, metz, 1918));
+    }
+
     [Fact]
     public void AiRefusesHopelessBlocker()
     {

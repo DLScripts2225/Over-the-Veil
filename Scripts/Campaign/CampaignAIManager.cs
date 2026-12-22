@@ -31,6 +31,7 @@ public sealed class CampaignAIManager
         ProvinceManager provinces)
     {
         var ai = state.AiAlliance;
+        int warYear = WarCalendar.FromTurn(state.Turn).WarYear;
 
         // Pass 0: Edicts & economy construction pass
         var curRes = state.GetResources(ai);
@@ -82,13 +83,13 @@ public sealed class CampaignAIManager
             if (threatenedCapital is not null &&
                 CampaignAiOdds.IsNearestFieldArmy(army, armies, threatenedCapital) &&
                 army.WorldPos.DistanceTo(new SectorPoint(threatenedCapital.X, threatenedCapital.Z)) > 3.5f &&
-                army.TotalStrength >= 25f)
+                army.StrengthIn(warYear) >= 25f)
             {
                 targetPt = new SectorPoint(threatenedCapital.X, threatenedCapital.Z);
             }
             else
             {
-                targetPt = PickBestOffensiveTarget(army, armies, ai, isHostileTarget, provinces);
+                targetPt = PickBestOffensiveTarget(army, armies, ai, isHostileTarget, provinces, warYear);
             }
 
             if (targetPt is null) continue;
@@ -99,7 +100,7 @@ public sealed class CampaignAIManager
             var enemyPositions = armies.Where(e => e.Owner != ai).Select(e => e.WorldPos).ToList();
             var step = FreeRoamStepper.WalkPath(_nav, army.WorldPos, path, army.FreeMp, enemyPositions);
 
-            if (step.InterceptedByZoC && !CampaignAiOdds.ShouldFightBlocker(army, step.Reached, armies, provinces))
+            if (step.InterceptedByZoC && !CampaignAiOdds.ShouldFightBlocker(army, step.Reached, armies, provinces, warYear))
                 continue;
 
             if (step.Reached.DistanceTo(army.WorldPos) > 0.5f)
@@ -273,7 +274,8 @@ public sealed class CampaignAIManager
         List<Army> armies,
         Alliance ai,
         Func<string, CityDef, bool> isHostileTarget,
-        ProvinceManager provinces)
+        ProvinceManager provinces,
+        int warYear)
     {
         float bestScore = float.NegativeInfinity;
         SectorPoint? bestPt = null;
@@ -284,7 +286,7 @@ public sealed class CampaignAIManager
         {
             var cp = new SectorPoint(c.X, c.Z);
             var def = armies.FirstOrDefault(e => e.Owner != ai && e.WorldPos.DistanceTo(cp) < 3.0f);
-            int winChance = CampaignAiOdds.WinChance(army, def, provinces.GetCity(c.Id));
+            int winChance = CampaignAiOdds.WinChance(army, def, provinces.GetCity(c.Id), warYear);
             if (winChance < CampaignAiOdds.MinAttackChance) continue;
 
             float dist = army.WorldPos.DistanceTo(cp);
@@ -306,7 +308,7 @@ public sealed class CampaignAIManager
         // Score vulnerable enemy field armies outside cities
         foreach (var enemy in armies.Where(e => e.Owner != ai && e.GarrisonedCityId is null))
         {
-            if (army.TotalStrength < enemy.TotalStrength * 1.1f) continue;
+            if (army.StrengthIn(warYear) < enemy.StrengthIn(warYear) * 1.1f) continue;
             float dist = army.WorldPos.DistanceTo(enemy.WorldPos);
             float score = 50f - dist * 1.6f;
             if (score > bestScore)

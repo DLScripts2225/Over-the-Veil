@@ -2,6 +2,7 @@
 
 Entries moved out of `docs/PROGRESS.md`. Newest first. Brief paths named here now live in `docs/archive/`.
 
+- 2026-12-21: War calendar: turns and campaign battles show dates (`Core/WarCalendar`, turn 1 = Aug 1914, 40 = Nov 1918). Campaign now 60 turns. Tests 187/187. Next: campaign AI stalemate and Central Powers bias (see Known gaps).
 - 2026-12-21: Split `BattleSim.cs` into a partial class across 9 files plus `AiTacticalMemory.cs`; then `BattleScreen.cs` into 5 parts. Code moved unchanged; battle screenshots match.
 - 2026-12-21: Campaign balance merged: asymmetric economy with blockade and upkeep, 40 VP or 3-capital victory, persistent garrison health, Aether infusion/harvest, two-pass campaign AI. Tests 163/163.
 - 2026-12-21: Trench battle balance merged: tested patch, playtester `--suite=balance`, auto-resolve follows the odds card. Plains attackers win 43% (Entente 40, Central 46).

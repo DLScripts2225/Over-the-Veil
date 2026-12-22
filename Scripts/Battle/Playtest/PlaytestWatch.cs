@@ -17,7 +17,7 @@ public static class PlaytestWatch
         bool attackerIsA = cfg.Attacker != PlaytestAttacker.B;
         var (atk, def) = attackerIsA ? (a, b) : (b, a);
         if (cfg.MatchPower is { } ratio)
-            (atk, def) = ArmyPresets.MatchPower(atk, def, ratio);
+            (atk, def) = ArmyPresets.MatchPower(atk, def, ratio, cfg.WarYear);
         int battleSeed = cfg.MapMode == PlaytestMapMode.Varied ? cfg.Seed * 1000 + 1 : 0;
         var atkAlliance = attackerIsA ? Alliance.Entente : Alliance.CentralPowers;
         var defAlliance = attackerIsA ? Alliance.CentralPowers : Alliance.Entente;

@@ -24,19 +24,35 @@ public sealed class Regiment
         ["ah_landwehr"] = 1.24f, ["ah_bosniaks"] = 1.22f, ["ah_skoda"] = 1.05f, ["ah_muddead"] = 1.60f, ["ah_golem"] = 1.30f,
     };
 
-    /// <summary>Approximate combat rating for AI and Auto-Resolve.</summary>
-    public float Strength
+    /// <summary>
+    /// Artillery gains worth as its accuracy improves (see Battle/ArtilleryDispersion). Set from playtests between the
+    /// break-even points of small armies, where one gun counts for a lot, and of large mixed ones, where it counts for less.
+    /// </summary>
+    private static float GunneryWorth(string unitId, int warYear) => (unitId, warYear) switch
     {
-        get
-        {
-            if (CurrentModels <= 0) return 0f;
-            var d = Definition;
-            float ratio = (float)CurrentModels / d.ModelCount;
-            float offense = d.RangedDps * (d.HasRanged ? 1.2f : 0f) + d.MeleeDps * 0.9f;
-            float durability = d.TotalHp * 0.04f * (1f + d.Armor / 140f);
-            float supernatural = d.IsSupernatural ? 1.15f : 1f;
-            return (offense + durability) * ratio * supernatural * BattleWorth.GetValueOrDefault(UnitId, 1f);
-        }
+        (_, <= 1915) => 1f,
+        ("fr_canon75", 1916) => 1.5f,
+        ("fr_canon75", _) => 2f,
+        ("de_minenwerfer", 1916) => 3f,
+        ("de_minenwerfer", _) => 4f,
+        ("ah_skoda", 1916) => 1.5f,
+        ("ah_skoda", _) => 1.75f,
+        _ => 1f,
+    };
+
+    /// <summary>Approximate combat rating in the first war year.</summary>
+    public float Strength => StrengthIn(WarCalendar.StartYear);
+
+    /// <summary>Approximate combat rating for the odds card, the AI and Auto-Resolve.</summary>
+    public float StrengthIn(int warYear)
+    {
+        if (CurrentModels <= 0) return 0f;
+        var d = Definition;
+        float ratio = (float)CurrentModels / d.ModelCount;
+        float offense = d.RangedDps * (d.HasRanged ? 1.2f : 0f) + d.MeleeDps * 0.9f;
+        float durability = d.TotalHp * 0.04f * (1f + d.Armor / 140f);
+        float supernatural = d.IsSupernatural ? 1.15f : 1f;
+        return (offense + durability) * ratio * supernatural * BattleWorth.GetValueOrDefault(UnitId, 1f) * GunneryWorth(UnitId, warYear);
     }
 }
 
@@ -150,7 +166,7 @@ public sealed class Army
         SyncMovementFromFreeMp();
     }
 
-    public float TotalStrength => Regiments.Sum(r => r.Strength);
+    public float StrengthIn(int warYear) => Regiments.Sum(r => r.StrengthIn(warYear));
     public int TotalModels => Regiments.Sum(r => r.CurrentModels);
     public bool IsDefeated => Regiments.All(r => r.IsDestroyed);
 }
