@@ -104,6 +104,27 @@ public sealed class CampaignAiTests
     }
 
     [Fact]
+    public void ThinnedRegiment_KeepsMoreRatingThanItsShareOfMen()
+    {
+        float full = new Regiment("gb_tommy").Strength;
+        float half = new Regiment("gb_tommy", 14).Strength;
+        float remnant = new Regiment("gb_tommy", 1).Strength;
+        Assert.InRange(half / full, 0.65f, 0.85f);
+        Assert.InRange(remnant / full, 0.01f, 0.3f);
+        Assert.Equal(0f, new Regiment("gb_tommy", 0).Strength);
+    }
+
+    [Fact]
+    public void FourRegimentsAtHalfStrength_RateLikeThreeFullOnes()
+    {
+        // Playtests: four half-strength line regiments win about half their battles against three full ones.
+        var thinned = Enumerable.Range(0, 4).Select(_ => new Regiment("de_infanterie", 14));
+        var full = Enumerable.Range(0, 3).Select(_ => new Regiment("de_infanterie"));
+        float ratio = Army.CombinedStrength(thinned, 1914) / Army.CombinedStrength(full, 1914);
+        Assert.InRange(ratio, 0.9f, 1.1f);
+    }
+
+    [Fact]
     public void ExtraGuns_CountHalf_AndTheStrongestCountsInFull()
     {
         var infantry = new Regiment("de_infanterie");

@@ -2,6 +2,7 @@
 
 Entries moved out of `docs/PROGRESS.md`. Newest first. Brief paths named here now live in `docs/archive/`.
 
+- 2026-12-21: Campaign pacing: victory at 60 VP or 4 capitals (was 40 or 3), one more regiment in every garrison, regiments regain at most 1/3 strength per turn. Tests 194/194. Next: human playtest; the conquest trailer shot may no longer reach victory in its 20 turns.
 - 2026-12-21: Campaign stalemate fixed: AI armies no longer "assault" their own city. AI uses real battle odds (`CampaignAiOdds`) and sends only the nearest army to a threatened capital. AI-only wins now 57/63, was 9/111. Tests 192/192. Next: slow the campaign down.
 - 2026-12-21: War calendar: turns and campaign battles show dates (`Core/WarCalendar`, turn 1 = Aug 1914, 40 = Nov 1918). Campaign now 60 turns. Tests 187/187. Next: campaign AI stalemate and Central Powers bias (see Known gaps).
 - 2026-12-21: Split `BattleSim.cs` into a partial class across 9 files plus `AiTacticalMemory.cs`; then `BattleScreen.cs` into 5 parts. Code moved unchanged; battle screenshots match.

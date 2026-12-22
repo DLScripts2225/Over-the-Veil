@@ -1,6 +1,6 @@
 # Brief: army ratings ignore regiment count
 
-Status: not started (written 2026-12-21, after commit `d60acce`).
+Status: done 2026-12-22.
 
 ## Problem
 `Army.CombinedStrength` adds up regiment ratings. At equal rating, the side with more regiments wins far more often, so the odds card, auto-resolve and campaign AI misjudge those fights.
@@ -23,6 +23,6 @@ The cause is not known. The probe matches ratings by removing men from the stron
 4. Run the full tests and the campaign probe. Compare with Entente 52 / Central 68, median end turn 25, 49 runs reaching 1918. Watch for further drift towards Central (it was 60/60 before the gun rating changes).
 
 ## Probes
-`docs/prompts/rating-probes/` holds the sources as `.txt`, so the game project does not compile them. Copy each `.cs.txt` to its own scratch folder as `Program.cs`, with `probe.csproj.txt` as the `.csproj`, then run `dotnet run -c Release`. The project file points at `C:\Over the Veil`; change that path on another PC.
+`docs/archive/rating-probes/` holds the sources as `.txt`, so the game project does not compile them. Copy each `.cs.txt` to its own scratch folder as `Program.cs`, with `probe.csproj.txt` as the `.csproj`, then run `dotnet run -c Release`. The project file points at `C:\Over the Veil`; change that path on another PC.
 - `battle_probe`: arguments `E|C S|L year runs cases...`. First is the side under test, then small (3 infantry) or large (5). Cases `0 1 2` are its gun count against an enemy with one extra regiment; `0m 1m 2m` are against an equal infantry count. Example: `E S 1914 40 0 0m`.
 - `campaign_probe`: no arguments, 120 AI-only campaigns.
