@@ -10,16 +10,19 @@ namespace OverTheVeil.Battle;
 public partial class BattlefieldGenerator : Node3D
 {
     private ObjectiveMarkers _objectives = null!;
+    private TrenchWreckage _trenches = null!;
     private DynamicCraterPool _craters = null!;
     private Node3D _hastyTrenchesRoot = null!;
-    private readonly Dictionary<string, Node3D> _hastyNodes = new();
+    private readonly Dictionary<string, TrenchWreckage> _hastyNodes = new();
 
     public void Build(BattleSim sim)
     {
         TerrainField.ClearDynamicCraters();
         BattleAtmosphere.Build(this);
         AddChild(TerrainMeshBuilder.Build());
-        TrenchBuilder.Build(this);
+        _trenches = new TrenchWreckage { Name = "Trenches" };
+        AddChild(_trenches);
+        _trenches.Build(TrenchBuilder.Build(this), sim.Trenches.Where(t => !t.IsHasty));
         ScatterBuilder.Build(this, sim.Objectives);
         BattleParticles.Build(this);
 
@@ -38,22 +41,28 @@ public partial class BattlefieldGenerator : Node3D
     public void SpawnHastyTrench(TrenchSegment tr)
     {
         if (_hastyNodes.ContainsKey(tr.Id)) return;
-        var node = TrenchBuilder.BuildHastyTrenchMesh(tr);
+        var node = new TrenchWreckage { Name = $"Hasty_{tr.Id}", Burst = TrenchBurst };
         _hastyTrenchesRoot.AddChild(node);
+        node.Build(TrenchBuilder.HastyTrench(node, tr), new[] { tr });
         _hastyNodes[tr.Id] = node;
     }
 
-    public void SyncHastyTrenches(BattleSim sim)
+    /// <summary>Called along a trench as it is blown in.</summary>
+    public Action<Vector3>? TrenchBurst { get; set; }
+
+    public void SyncTrenches(float dt)
     {
-        foreach (var tr in sim.Trenches)
-        {
-            if (!tr.IsHasty) continue;
-            if (_hastyNodes.TryGetValue(tr.Id, out var node))
-                node.Visible = !tr.IsDestroyed;
-        }
+        _trenches.Burst = TrenchBurst;
+        _trenches.Sync(dt);
+        foreach (var hasty in _hastyNodes.Values) hasty.Sync(dt);
     }
 
-    public void SpawnCrater(Vector3 worldPos, float radius) => _craters.SpawnCrater(worldPos, radius);
+    public void SpawnCrater(Vector3 worldPos, float radius)
+    {
+        _craters.SpawnCrater(worldPos, radius);
+        _trenches.OnShell(worldPos, radius);
+        foreach (var hasty in _hastyNodes.Values) hasty.OnShell(worldPos, radius);
+    }
 
     public void UpdateObjectiveVisuals(float battleTime) => _objectives.UpdateVisuals(battleTime);
 }

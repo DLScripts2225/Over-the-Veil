@@ -1,6 +1,6 @@
 # Better visuals and destruction: plan
 
-Status: approved; step 1 (ground) done 2026-12-22; next is step 2. Written 2026-12-22 after all units got human or baked models.
+Status: approved; steps 1 (ground) and 2 (trench kit, visible trench damage) done 2026-12-22; next is step 3. Written 2026-12-22 after all units got human or baked models.
 Do one numbered step per conversation, in the order at the bottom.
 
 ## Can Blender and Mixamo make ground and building textures?

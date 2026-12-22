@@ -145,6 +145,7 @@ public partial class BattleScreen : Node3D
         _combatVfx = new CombatVfx();
         _combatVfx.SetLightPool(_lightPool);
         AddChild(_combatVfx);
+        _field.TrenchBurst = at => _combatVfx.SpawnMudBurst(at, 7, 0.9f);
         _sim.CraterSpawned += (cx, cz, r, _) => _field.SpawnCrater(new Vector3(cx, TerrainTextures.SampleHeight(cx, cz), cz), r);
         _sim.SquadMortarFired += (from, to, kind) =>
         {
@@ -314,7 +315,7 @@ public partial class BattleScreen : Node3D
         foreach (var v in _views)
             v.Sync(_selection.SelectedIds.Contains(v.Squad.Id) || _artilleryCtrl.SelectedBatteryId == v.Squad.Id, simDt, battleTime, alpha);
         _orderOverlay.Sync(_sim, _playerSide, _selection.SelectedIds);
-        _field.SyncHastyTrenches(_sim);
+        _field.SyncTrenches(simDt);
         _field.UpdateObjectiveVisuals(battleTime);
 
         if (_refundToastTimer > 0f)

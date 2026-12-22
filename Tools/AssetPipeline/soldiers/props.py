@@ -16,10 +16,12 @@ import guns
 import landship
 import lowpoly
 import make
+import trench
 
 # name: (function returning {piece: [parts]}, texture size, how far the bake looks, camera distance)
 PROPS = {"canon75": (guns.canon75, 1024, 0.03, 6.5), "minenwerfer": (guns.minenwerfer, 1024, 0.03, 4.0), "skoda": (guns.skoda, 1024, 0.04, 8.0), "vickers": (guns.vickers, 1024, 0.02, 3.2),
-         "markiv": (landship.markiv, 2048, 0.04, 11.0), "golem": (golem.golem, 2048, 0.08, 9.5)}
+         "markiv": (landship.markiv, 2048, 0.04, 11.0), "golem": (golem.golem, 2048, 0.08, 9.5),
+         "trench": (trench.trench, 2048, 0.03, 17.0)}
 
 
 def write(name, work, meshes):
@@ -69,7 +71,7 @@ if __name__ == "__main__":
             highs.append(part)
             lows.append(low)
             owner.append(piece)
-    lowpoly.unwrap(lows, {"skull": 1.6, "forearm": 1.2})
+    lowpoly.unwrap(lows, {"skull": 1.6, "forearm": 1.2, "bag": 1.9, "soil": 1.3, "hole": 0.1})
     lowpoly.save_maps(lowpoly.bake(highs, lows, size, reach), work, name)
     for h in highs:
         bpy.data.objects.remove(h)

@@ -9,7 +9,7 @@ namespace OverTheVeil.Battle;
 public static class MachineModels
 {
     public const string Folder = "res://Assets/Models/Machines/";
-    private const string ShaderPath = "res://Assets/Shaders/machine.gdshader";
+    private const string ShaderPath = "res://Assets/Shaders/machine.gdshader", TrenchShaderPath = "res://Assets/Shaders/trench_kit.gdshader";
     private static readonly Dictionary<string, Mesh?> Pieces = new();
     private static readonly Dictionary<string, ShaderMaterial> Materials = new();
 
@@ -31,7 +31,7 @@ public static class MachineModels
     private static ShaderMaterial MaterialOf(string machine)
     {
         if (Materials.TryGetValue(machine, out var mat)) return mat;
-        mat = new ShaderMaterial { Shader = GD.Load<Shader>(ShaderPath) };
+        mat = new ShaderMaterial { Shader = GD.Load<Shader>(machine == "trench" ? TrenchShaderPath : ShaderPath) };
         foreach (var map in new[] { "colour", "normal", "orm" })
             mat.SetShaderParameter(map + "_map", GD.Load<Texture2D>($"{Folder}{machine}_{map}.png"));
         if (machine == "golem")

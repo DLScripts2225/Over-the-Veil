@@ -33,6 +33,12 @@ public static class TrailerBattleShots
             await TrailerShotRunner.Film(game, name, frames, t => Aim(sq.Position, lens(t)));
         }
 
+        public async Task LookAtAsync(string name, Vec2 spot, int frames, Func<float, Lens> lens)
+        {
+            Cam.Cut();
+            await TrailerShotRunner.Film(game, name, frames, t => Aim(spot, lens(t)));
+        }
+
         public async Task SpellAsync(string spell, SquadState? victim, Func<float, Lens> lens)
         {
             if (victim is null) { GD.Print($"[Trailer] no target for {spell}"); return; }
@@ -122,6 +128,34 @@ public static class TrailerBattleShots
             await s.RunUntilAsync(() => s.Mine(unitId) is not { } u || u.AliveModels < u.Def.ModelCount || u.FireFlashTimer > 0f, 40f);
             await s.FollowAsync("fight_" + unitId, s.Mine(unitId), 120, t => new(Mix(11f, 8f, t), 3f, 0.7f, Mix(60f, 35f, t), 36f));
         }
+    }
+
+    /// <summary>Not in the trailer: shells one held trench through every stage of damage until it is blown in.</summary>
+    public static async Task ReviewTrenchAsync(GameStateNode game)
+    {
+        var s = await OpenAsync(game, TrailerShotRunner.EntenteAttack);
+        var trench = s.Sim.Trenches.Where(t => t.Side == Alliance.CentralPowers).OrderBy(t => t.Center.X).ThenBy(t => t.Center.Z).First();
+        s.Sim.AiOverride = (_, _) => { }; // nobody charges into the picture
+        await s.LookAtAsync("sound", trench.Center, 60, t => new(9f, 6f, 0f, Mix(35f, 20f, t), 45f));
+        await s.LookAtAsync("inside", trench.Center, 45, _ => new(3.4f, 1.9f, 0.5f, 268f, 60f));
+        for (int hit = 1; hit <= 4; hit++)
+        {
+            float x = trench.Center.X + (hit * 2.7f % 7f) - 3.5f;
+            s.Sim.RegisterDynamicCrater(x, trench.Center.Z + (hit % 2 == 0 ? -1.6f : 1.2f), 1.8f, 0.45f);
+            s.Sim.DamageTrench(trench.Id, 0.26f);
+            await s.LookAtAsync($"hit{hit}", trench.Center, 60, _ => new(9f, 6f, 0f, 20f, 45f));
+        }
+        await s.LookAtAsync("inside_after", trench.Center, 45, _ => new(3.4f, 1.9f, 0.5f, 268f, 60f));
+        await s.LookAtAsync("player", trench.Center, 60, t => new(PlayerDistance(t) * 0.695f, PlayerDistance(t) * 0.719f, 0f, 180f, 48f));
+
+        if (s.Mine("fr_poilu") is not { } men) return;
+        bool digging = s.Sim.TryOrderDigHastyTrench(men.Id, new Vec2(men.Position.X, -5f), out var reason);
+        GD.Print($"[Trailer] hasty trench ordered: {digging} {reason}");
+        await s.RunUntilAsync(() => men.GarrisonTrenchId?.StartsWith("tr_hasty") == true, 90f);
+        if (s.Sim.Trenches.FirstOrDefault(t => t.IsHasty) is not { } hasty) return;
+        await s.LookAtAsync("hasty", hasty.Center, 60, _ => new(8f, 4.5f, 0.3f, 30f, 45f));
+        s.Sim.DestroyTrench(hasty.Id);
+        await s.LookAtAsync("hasty_blown_in", hasty.Center, 60, _ => new(8f, 4.5f, 0.3f, 30f, 45f));
     }
 
     private static async Task LookOverAsync(Stage s, string unitId)

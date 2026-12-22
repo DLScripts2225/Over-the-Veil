@@ -25,19 +25,10 @@ public partial class DynamicCraterPool : Node3D
             InstanceCount = MaxCraters,
             VisibleInstanceCount = 0,
         };
-        var mat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.38f, 0.32f, 0.26f), // the tile averages 0.42, so this matches the ground
-            AlbedoTexture = ImageTexture.CreateFromImage(GD.Load<Image>(GroundTiles.PathOf("mud", "colour"))),
-            Uv1Triplanar = true,
-            Uv1WorldTriplanar = true,
-            Uv1Scale = Vector3.One * 0.4f,
-            Roughness = 0.95f,
-        };
         AddChild(new MultiMeshInstance3D
         {
             Multimesh = _rimMm,
-            MaterialOverride = mat,
+            MaterialOverride = GroundTiles.Earth(),
             Layers = 1,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         });
@@ -79,10 +70,34 @@ public partial class DynamicCraterPool : Node3D
         Vector3 fwd = right.Cross(normal).Normalized();
         var align = new Basis(right, normal, fwd) * Basis.FromEuler(new Vector3(0f, yaw, 0f));
         float rimY = Math.Clamp(radius * 0.55f, 0.6f, 1.5f);
+        // The rim is one stiff ring: beside a trench or bank it would hang in the air, so there the scorched ground must do.
+        if (!IsEven(worldPos.X, worldPos.Z, radius * 1.2f)) align = Basis.FromScale(Vector3.One * 0.001f);
         var xf = new Transform3D(align.Scaled(new Vector3(radius, rimY, radius)), new Vector3(worldPos.X, y - 0.03f, worldPos.Z));
 
         _rimMm.SetInstanceTransform(slot, xf);
         _rimMm.VisibleInstanceCount = _activeCount;
+    }
+
+    /// <summary>True when the ground along a circle stays close to one flat, possibly sloping, plane.</summary>
+    private static bool IsEven(float x, float z, float radius)
+    {
+        const int count = 12;
+        Span<float> heights = stackalloc float[count];
+        float mean = 0f, slopeX = 0f, slopeZ = 0f;
+        for (int i = 0; i < count; i++)
+        {
+            var (sin, cos) = MathF.SinCos(i * MathF.Tau / count);
+            float h = heights[i] = TerrainField.SampleHeight(x + cos * radius, z + sin * radius);
+            mean += h / count;
+            slopeX += h * cos * 2f / count;
+            slopeZ += h * sin * 2f / count;
+        }
+        for (int i = 0; i < count; i++)
+        {
+            var (sin, cos) = MathF.SinCos(i * MathF.Tau / count);
+            if (MathF.Abs(heights[i] - mean - slopeX * cos - slopeZ * sin) > 0.25f) return false;
+        }
+        return true;
     }
 
     private static Vector3 SampleTerrainNormal(float x, float z)

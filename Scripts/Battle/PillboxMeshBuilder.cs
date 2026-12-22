@@ -68,13 +68,11 @@ public static class PillboxMeshBuilder
 
         if (bags.Count > 0)
         {
-            var burlap = TrenchKit.Burlap();
-            burlap.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
             var mm = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                 UseColors = true,
-                Mesh = TrenchKit.Sandbag(),
+                Mesh = TrenchKit.Piece("bag_b"),
                 InstanceCount = bags.Count,
             };
             for (int i = 0; i < bags.Count; i++)
@@ -86,7 +84,6 @@ public static class PillboxMeshBuilder
             {
                 Name = "PillboxSandbagAprons",
                 Multimesh = mm,
-                MaterialOverride = burlap,
             });
         }
     }
