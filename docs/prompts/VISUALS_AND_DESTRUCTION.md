@@ -1,6 +1,6 @@
 # Better visuals and destruction: plan
 
-Status: approved; steps 1 (ground) and 2 (trench kit, visible trench damage) done 2026-12-22; next is step 3. Written 2026-12-22 after all units got human or baked models.
+Status: approved; steps 1 (ground), 2 (trench kit, visible trench damage) and 3 (trees, woods cover) done 2026-12-22; next is step 4. Written 2026-12-22 after all units got human or baked models.
 Do one numbered step per conversation, in the order at the bottom.
 
 ## Can Blender and Mixamo make ground and building textures?
@@ -14,7 +14,7 @@ Do one numbered step per conversation, in the order at the bottom.
 | Ground | Done: four baked tiles (mud, trampled, rubble, grass) blended by height, water fills the boot prints | - |
 | Trenches | Coarse sandbags and flat boards | Have hidden `Integrity`; can be destroyed, but **nothing changes on screen**. Only shells near an *occupying* squad damage them |
 | Craters | Decal and rim; at most 160, then the oldest go | Real cover (-50% shell damage) and slower movement |
-| Trees | Tapered poles | Decoration only: no cover, no obstacle |
+| Trees | Done: baked stump and trunk, topple away from the blast | Woods give -15% rifle damage until shelled; still no obstacle |
 | Pillboxes | Fair concrete | Solid obstacles; nobody can use them and nothing can damage them |
 | Wire | Thick tubes | Routes go through fixed gaps; shells never cut it |
 

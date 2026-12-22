@@ -31,7 +31,7 @@ public static class MachineModels
     private static ShaderMaterial MaterialOf(string machine)
     {
         if (Materials.TryGetValue(machine, out var mat)) return mat;
-        mat = new ShaderMaterial { Shader = GD.Load<Shader>(machine == "trench" ? TrenchShaderPath : ShaderPath) };
+        mat = new ShaderMaterial { Shader = GD.Load<Shader>(machine is "trench" or "tree" ? TrenchShaderPath : ShaderPath) };
         foreach (var map in new[] { "colour", "normal", "orm" })
             mat.SetShaderParameter(map + "_map", GD.Load<Texture2D>($"{Folder}{machine}_{map}.png"));
         if (machine == "golem")

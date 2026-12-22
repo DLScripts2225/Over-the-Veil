@@ -145,7 +145,8 @@ public partial class BattleScreen
                         CoverState.Trench => " | IN TRENCH (-70% Arty)",
                         CoverState.HastyTrench => $" | HASTY TRENCH (-{(1f - _sim.Rules.HastyTrenchRifleDamageMult) * 100f:0}% Rifle / -{(1f - _sim.Rules.HastyTrenchArtilleryDamageMult) * 100f:0}% Arty)",
                         CoverState.Crater => " | CRATER COVER (-50% Arty)",
-                        _ when sq.IsGoneToGround => $" | DOWN (-{(1f - _sim.Rules.GroundRifleDamageMult) * 100f:0}% Rifle / -{(1f - _sim.Rules.GroundArtilleryDamageMult) * 100f:0}% Arty)",
+                        _ when sq.IsInWoods && !sq.IsGoneToGround => $" | IN WOODS (-{(1f - _sim.Rules.WoodsRifleDamageMult) * 100f:0}% Rifle)",
+                        _ when sq.IsGoneToGround => $"{(sq.IsInWoods ? " | WOODS" : "")} | DOWN (-{(1f - _sim.Rules.GroundRifleDamageMult) * 100f:0}% Rifle / -{(1f - _sim.Rules.GroundArtilleryDamageMult) * 100f:0}% Arty)",
                         _ => "",
                     };
                 _cardLabel.Text = $"{sq.Def.Name} [{sq.Stance}] | {sq.AliveModels}/{sq.Def.ModelCount} | HP {sq.TotalHp:0} | Mor {sq.Morale:0} | Sup {sq.Suppression:0}%{coverTag}";
@@ -177,6 +178,7 @@ public partial class BattleScreen
                     CoverState.HastyTrench => " [HASTY]",
                     CoverState.Crater => " [CRATER]",
                     _ when sq.IsGoneToGround => " [DOWN]",
+                    _ when sq.IsInWoods => " [WOODS]",
                     _ => "",
                 };
             card.Text = $"{mark}{sq.Def.Name}{cov}\n{sq.AliveModels}/{sq.Def.ModelCount} | M {sq.Morale:0} | S {sq.Suppression:0}%";
@@ -224,6 +226,7 @@ public partial class BattleScreen
         {
             CoverState.Trench => "In Trench (-70% artillery dmg, -50% suppression)",
             CoverState.Crater => "Crater Cover (-50% artillery dmg, -35% suppression)",
+            _ when sq.IsInWoods => $"In Woods (-{(1f - _sim.Rules.WoodsRifleDamageMult) * 100f:0}% rifle dmg while the trees stand)",
             _ => "Open Ground (100% artillery exposure)",
         };
         return $"{sq.Def.Name} [{sq.Stance}] — {sq.AliveModels}/{sq.Def.ModelCount} men. {cov}.";

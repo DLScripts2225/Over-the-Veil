@@ -12,6 +12,7 @@ public sealed partial class BattleSim
             DynamicCraters.RemoveAt(0);
         DynamicCraters.Add(new DynamicCraterEntry(x, z, radius, depth));
         CraterSpawned?.Invoke(x, z, radius, depth);
+        FellTrees(x, z, radius);
     }
 
     public bool IsInAnyCrater(float x, float z)
@@ -64,7 +65,10 @@ public sealed partial class BattleSim
     private void UpdateCoverStates()
     {
         foreach (var sq in Squads)
+        {
             sq.CurrentCover = EvaluateCoverFor(sq);
+            sq.IsInWoods = IsInWoods(sq.Position);
+        }
     }
 
     /// <summary>Ground and forts worth fighting for: garrisoned defenders take less and deal more, by the same terrain and fort values the campaign odds use.</summary>
@@ -164,6 +168,7 @@ public sealed partial class BattleSim
                     else if (target.CurrentCover == CoverState.Crater) coverMult = 0.68f;
                 }
                 coverMult *= PostureRifleMult(target);
+                if (!atk.Def.Has(UnitTrait.Indirect) && !atk.Def.Has(UnitTrait.HighArcBombard)) coverMult *= WoodsRifleMult(target);
 
                 bool obscured = Artillery.IsObscuredBySmoke(atk.Position, target.Position);
                 if (!obscured)

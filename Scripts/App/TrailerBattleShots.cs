@@ -158,6 +158,23 @@ public static class TrailerBattleShots
         await s.LookAtAsync("hasty_blown_in", hasty.Center, 60, _ => new(8f, 4.5f, 0.3f, 30f, 45f));
     }
 
+    /// <summary>Not in the trailer: walks one wood through three shells.</summary>
+    public static async Task ReviewTreesAsync(GameStateNode game)
+    {
+        var s = await OpenAsync(game, TrailerShotRunner.EntenteAttack with { TerrainType = "forest" });
+        s.Sim.AiOverride = (_, _) => { };
+        var wood = s.Sim.Layout.WoodClusters.OrderBy(w => MathF.Abs(w.Z) + MathF.Abs(MathF.Abs(w.X) - 24f)).First();
+        var middle = new Vec2(wood.X, wood.Z);
+        await s.LookAtAsync("wood", middle, 60, t => new(16f, 5f, 2f, Mix(40f, 20f, t), 45f));
+        await s.LookAtAsync("close", middle, 45, _ => new(6f, 2.2f, 1.8f, 20f, 50f));
+        foreach (var (x, z) in new[] { (0f, 2f), (-4f, -1f), (4f, -2f) })
+        {
+            s.Sim.RegisterDynamicCrater(middle.X + x, middle.Z + z, 2.4f, 0.35f);
+            await s.LookAtAsync("hit", middle, 60, _ => new(16f, 5f, 2f, 20f, 45f));
+        }
+        await s.LookAtAsync("player", middle, 60, t => new(PlayerDistance(t) * 0.695f, PlayerDistance(t) * 0.719f, 0f, 180f, 48f));
+    }
+
     private static async Task LookOverAsync(Stage s, string unitId)
     {
         await s.FollowAsync("front_" + unitId, s.Mine(unitId), 60, t => new(Mix(9f, 7f, t), 1.9f, 1.0f, Mix(30f, 12f, t), 32f));

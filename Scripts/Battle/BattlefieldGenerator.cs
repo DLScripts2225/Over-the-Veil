@@ -11,6 +11,7 @@ public partial class BattlefieldGenerator : Node3D
 {
     private ObjectiveMarkers _objectives = null!;
     private TrenchWreckage _trenches = null!;
+    private TreeView _trees = null!;
     private DynamicCraterPool _craters = null!;
     private Node3D _hastyTrenchesRoot = null!;
     private readonly Dictionary<string, TrenchWreckage> _hastyNodes = new();
@@ -23,6 +24,9 @@ public partial class BattlefieldGenerator : Node3D
         _trenches = new TrenchWreckage { Name = "Trenches" };
         AddChild(_trenches);
         _trenches.Build(TrenchBuilder.Build(this), sim.Trenches.Where(t => !t.IsHasty));
+        _trees = new TreeView { Name = "Trees" };
+        AddChild(_trees);
+        _trees.Build(sim.Trees, sim.Layout);
         ScatterBuilder.Build(this, sim.Objectives);
         BattleParticles.Build(this);
 
@@ -41,18 +45,21 @@ public partial class BattlefieldGenerator : Node3D
     public void SpawnHastyTrench(TrenchSegment tr)
     {
         if (_hastyNodes.ContainsKey(tr.Id)) return;
-        var node = new TrenchWreckage { Name = $"Hasty_{tr.Id}", Burst = TrenchBurst };
+        var node = new TrenchWreckage { Name = $"Hasty_{tr.Id}", Burst = DirtBurst };
         _hastyTrenchesRoot.AddChild(node);
         node.Build(TrenchBuilder.HastyTrench(node, tr), new[] { tr });
         _hastyNodes[tr.Id] = node;
     }
 
-    /// <summary>Called along a trench as it is blown in.</summary>
-    public Action<Vector3>? TrenchBurst { get; set; }
+    /// <summary>Throws up dirt: along a trench as it is blown in, and where trees fall.</summary>
+    public Action<Vector3>? DirtBurst { get; set; }
 
-    public void SyncTrenches(float dt)
+    public void FellTree(BattleTree tree) => _trees.OnFelled(tree);
+
+    public void SyncDamage(float dt)
     {
-        _trenches.Burst = TrenchBurst;
+        _trees.Burst = _trenches.Burst = DirtBurst;
+        _trees.Sync(dt);
         _trenches.Sync(dt);
         foreach (var hasty in _hastyNodes.Values) hasty.Sync(dt);
     }

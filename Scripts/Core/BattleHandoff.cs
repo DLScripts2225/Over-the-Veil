@@ -44,6 +44,7 @@ public sealed record BattleRulesConfig(
     // Infantry halted in the open lies down or kneels
     float GoToGroundSeconds = 1.5f,
     float GroundRifleDamageMult = 0.80f,
+    float WoodsRifleDamageMult = 0.85f,
     float GroundArtilleryDamageMult = 0.85f,
     // Spells
     float DreadTollBurst = 14f,

@@ -16,11 +16,13 @@ import guns
 import landship
 import lowpoly
 import make
+import tree
 import trench
 
 # name: (function returning {piece: [parts]}, texture size, how far the bake looks, camera distance)
 PROPS = {"canon75": (guns.canon75, 1024, 0.03, 6.5), "minenwerfer": (guns.minenwerfer, 1024, 0.03, 4.0), "skoda": (guns.skoda, 1024, 0.04, 8.0), "vickers": (guns.vickers, 1024, 0.02, 3.2),
          "markiv": (landship.markiv, 2048, 0.04, 11.0), "golem": (golem.golem, 2048, 0.08, 9.5),
+         "tree": (tree.tree, 2048, 0.05, 17.0),
          "trench": (trench.trench, 2048, 0.03, 17.0)}
 
 

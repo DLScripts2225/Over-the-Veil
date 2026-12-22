@@ -172,6 +172,8 @@ public sealed class SquadState
     /// <summary>Halted outside a trench long enough to lie down or kneel (BattleSim.GoToGround).</summary>
     public bool IsGoneToGround { get; set; }
     public float HaltedSeconds { get; set; }
+    /// <summary>Among standing trees (BattleSim.Trees).</summary>
+    public bool IsInWoods { get; set; }
     public bool IsConcealed => ConcealedTimer > 0f || (Def.Has(UnitTrait.ShroudStep) && Suppression < 35f);
     public CoverState CurrentCover { get; set; } = CoverState.Open;
     public string ArtilleryStatusTag { get; set; } = "";

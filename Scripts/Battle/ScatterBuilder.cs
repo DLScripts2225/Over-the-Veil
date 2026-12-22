@@ -3,174 +3,15 @@ using Godot;
 namespace OverTheVeil.Battle;
 
 /// <summary>
-/// MultiMesh scatter of battlefield debris: shell-shattered tree stumps (3 procedural variants),
-/// concertina barbed-wire coils on screw pickets in front of each fire trench, and ruined masonry.
+/// MultiMesh scatter of battlefield debris: concertina barbed-wire coils on screw pickets in front of each fire trench, and ruined masonry.
 /// </summary>
 public static class ScatterBuilder
 {
     public static void Build(Node3D parent, IReadOnlyList<BattleObjective> objectives)
     {
-        BuildTrees(parent);
         BuildWire(parent);
         BuildRuins(parent, objectives);
         BuildBattleDebris(parent);
-    }
-
-    private static bool NearTrench(float x, float z, float margin)
-    {
-        foreach (var l in TrenchLines.All)
-        {
-            if (z < l.MinZ - margin || z > l.MaxZ + margin) continue;
-            if (l.Query(x, z).Dist < margin) return true;
-        }
-        foreach (var l in TrenchLines.AuxLines)
-        {
-            if (z < l.MinZ - margin || z > l.MaxZ + margin || x < l.MinX - margin || x > l.MaxX + margin) continue;
-            if (l.Query(x, z).Dist < margin) return true;
-        }
-        return false;
-    }
-
-    private static bool InCrater(float x, float z)
-    {
-        foreach (var c in TerrainField.Craters)
-            if ((x - c.X) * (x - c.X) + (z - c.Z) * (z - c.Z) < c.Radius * c.Radius * 0.8f) return true;
-        return false;
-    }
-
-    // Trees ----------------------------------------------------------------------------------
-
-    private static void BuildTrees(Node3D parent)
-    {
-        var layout = TerrainField.ActiveLayout;
-        var rng = new Random(layout?.Seed ?? 1916);
-        var bark = new StandardMaterial3D
-        {
-            AlbedoTexture = TrenchKit.NoiseRamp(0.12f, new Color(0.09f, 0.08f, 0.07f), new Color(0.28f, 0.24f, 0.20f)),
-            NormalEnabled = true,
-            NormalScale = 0.9f,
-            NormalTexture = TrenchKit.NormalNoise(0.16f, 3.2f),
-            Roughness = 0.94f,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-            Uv1Triplanar = true,
-            Uv1WorldTriplanar = true,
-            Uv1Scale = new Vector3(1.5f, 0.3f, 1.5f),
-        };
-        var buckets = new List<Transform3D>[3] { new(), new(), new() };
-        var logs = new List<Transform3D>();
-
-        if (layout is not null && layout.WoodClusters.Length > 0)
-        {
-            foreach (var wc in layout.WoodClusters)
-            {
-                int placed = 0, guard = 0;
-                while (placed < wc.TreeCount && guard++ < wc.TreeCount * 12)
-                {
-                    float ang = (float)(rng.NextDouble() * MathF.Tau);
-                    float rad = MathF.Sqrt((float)rng.NextDouble()) * wc.Radius;
-                    float x = wc.X + MathF.Cos(ang) * rad;
-                    float z = wc.Z + MathF.Sin(ang) * rad;
-                    if (NearTrench(x, z, 3.6f) || InCrater(x, z)) continue;
-
-                    float y = TerrainField.SampleHeight(x, z);
-                    float scale = 0.65f + (float)rng.NextDouble() * 0.85f;
-                    var basis = Basis.FromEuler(new Vector3((float)(rng.NextDouble() - 0.5) * 0.32f, (float)rng.NextDouble() * MathF.Tau, (float)(rng.NextDouble() - 0.5) * 0.32f))
-                        .Scaled(new Vector3(scale, scale * (0.65f + (float)rng.NextDouble() * 0.7f), scale));
-                    buckets[rng.Next(3)].Add(new Transform3D(basis, new Vector3(x, y - 0.2f, z)));
-                    placed++;
-                }
-                for (int l = 0; l < wc.LogCount; l++)
-                {
-                    float ang = (float)(rng.NextDouble() * MathF.Tau);
-                    float rad = MathF.Sqrt((float)rng.NextDouble()) * wc.Radius * 0.9f;
-                    float x = wc.X + MathF.Cos(ang) * rad;
-                    float z = wc.Z + MathF.Sin(ang) * rad;
-                    if (NearTrench(x, z, 3.2f) || InCrater(x, z)) continue;
-                    float y = TerrainField.SampleHeight(x, z);
-                    float len = 2.2f + (float)rng.NextDouble() * 2.4f;
-                    var basis = Basis.FromEuler(new Vector3(0.05f, (float)rng.NextDouble() * MathF.Tau, MathF.PI * 0.5f))
-                        .Scaled(new Vector3(0.22f, len, 0.22f));
-                    logs.Add(new Transform3D(basis, new Vector3(x, y + 0.14f, z)));
-                }
-            }
-        }
-        else
-        {
-            int placed = 0, guard = 0;
-            while (placed < 130 && guard++ < 4000)
-            {
-                float x, z;
-                if (rng.NextDouble() < 0.7)
-                {
-                    float side = rng.NextDouble() < 0.5 ? -1f : 1f;
-                    x = side * (40f + (float)rng.NextDouble() * 34f);
-                    z = (float)(rng.NextDouble() * 120.0 - 60.0);
-                }
-                else
-                {
-                    x = (float)(rng.NextDouble() * 100.0 - 50.0);
-                    z = (float)(rng.NextDouble() * 120.0 - 60.0);
-                }
-                if (NearTrench(x, z, 4f) || InCrater(x, z)) continue;
-
-                float y = TerrainField.SampleHeight(x, z);
-                float scale = 0.7f + (float)rng.NextDouble() * 0.8f;
-                var basis = Basis.FromEuler(new Vector3((float)(rng.NextDouble() - 0.5) * 0.3f, (float)rng.NextDouble() * MathF.Tau, (float)(rng.NextDouble() - 0.5) * 0.3f))
-                    .Scaled(new Vector3(scale, scale * (0.8f + (float)rng.NextDouble() * 0.6f), scale));
-                buckets[rng.Next(3)].Add(new Transform3D(basis, new Vector3(x, y - 0.2f, z)));
-                placed++;
-            }
-        }
-
-        for (int v = 0; v < 3; v++)
-            parent.AddChild(TrenchBuilder.Instance(ShatteredTree(v), bark, buckets[v], $"Trees{v}"));
-        if (logs.Count > 0)
-            parent.AddChild(TrenchBuilder.Instance(new CylinderMesh { TopRadius = 0.85f, BottomRadius = 1.0f, Height = 1.0f, RadialSegments = 7 }, bark, logs, "FallenLogs"));
-    }
-
-    /// <summary>Tapered trunk with a splintered top and a few snapped branch stubs.</summary>
-    private static ArrayMesh ShatteredTree(int variant)
-    {
-        var rng = new Random(300 + variant);
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        float height = 2.6f + variant * 1.4f;
-        Tube(st, rng, Vector3.Zero, Vector3.Up * height, 0.3f, 0.12f, 9, splinter: 0.8f);
-        int stubs = 1 + variant;
-        for (int i = 0; i < stubs; i++)
-        {
-            float h = height * (0.45f + 0.45f * (float)rng.NextDouble());
-            float ang = (float)rng.NextDouble() * MathF.Tau;
-            var dir = new Vector3(MathF.Cos(ang), 0.5f + (float)rng.NextDouble() * 0.6f, MathF.Sin(ang)).Normalized();
-            float len = 0.5f + (float)rng.NextDouble() * 1.1f;
-            Tube(st, rng, new Vector3(0f, h, 0f), new Vector3(0f, h, 0f) + dir * len, 0.08f, 0.03f, 5, splinter: 0.2f);
-        }
-        st.GenerateNormals();
-        return st.Commit();
-    }
-
-    private static void Tube(SurfaceTool st, Random rng, Vector3 from, Vector3 to, float r0, float r1, int sides, float splinter)
-    {
-        var axis = (to - from).Normalized();
-        var side = MathF.Abs(axis.Y) > 0.9f ? Vector3.Right : Vector3.Up;
-        var u = axis.Cross(side).Normalized();
-        var w = axis.Cross(u).Normalized();
-        var bottom = new Vector3[sides];
-        var top = new Vector3[sides];
-        for (int i = 0; i < sides; i++)
-        {
-            float a = i * MathF.Tau / sides;
-            var radial = u * MathF.Cos(a) + w * MathF.Sin(a);
-            float jag = (float)rng.NextDouble() * splinter;               // ragged splintered tip
-            bottom[i] = from + radial * r0 * (0.85f + 0.3f * (float)rng.NextDouble());
-            top[i] = to + axis * jag + radial * r1 * (0.6f + 0.8f * (float)rng.NextDouble());
-        }
-        for (int i = 0; i < sides; i++)
-        {
-            int j = (i + 1) % sides;
-            st.AddVertex(bottom[i]); st.AddVertex(top[j]); st.AddVertex(top[i]);
-            st.AddVertex(bottom[i]); st.AddVertex(bottom[j]); st.AddVertex(top[j]);
-        }
     }
 
     // Barbed wire -----------------------------------------------------------------------------
@@ -286,7 +127,7 @@ public static class ScatterBuilder
                 float ang = (float)rng.NextDouble() * MathF.Tau;
                 float dist = 4.6f + (float)rng.NextDouble() * 4.2f;
                 float x = obj.Position.X + MathF.Cos(ang) * dist, z = obj.Position.Z + MathF.Sin(ang) * dist;
-                if (InCrater(x, z)) continue;
+                if (BattleTrees.InCrater(x, z)) continue;
                 bool wall = i < (int)(4 * density);
                 var size = wall
                     ? new Vector3(1.4f + (float)rng.NextDouble() * 2.2f, 0.6f + (float)rng.NextDouble() * 1.3f, 0.42f)
@@ -334,7 +175,7 @@ public static class ScatterBuilder
         {
             float x = (float)(rng.NextDouble() * 88.0 - 44.0);
             float z = (float)(rng.NextDouble() * 44.0 - 22.0);
-            if (NearTrench(x, z, 2.2f) || InCrater(x, z) || InWireGap(x, z)) continue;
+            if (BattleTrees.NearTrench(x, z, 2.2f) || BattleTrees.InCrater(x, z) || InWireGap(x, z)) continue;
             float y = TerrainField.SampleHeight(x, z);
 
             if (planks.Count < 75 && rng.NextDouble() < 0.42)

@@ -93,6 +93,7 @@ public sealed partial class BattleSim
             Setup.DefenderFortLevel + (Setup.DefenderEntrenched ? 1 : 0),
             Setup.DefenderAlliance);
         TerrainField.ApplyLayout(Layout);
+        Trees = BattleTrees.Plant(Layout);
 
         int idx = 0;
         foreach (var g in Layout.Garrisons)
