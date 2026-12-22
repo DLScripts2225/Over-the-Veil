@@ -103,11 +103,11 @@ public static partial class BattleAtmosphere
         BackgroundMode = Godot.Environment.BGMode.Sky,
         Sky = BuildSky(),
         AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-        AmbientLightEnergy = 1.35f,
+        AmbientLightEnergy = 1.25f,
         ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
 
         TonemapMode = Godot.Environment.ToneMapper.Agx,
-        TonemapExposure = 1.55f,
+        TonemapExposure = 1.75f,
         TonemapWhite = 6.0f,
 
         SsaoEnabled = cfg.SsaoEnabled,
@@ -155,7 +155,7 @@ public static partial class BattleAtmosphere
         VolumetricFogTemporalReprojectionEnabled = true,
 
         AdjustmentEnabled = true,
-        AdjustmentSaturation = 0.82f,
+        AdjustmentSaturation = 0.92f,
         AdjustmentContrast = 1.07f,
         AdjustmentBrightness = 1.0f,
     };
@@ -163,9 +163,9 @@ public static partial class BattleAtmosphere
     private static DirectionalLight3D BuildSun(GraphicsPresetConfig cfg) => new()
     {
         Name = "OvercastSun",
-        LightColor = new Color(0.95f, 0.90f, 0.82f),
-        LightEnergy = 1.30f,
-        LightSpecular = 0.4f, // keeps the wet ground from flashing white
+        LightColor = new Color(1.0f, 0.90f, 0.76f),
+        LightEnergy = 2.1f,
+        LightSpecular = 0.25f, // keeps the wet ground from flashing white
         LightAngularDistance = 2.6f,
         LightVolumetricFogEnergy = 0.58f,
         RotationDegrees = new Vector3(-18f, 38f, 0f),

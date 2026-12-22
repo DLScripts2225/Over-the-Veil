@@ -6,12 +6,13 @@ using OverTheVeil.UI;
 namespace OverTheVeil.Magic;
 
 /// <summary>
-/// Manages active spell VFX via the 4-layer native AetherRiftSceneBuilder composite
-/// and displays a crisp terrain-projected brass-violet aiming reticle Decal.
+/// Shows the spells on the field (each a <see cref="SpellEffect"/>, sharing one pool of puffs)
+/// and a crisp terrain-projected brass-violet aiming reticle.
 /// </summary>
 public partial class SpellVfx : Node3D
 {
-    private readonly List<AetherRiftHandle> _effects = new();
+    private readonly List<SpellEffect> _effects = new();
+    private readonly PuffPool _puffs = new(700, 1916) { Name = "SpellPuffs" };
     private CombatLightPool? _lightPool;
     private Decal _reticle = null!;
 
@@ -34,6 +35,7 @@ public partial class SpellVfx : Node3D
             Visible = false,
         };
         AddChild(_reticle);
+        AddChild(_puffs);
     }
 
     public void ShowReticle(bool visible, Vec2 pos, float radius)
@@ -49,8 +51,9 @@ public partial class SpellVfx : Node3D
     {
         float y = TerrainField.SampleHeight(zone.Center.X, zone.Center.Z);
         Audio.AudioManager.PlaySfx3D(Audio.SoundIds.ForSpell(zone.SpellId), new Vector3(zone.Center.X, y, zone.Center.Z));
-        var handle = AetherRiftSceneBuilder.Build(this, zone, _lightPool);
-        _effects.Add(handle);
+        var effect = new SpellEffect(zone, _puffs, _lightPool);
+        AddChild(effect);
+        _effects.Add(effect);
     }
 
     public override void _Process(double delta)
@@ -59,15 +62,11 @@ public partial class SpellVfx : Node3D
         if (dt <= 0f) return;
         for (int i = _effects.Count - 1; i >= 0; i--)
         {
-            var e = _effects[i];
-            e.Remaining -= dt;
-            if (e.Remaining <= 0f)
-            {
-                e.Dispose(_lightPool);
-                _effects.RemoveAt(i);
-                continue;
-            }
-            e.Update(dt, _lightPool);
+            _effects[i].Step(dt);
+            if (!_effects[i].IsOver) continue;
+            _effects[i].QueueFree();
+            _effects.RemoveAt(i);
         }
+        _puffs.Step(dt);
     }
 }

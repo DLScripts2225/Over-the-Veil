@@ -13,7 +13,7 @@ namespace OverTheVeil.App;
 public static class VerifyShotsRunner
 {
     private const string MudShaderPath = "res://shaders/passchendaele_mud_water.gdshader";
-    private const string RiftShaderPath = "res://shaders/aether_rift_ground.gdshader";
+    private const string SpellShaderPath = "res://Assets/Shaders/spell_ground.gdshader";
 
     public static async Task RunAsync(GameStateNode game)
     {
@@ -22,9 +22,9 @@ public static class VerifyShotsRunner
 
         // Verify both Phase 1 shaders load from res://shaders/
         var mudShader = GD.Load<Shader>(MudShaderPath);
-        var riftShader = GD.Load<Shader>(RiftShaderPath);
+        var spellShader = GD.Load<Shader>(SpellShaderPath);
         bool shadersValid = mudShader is not null && !string.IsNullOrWhiteSpace(mudShader.Code)
-            && riftShader is not null && !string.IsNullOrWhiteSpace(riftShader.Code);
+            && spellShader is not null && !string.IsNullOrWhiteSpace(spellShader.Code);
         if (!shadersValid)
         {
             GD.PushError("[VerifyShots] Failed to load one or both Phase 1 shaders.");
@@ -52,18 +52,18 @@ public static class VerifyShotsRunner
         }
         game.SaveShot(Path.Combine(outDir, "campaign_map.png"));
 
-        // 3. Vimy Ridge (Seed 100 - ContestedRidge) + live Forward+ shader probe + combat & Aether Rift VFX showcase
+        // 3. Vimy Ridge (Seed 100 - ContestedRidge) + live Forward+ shader probe + combat & spell VFX showcase
         game.State.PendingBattle = GameStateNode.MakeReviewBattleSetup(100, "Vimy Ridge", "plains");
         SceneRouter.GoToBattle(game);
         await game.WaitFrames(8);
 
         if (game.GetTree().CurrentScene is BattleScreen vimy)
         {
-            await ProbeShadersAsync(game, vimy, mudShader!, riftShader!);
+            await ProbeShadersAsync(game, vimy, mudShader!, spellShader!);
             await game.WaitFrames(20);
             vimy.GetRtsCamera().SetView(new Vector3(0f, 1.5f, 0f), 58f, 36f, -18f);
 
-            // Spawn active 4-layer Aether Rift on flat No Man's Land puddles + live combat VFX
+            // Spawn an active spell on flat No Man's Land puddles + live combat VFX
             vimy.GetSpellVfx().SpawnEffect(new ActiveSpellZone("fr_aegis_sigil", Alliance.Entente, new Vec2(-9f, -5.0f), 5.8f, 10f));
             float by = TerrainTextures.SampleHeight(8f, 1.5f);
             float my = TerrainTextures.SampleHeight(-2f, -15f);
@@ -101,7 +101,7 @@ public static class VerifyShotsRunner
         game.GetTree().Quit(0);
     }
 
-    private static async Task ProbeShadersAsync(GameStateNode game, BattleScreen battle, Shader mudShader, Shader riftShader)
+    private static async Task ProbeShadersAsync(GameStateNode game, BattleScreen battle, Shader mudShader, Shader spellShader)
     {
         var probeRoot = new Node3D { Name = "ShaderCompileProbe" };
         var cam = battle.GetViewport().GetCamera3D();
@@ -122,14 +122,14 @@ public static class VerifyShotsRunner
         probeRoot.AddChild(new MeshInstance3D
         {
             Mesh = quad,
-            MaterialOverride = new ShaderMaterial { Shader = riftShader },
+            MaterialOverride = new ShaderMaterial { Shader = spellShader },
             Position = new Vector3(0.04f, 0f, -2.0f),
             RotationDegrees = new Vector3(90f, 0f, 0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
 
         await game.WaitFrames(3);
-        GD.Print("[VerifyShots] Compiled Phase 1 shaders (passchendaele_mud_water, aether_rift_ground).");
+        GD.Print("[VerifyShots] Compiled Phase 1 shaders (passchendaele_mud_water, spell_ground).");
         probeRoot.QueueFree();
     }
 }

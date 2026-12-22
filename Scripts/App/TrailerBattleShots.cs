@@ -99,6 +99,11 @@ public static class TrailerBattleShots
         await s.FollowAsync("charge", s.Mine("fr_poilu"), 90, t => new(Mix(15f, 12.5f, t), 3.6f, 0.9f, Mix(34f, 22f, t), 36f));
         await s.FollowAsync("behind", s.Mine("fr_poilu"), 120, t => new(Mix(17f, 13f, t), 3f, 1.4f, Mix(172f, 185f, t), 38f));
 
+        // So has the cavalry: it is only at the gallop between its own trench and the enemy's wire.
+        s = await OpenAsync(game, TrailerShotRunner.EntenteAttack);
+        await s.RunUntilAsync(() => s.Mine("fr_cuirassiers") is not { } riders || riders.CurrentSpeed > 4f && riders.Position.Z > -12f && !TerrainMovement.IsCrossingTrench(riders.Position.X, riders.Position.Z), 25f);
+        await s.FollowAsync("cavalry", s.Mine("fr_cuirassiers"), 130, t => new(Mix(19f, 15f, t), 2.4f, 1.6f, Mix(42f, 24f, t), 36f));
+
         s = await OpenAsync(game, TrailerShotRunner.EntenteAttack);
         // The landship goes first: it reaches its own front trench within seconds and halts to fire once it is across.
         await s.RunUntilAsync(() => s.Mine("gb_markiv") is { } tank && TerrainMovement.IsCrossingTrench(tank.Position.X, tank.Position.Z), 10f);
@@ -109,9 +114,7 @@ public static class TrailerBattleShots
         if (s.Mine("fr_canon75") is { } battery && s.NearestEnemy() is { } mark)
             GD.Print($"[Trailer] salvo: {s.Sim.Artillery.TryOrderFire(s.Sim, battery.Id, ArtilleryFireMode.CreepingBarrage, mark.Position, mark.Position)}");
         await s.FollowAsync("guns", s.Mine("fr_canon75"), 100, t => new(Mix(9f, 7.5f, t), 2.2f, 1.0f, Mix(74f, 60f, t), 38f));
-        await s.RunUntilAsync(() => s.Mine("fr_cuirassiers") is not { } riders || riders.CurrentSpeed > 4f && !TerrainMovement.IsCrossingTrench(riders.Position.X, riders.Position.Z), 25f);
-        await s.FollowAsync("cavalry", s.Mine("fr_cuirassiers"), 130, t => new(Mix(17f, 12f, t), 2.6f, 1.6f, Mix(48f, 26f, t), 36f));
-        await s.SpellAsync("gb_arc_tempest", s.NearestEnemy(), t => new(Mix(24f, 19f, t), 11f, 1f, Mix(30f, 12f, t), 38f));
+        await s.SpellAsync("gb_arc_tempest", s.NearestEnemy(), t => new(Mix(25f, 21f, t), 9f, 3f, Mix(30f, 12f, t), 40f));
         await s.SpellAsync("fr_solar_flare", s.NearestEnemy(), t => new(Mix(24f, 19f, t), 11f, 1f, Mix(200f, 185f, t), 38f));
     }
 
@@ -203,6 +206,22 @@ public static class TrailerBattleShots
         }
     }
 
+    /// <summary>Not in the trailer: every spell, from the filming height and from the player's camera.</summary>
+    public static async Task ReviewSpellsAsync(GameStateNode game)
+    {
+        foreach (var spell in Magic.SpellBook.All)
+        {
+            var s = await OpenAsync(game, spell.Alliance == Alliance.Entente ? TrailerShotRunner.EntenteAttack : TrailerShotRunner.CentralAttack);
+            s.Sim.AiOverride = (_, _) => { };
+            var squad = spell.TargetKind == Magic.SpellTargetKind.EnemyArea ? s.NearestEnemy() : s.Sim.Squads.First(q => q.Side == spell.Alliance && !q.Def.Has(UnitTrait.Armored));
+            var spot = squad!.Position;
+            s.Sim.Aether.Add(spell.Alliance, 100f);
+            GD.Print($"[Trailer] cast {spell.Id}: {s.Sim.TryCastSpell(spell.Alliance, spell.Id, spot)}");
+            await s.LookAtAsync(spell.Id, spot, 75, _ => new(22f, 10f, 1f, 20f, 40f));
+            await s.LookAtAsync(spell.Id + "_player", spot, 45, _ => new(26f, 27f, 0f, 180f, 48f));
+        }
+    }
+
     public static async Task ReviewWireAsync(GameStateNode game)
     {
         var s = await OpenAsync(game, TrailerShotRunner.EntenteAttack);
@@ -239,7 +258,7 @@ public static class TrailerBattleShots
         await s.FollowAsync("golem", s.Mine("ah_golem"), 130, t => new(Mix(15f, 11.5f, t), 2f, 2.3f, Mix(-30f, -16f, t), 34f));
         await s.FollowAsync("defence", s.NearestEnemy(q => q.IsInTrench), 150, t => new(Mix(15f, 12f, t), 6f, 1.8f, Mix(12f, -2f, t), 42f));
         await s.SpellAsync("de_viridian_barrage", s.NearestEnemy(), t => new(Mix(24f, 19f, t), 10f, 1f, Mix(40f, 22f, t), 38f));
-        await s.FollowAsync("golem_late", s.Mine("ah_golem"), 210, t => new(Mix(15f, 8.5f, t), 2.4f, 2.6f, Mix(-24f, 4f, t), 34f));
-        await s.SpellAsync("ah_dread_toll", s.NearestEnemy(), t => new(Mix(24f, 19f, t), 11f, 1f, Mix(-35f, -15f, t), 38f));
+        await s.FollowAsync("golem_late", s.Mine("ah_golem"), 240, t => new(Mix(15f, 8.5f, t), 2.4f, 2.6f, Mix(-24f, 4f, t), 34f));
+        await s.SpellAsync("ah_dread_toll", s.NearestEnemy(), t => new(Mix(27f, 23f, t), 8f, 4.2f, Mix(-35f, -15f, t), 40f));
     }
 }

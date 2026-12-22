@@ -2,6 +2,7 @@
 
 Entries moved out of `docs/PROGRESS.md`. Newest first. Brief paths named here now live in `docs/archive/`.
 
+- 2026-12-22: Trees are baked and part of the rules: shells topple them, and 3+ standing trees within 5 m give -15% rifle damage (`BattleSim.Trees`, `TreeView`). Balance unchanged within noise. Check: `--trailer-shot=review-trees`. Tests 229/229, 68/60 fps. Next: wire (step 4).
 - 2026-12-22: Trenches visibly break: bags scatter, walls lean and splinter, blown-in stretches fill with earth (`TrenchWreckage`, no balance change). Baked trench kit replaces plain bags and boards. Check with `--trailer-shot=review-trench`. Tests 225/225, 66/75 fps. Next: trees (step 3).
 - 2026-12-22: Ground uses four baked tiles (mud, trampled earth, rubble, dead grass) blended by height; noise tears in mud and water fixed; ripples only in puddles. Tests 225/225, 79/62 fps. Next: visible trench damage and trench kit (step 2 of `VISUALS_AND_DESTRUCTION.md`).
 - 2026-12-22: Every unit is now a human or baked model (all infantry, cavalry, guns with crews, Vickers, tank, Golem). Ordered barrages now recoil the guns; ruins are rubble. Trailer reshot. Tests 225/225, 65/58 fps. Next: `docs/prompts/VISUALS_AND_DESTRUCTION.md`.

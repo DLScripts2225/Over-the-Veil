@@ -33,6 +33,7 @@ public static class TrailerShotRunner
                 case "review-trees": await TrailerBattleShots.ReviewTreesAsync(game); break;
                 case "review-map": await TrailerMapShot.RunAsync(game); break;
                 case "review-wire": await TrailerBattleShots.ReviewWireAsync(game); break;
+                case "review-spells": await TrailerBattleShots.ReviewSpellsAsync(game); break;
                 case "review-structures": await TrailerBattleShots.ReviewStructuresAsync(game); break;
                 case "review-trench": await TrailerBattleShots.ReviewTrenchAsync(game); break;
                 case var _ when shot.StartsWith("review-"): await TrailerBattleShots.ReviewAsync(game, shot["review-".Length..]); break;

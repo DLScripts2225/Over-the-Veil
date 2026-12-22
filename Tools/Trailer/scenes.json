@@ -1,11 +1,11 @@
 [
  {"art":"open","hold":0.8,"texts":[{"text":"AUGUST 1914","size":110,"color":"0xF3DFAE","y":430,"from":0.08,"to":0.75}]},
  {"cue":"hit","hold":0.3,"clips":[{"src":"central","mark":"muddead","off":0.05}]},
- {"hold":0.6,"clips":[{"src":"central","mark":"golem_late","off":0.1,"w":1.2},{"src":"entente","mark":"gb_arc_tempest","off":0.4,"w":0.85},{"src":"central","mark":"de_viridian_barrage","off":0.6,"w":1.05}]},
+ {"hold":0.6,"clips":[{"src":"central","mark":"golem_late","off":4.2,"w":1.2},{"src":"entente","mark":"gb_arc_tempest","off":0.4,"w":0.85},{"src":"central","mark":"de_viridian_barrage","off":0.6,"w":1.05}]},
  {"cue":"drumsIn","hold":1.2,"clips":[{"src":"campaign","mark":"map_zoom","off":0.1,"w":1}]},
  {"hold":1.6,"clips":[{"src":"conquest","mark":"recruit","off":0.6,"w":1,"hud":true,"label":"TURN-BASED CAMPAIGN"},{"src":"conquest","mark":"orders","off":0.8,"w":0.8},{"src":"conquest","mark":"march","off":0.2,"w":1}]},
  {"clips":[{"src":"conquest","mark":"plan","off":0,"speed":0.78,"hud":true,"label":"REAL-TIME BATTLES WITH PAUSE"}]},
- {"cue":"whistle","silent":true,"hold":6.6,"clips":[{"src":"entente","mark":"charge","off":0,"w":1.2},{"src":"entente","mark":"guns","off":0,"w":0.65},{"src":"entente","mark":"cavalry","off":0.3,"w":1.1},{"src":"conquest","mark":"advance","off":1.5,"w":0.7}]},
+ {"cue":"whistle","silent":true,"hold":6.6,"clips":[{"src":"entente","mark":"charge","off":0,"w":1.2},{"src":"entente","mark":"guns","off":0,"w":0.65},{"src":"entente","mark":"cavalry","off":1.9,"w":1.1},{"src":"conquest","mark":"advance","off":1.5,"w":0.7}]},
  {"hold":0.9,"clips":[{"src":"entente","mark":"templars","off":0.58,"w":1,"label":"TEMPLARS OF THE MARNE"},{"src":"entente","mark":"landship","off":0.4,"w":1.15,"label":"MARK IV LANDSHIP"}]},
  {"cue":"hit","hold":2.2,"clips":[{"src":"destruction","mark":"wood","off":1.35,"w":1},{"src":"destruction","mark":"church","off":1.3,"w":1.05},{"src":"destruction","mark":"pillbox","off":1.9,"w":1.05}]},
  {"cue":"hit","hold":1.3,"clips":[{"src":"central","mark":"ironhex","off":0.05,"w":1.05,"label":"IRON HEX SQUADS"},{"src":"destruction","mark":"pillbox_held","off":0.3,"w":0.75},{"src":"central","mark":"golem","off":0.35,"w":1.45,"label":"THE PRAGUE GOLEM"}]},
