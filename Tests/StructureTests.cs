@@ -65,6 +65,15 @@ public class StructureTests
         Assert.InRange(men.AliveModels, 1, before * 2 / 3);
         Assert.False(men.IsInTrench);
         Assert.Equal(CoverState.Crater, sim.EvaluateCoverFor(men)); // rubble
+
+        // The survivors dig themselves out before they can move again.
+        Assert.True(men.BuriedTimer > 0f);
+        var spot = men.Position;
+        sim.IssueMove(men.Id, new Vec2(spot.X, spot.Z + 12f));
+        for (int i = 0; i < 60; i++) sim.StepFixed(0.05f);
+        Assert.Equal(spot, men.Position);
+        for (int i = 0; i < 60; i++) sim.StepFixed(0.05f);
+        Assert.Equal(0f, men.BuriedTimer);
     }
 
     [Fact]

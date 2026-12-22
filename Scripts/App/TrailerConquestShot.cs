@@ -12,7 +12,6 @@ namespace OverTheVeil.App;
 public static class TrailerConquestShot
 {
     private const string ArmyId = "ent_1", CityId = "metz";
-    private const float SimStep = 1f / 30f; // same step as a filmed frame, so skipped time plays out identically
 
     public static async Task RunAsync(GameStateNode game)
     {
@@ -110,7 +109,7 @@ public static class TrailerConquestShot
         var film = TrailerCamera.Attach(battle);
         foreach (var (sector, name) in new[] { (first, "sector1"), (second, "sector2") })
         {
-            await SkipUntilAsync(game, sim, () => sector.CaptureProgress > 0.6f);
+            await SkipUntilAsync(game, battle, () => sector.CaptureProgress > 0.6f);
             film.Cut();
             float turn = 0f;
             void Orbit() => film.Follow(new Vector2(sector.Position.X, sector.Position.Z), 2f, 18f, 8.5f, 200f - (turn += 0.06f), 38f);
@@ -121,16 +120,17 @@ public static class TrailerConquestShot
                 await game.WaitFrames(1);
             }
             TrailerShotRunner.Mark($"{name}_flip");
-            for (int f = 0; f < 60; f++) { Orbit(); await game.WaitFrames(1); }
+            for (int f = 0; f < 120; f++) { Orbit(); await game.WaitFrames(1); }
         }
         GD.Print($"[Trailer] conquest: finished={sim.IsFinished} winner={sim.Winner} reason={sim.WinReason} time={sim.ElapsedTime:0}s");
     }
 
-    private static async Task SkipUntilAsync(GameStateNode game, BattleSim sim, Func<bool> ready)
+    private static async Task SkipUntilAsync(GameStateNode game, BattleScreen battle, Func<bool> ready)
     {
+        var sim = battle.GetSim();
         while (!sim.IsFinished && !ready())
         {
-            for (int i = 0; i < 20 && !sim.IsFinished && !ready(); i++) sim.Step(SimStep);
+            for (int i = 0; i < 20 && !sim.IsFinished && !ready(); i++) battle.Tick();
             await game.WaitFrames(1);
         }
     }

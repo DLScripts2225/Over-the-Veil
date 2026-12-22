@@ -180,6 +180,7 @@ public sealed partial class BattleSim
             s.HexSurgeTimer = Math.Max(0f, s.HexSurgeTimer - dt);
             s.CorrodedTimer = Math.Max(0f, s.CorrodedTimer - dt);
             s.BlindedTimer = Math.Max(0f, s.BlindedTimer - dt);
+            s.BuriedTimer = Math.Max(0f, s.BuriedTimer - dt);
         }
 
         for (int i = ActiveSpells.Count - 1; i >= 0; i--)

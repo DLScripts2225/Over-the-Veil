@@ -300,15 +300,18 @@ public partial class BattleScreen : Node3D
     private float _hudTimer;
     private void TogglePause() => _sim.IsPaused = !_sim.IsPaused;
 
+    /// <summary>One simulation tick together with the soldiers drawn for it. Skipping ahead must use this too, or the men lag behind.</summary>
+    public void Tick()
+    {
+        _sim.StepFixed(BattleClock.FixedTick);
+        _soldierMotion.Tick(_sim);
+    }
+
     public override void _Process(double delta)
     {
         float dt = (float)delta;
         int ticks = _clock.Advance(dt, _sim.SpeedMultiplier, out float simDt);
-        for (int i = 0; i < ticks; i++)
-        {
-            _sim.StepFixed(BattleClock.FixedTick);
-            _soldierMotion.Tick(_sim);
-        }
+        for (int i = 0; i < ticks; i++) Tick();
 
         float vfxScale = _sim.IsFinished ? 0f : _sim.SpeedMultiplier;
         _lightPool.TimeScale = vfxScale;

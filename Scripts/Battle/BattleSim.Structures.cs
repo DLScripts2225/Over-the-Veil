@@ -24,6 +24,8 @@ public sealed class BattleStructure
 public sealed partial class BattleSim
 {
     private const float WallShelter = 2.5f, RubbleReach = 0.8f;
+    /// <summary>How long the few survivors of a collapsed pillbox need to dig themselves out.</summary>
+    public const float DigOutSeconds = 5f;
 
     public IReadOnlyList<BattleStructure> Structures { get; private set; } = Array.Empty<BattleStructure>();
     /// <summary>Raised when a structure reaches a worse stage.</summary>
@@ -101,9 +103,16 @@ public sealed partial class BattleSim
 
     private void HurtGarrison(SquadState men, StructureStage stage)
     {
-        float share = stage switch { StructureStage.Breached => 0.12f, StructureStage.Collapsed => 0.45f, _ => 0f };
+        float share = stage switch { StructureStage.Breached => 0.12f, StructureStage.Collapsed => 0.70f, _ => 0f };
         if (share <= 0f) return;
         OnModelsLost(men, men.ApplyDamage(men.TotalHp * share));
         if (men.HexSurgeTimer <= 0f) men.Suppression = Math.Min(100f, men.Suppression + share * 100f);
+        if (stage != StructureStage.Collapsed || !men.IsAlive) return;
+        // Whoever is left crawls out at the back, stunned.
+        var box = PillboxOf(men)!.Def;
+        men.BuriedTimer = DigOutSeconds;
+        men.Position = men.PrevPosition = box.ToWorld(0f, -box.Depth * 0.5f - 0.7f);
+        men.FireFlashTimer = 0f;
+        men.HaltedSeconds = 60f; // they stay on their bellies
     }
 }

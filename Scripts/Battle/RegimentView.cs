@@ -601,14 +601,14 @@ public partial class RegimentView : Node3D
             ref readonly var sol = ref _soldiers.Locomotion.Soldiers[idx];
             if (sol.Alive) continue;
             float wy = sol.HasInitializedY ? sol.VisualY : TerrainTextures.SampleHeight(sol.WorldX, sol.WorldZ);
-            _fallen[idx] = true;
+            _fallen[idx] = Squad.BuriedTimer <= 0f; // the dead of a collapsed pillbox lie under it
             _fallAnim[idx] = _isSkinned ? SkinnedSoldiers.FallStart(sol.DownWeight) : 0f;
             _fallenSettled[idx] = false;
             _hiddenWritten[idx] = false;
             _fallenPos[idx] = new Vector3(sol.WorldX, wy, sol.WorldZ);
             _fallenYaw[idx] = sol.Heading;
             if (_isMounted) _fallenPos[idx] = _soldierWorldPos[idx];
-            _onCasualty?.Invoke(new Vector3(sol.WorldX, wy + 0.55f, sol.WorldZ));
+            if (_fallen[idx]) _onCasualty?.Invoke(new Vector3(sol.WorldX, wy + 0.55f, sol.WorldZ));
             if (_shadowStart >= 0 && _shadowVisible[idx])
             {
                 _shadowPool?.HideShadow(_shadowStart + idx);
@@ -632,7 +632,8 @@ public partial class RegimentView : Node3D
             int v = _soldierVariant[i];
             int instIdx = _variantInstanceIdx[i];
 
-            if (sol.Alive)
+            bool buried = sol.Alive && !_soldiers.IsInSight(i);
+            if (sol.Alive && !buried)
             {
                 _hiddenWritten[i] = false;
                 var pose = _soldiers.PoseOf(i, alpha);
@@ -674,7 +675,7 @@ public partial class RegimentView : Node3D
                     _attachments[i].GlobalTransform = new Transform3D(xf.Basis.Orthonormalized(), xf * UnitAttachments.LocalOffset(Squad.Def));
                 }
             }
-            else if (_fallen[i])
+            else if (_fallen[i] && !buried)
             {
                 Transform3D xf;
                 if (_fallenSettled[i])
@@ -704,6 +705,11 @@ public partial class RegimentView : Node3D
                 _variants[v].SetInstanceTransform(instIdx, new Transform3D(Basis.FromScale(Vector3.Zero), Vector3.Zero));
                 _variants[v].SetInstanceCustomData(instIdx, new Color(0f, 0f, 0f, 0f));
                 if (i < _attachments.Count) _attachments[i].Visible = false;
+                if (_shadowStart >= 0 && _shadowVisible[i])
+                {
+                    _shadowPool?.HideShadow(_shadowStart + i);
+                    _shadowVisible[i] = false;
+                }
                 _hiddenWritten[i] = true;
             }
         }

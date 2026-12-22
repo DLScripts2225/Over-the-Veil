@@ -79,12 +79,16 @@ public sealed class SquadSoldiers
 
         bool moving = Squad.CurrentSpeed > 0.15f && !Squad.IsInTrench;
         bool crouched = Squad.CurrentCover != CoverState.Open || (Squad.Suppression >= 45f && !Squad.Def.Has(UnitTrait.Unbreakable));
-        Locomotion.Posture = !Squad.IsGoneToGround ? GroundPosture.Standing
+        Locomotion.Posture = Squad.BuriedTimer > 0f ? GroundPosture.AllProne
+            : !Squad.IsGoneToGround ? GroundPosture.Standing
             : Squad.Stance == UnitStance.DugIn || Squad.IsPinned ? GroundPosture.AllProne : GroundPosture.Mixed;
         bool aiming = Squad.FireFlashTimer > 0f && !Squad.LastFireWasMelee;
         float maxSpeed = MathF.Max(1.8f, MathF.Max(Squad.Def.Speed, Squad.CurrentSpeed) * 1.35f);
         Locomotion.Step(BattleClock.FixedTick, maxSpeed, moving, crouched, aiming, grid, _height);
     }
+
+    /// <summary>False while this man is still under a collapsed pillbox. They come out one by one.</summary>
+    public bool IsInSight(int i) => Squad.BuriedTimer <= FormationLayout.Hash01(_seed, i, 13) * BattleSim.DigOutSeconds * 0.5f;
 
     public DrawnSoldier PoseOf(int i, float alpha)
     {
@@ -103,6 +107,7 @@ public sealed class SquadSoldiers
     {
         Locomotion.Trail = null;
         Locomotion.PackedTight = false;
+        if (Squad.BuriedTimer > 0f) return; // under the rubble, where the roof caught them
         if (Squad.IsInTrench && sim.Trenches.Find(t => t.Id == Squad.GarrisonTrenchId) is { } segment)
         {
             bool fresh = _trenchSlots is null || _trenchId != segment.Id;

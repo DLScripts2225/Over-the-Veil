@@ -155,6 +155,8 @@ public sealed class SquadState
     public float HexSurgeTimer { get; set; }
     public float CorrodedTimer { get; set; }
     public float BlindedTimer { get; set; }
+    /// <summary>Counts down while the survivors of a collapsed pillbox dig themselves out: no moving, no firing.</summary>
+    public float BuriedTimer { get; set; }
     public int HeMortarAmmo { get; set; }
     public int SmokeMortarAmmo { get; set; }
     public float MortarCooldown { get; set; }

@@ -93,7 +93,7 @@ public sealed partial class BattleSim
     {
         foreach (var atk in Squads)
         {
-            if (!atk.IsCombatEffective) continue;
+            if (!atk.IsCombatEffective || atk.BuriedTimer > 0f) continue;
             var target = (atk.TargetSquadId is not null ? GetSquad(atk.TargetSquadId) : null) ?? FindNearestEnemy(atk);
             if (target is not null && atk.Def.HasRanged && !atk.Def.Has(UnitTrait.Artillery)
                 && (!target.IsAlive || atk.Position.DistanceTo(target.Position) > atk.Def.Range))

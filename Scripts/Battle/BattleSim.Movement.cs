@@ -20,6 +20,13 @@ public sealed partial class BattleSim
                 continue;
             }
 
+            if (s.BuriedTimer > 0f)
+            {
+                s.CurrentSpeed = 0f;
+                s.Velocity = default;
+                continue;
+            }
+
             if (s.IsRouted)
             {
                 SlotPlanner.Release(s.Id);
