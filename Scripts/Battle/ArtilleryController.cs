@@ -27,6 +27,7 @@ public partial class ArtilleryController : Node3D
     private Decal _reticleRing = null!;
     private Label3D _tooCloseLabel = null!;
     private Node3D _corridorRoot = null!;
+    private Node3D _telegraphRoot = null!;
     private Node3D _smokeRoot = null!;
     private Node3D _supplyRoot = null!;
     private readonly List<(Node3D Group, StandardMaterial3D Mat, float BaseAlpha, Vec2 Center, float Remaining, float Max)> _smokeVisuals = new();
@@ -71,7 +72,9 @@ public partial class ArtilleryController : Node3D
         _corridorRoot = new Node3D { Name = "BarrageCorridor" };
         _smokeRoot = new Node3D { Name = "SmokeClouds" };
         _supplyRoot = new Node3D { Name = "AmmoDepotsAndCrews" };
+        _telegraphRoot = new Node3D { Name = "ImpactWarnings" }; // apart from the corridor preview, which is cleared on firing
         AddChild(_corridorRoot);
+        AddChild(_telegraphRoot);
         AddChild(_smokeRoot);
         AddChild(_supplyRoot);
 
@@ -201,7 +204,10 @@ public partial class ArtilleryController : Node3D
         bool tooClose = dist < spec.MinRange;
         bool inRange = !tooClose && dist <= spec.MaxRange;
         float gy = TerrainTextures.SampleHeight(hit.Value.X, hit.Value.Z);
-        _reticleRing.Size = new Vector3(spec.DispersionRadius * 2f, 6f, spec.DispersionRadius * 2f);
+        bool smoke = ArmedMode == ArtilleryFireMode.SmokeBarrage
+            || (ArmedMode == ArtilleryFireMode.PointBombardment && _sim.Artillery.GetLoadedOrdnance(sq.Id) == ArtilleryOrdnance.Smoke);
+        float rangingError = _sim.Artillery.RangingErrorFor(sq, _draggingCorridor ? _corridorStart : hit.Value);
+        FitToPattern(_reticleRing, sq, hit.Value, rangingError, smoke);
         _reticleRing.Position = new Vector3(hit.Value.X, gy + 0.15f, hit.Value.Z);
         _reticleRing.Visible = true;
         _tooCloseLabel.Visible = tooClose;
@@ -210,13 +216,34 @@ public partial class ArtilleryController : Node3D
 
         _reticleRing.Modulate = tooClose
             ? new Color(1.0f, 0.18f, 0.14f, 0.92f)
-            : (inRange ? new Color(1.0f, 0.62f, 0.26f, 0.86f) : new Color(0.55f, 0.55f, 0.55f, 0.45f));
+            : (inRange ? AimAmber.Lerp(AimBrass, smoke ? 0f : 1f - rangingError) : new Color(0.55f, 0.55f, 0.55f, 0.45f));
 
         if (_draggingCorridor)
         {
             _corridorEnd = hit.Value;
             UpdateCorridorPreview();
         }
+    }
+
+    // Amber while ranging, brass once zeroed in.
+    private static readonly Color AimAmber = new(1.0f, 0.54f, 0.18f, 0.86f);
+    private static readonly Color AimBrass = new(0.94f, 0.80f, 0.42f, 0.92f);
+
+    private const float PatternDecalHeight = 16f; // tall enough for a wide ring to cross trenches and ridges
+
+    /// <summary>Sizes and turns a ring to the area the shells (or the smoke cloud) will really cover.</summary>
+    private void FitToPattern(Decal ring, SquadState battery, Vec2 aim, float rangingError, bool smoke)
+    {
+        if (smoke)
+        {
+            float d = ArtillerySystem.SmokeRadiusFor(ArtillerySystem.SpecFor(battery.Def)) * 2f;
+            ring.Size = new Vector3(d, PatternDecalHeight, d);
+            ring.Rotation = Vector3.Zero;
+            return;
+        }
+        var spread = _sim.Artillery.SpreadFor(battery, aim, rangingError);
+        ring.Size = new Vector3(spread.AcrossRange * 2f, PatternDecalHeight, spread.AlongRange * 2f);
+        ring.Rotation = new Vector3(0f, MathF.Atan2(spread.Axis.X, spread.Axis.Z), 0f);
     }
 
     private void UpdateRangeArc()
@@ -250,7 +277,10 @@ public partial class ArtilleryController : Node3D
     {
         ClearCorridorPreview();
         float dist = _corridorStart.DistanceTo(_corridorEnd);
-        if (dist < 0.5f) return;
+        if (dist < 0.5f || SelectedBatteryId is null) return;
+        var sq = _sim.GetSquad(SelectedBatteryId);
+        if (sq is null) return;
+        float rangingError = _sim.Artillery.RangingErrorFor(sq, _corridorStart); // one barrage keeps one ranging error
 
         bool smoke = ArmedMode == ArtilleryFireMode.SmokeBarrage;
         var tint = smoke ? new Color(0.76f, 0.84f, 0.90f, 0.78f) : new Color(1.0f, 0.58f, 0.22f, 0.85f);
@@ -262,7 +292,7 @@ public partial class ArtilleryController : Node3D
             float z = Mathf.Lerp(_corridorStart.Z, _corridorEnd.Z, t);
             float y = TerrainTextures.SampleHeight(x, z);
             var d = MakeGroundDecal(tint, 0.6f);
-            d.Size = new Vector3(6.0f, 6f, 6.0f);
+            FitToPattern(d, sq, new Vec2(x, z), rangingError, smoke);
             d.Position = new Vector3(x, y + 0.15f, z);
             d.Visible = true;
             _corridorRoot.AddChild(d);
@@ -392,7 +422,7 @@ public partial class ArtilleryController : Node3D
         ring.Size = new Vector3(radius * 2f, 5f, radius * 2f);
         ring.Position = new Vector3(pos.X, gy, pos.Z);
         ring.Visible = true;
-        _corridorRoot.AddChild(ring);
+        _telegraphRoot.AddChild(ring);
         _telegraphRings.Add((ring, flightTime, Math.Max(0.1f, flightTime)));
     }
 

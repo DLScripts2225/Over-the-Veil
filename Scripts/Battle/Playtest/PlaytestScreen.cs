@@ -11,6 +11,7 @@ namespace OverTheVeil.Battle.Playtest;
 ///   --attacker=a|b|both        which side attacks (default a)
 ///   --maps=varied|fixed        varied generates a seeded map per run (default fixed)
 ///   --terrain=plains|forest|river|hills|mountain  --fort=0..2  --munitions=N
+///   --year=1914..1918          war year, sets artillery accuracy (default 1914)
 ///   --match-power=R            trim men so attacker/defender power = R
 ///   --suite=balance            run all seven balance pairs
 ///   --matrix                   every strategy vs every strategy (uses --runs per cell)
@@ -38,7 +39,8 @@ public partial class PlaytestScreen : Node
                 Get(args, "terrain", "plains").ToLowerInvariant(),
                 int.Parse(Get(args, "fort", "0")),
                 int.Parse(Get(args, "munitions", "120")),
-                args.TryGetValue("match-power", out var mp) ? float.Parse(mp, inv) : null);
+                args.TryGetValue("match-power", out var mp) ? float.Parse(mp, inv) : null,
+                int.Parse(Get(args, "year", "1914")));
             bool isBalanceSuite = string.Equals(Get(args, "suite", ""), "balance", StringComparison.OrdinalIgnoreCase);
             if (!isBalanceSuite)
             {

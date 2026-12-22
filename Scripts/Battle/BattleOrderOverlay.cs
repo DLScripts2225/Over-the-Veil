@@ -17,6 +17,7 @@ public partial class BattleOrderOverlay : Node3D
     private MultiMeshInstance3D _atkRings = null!;
     private MultiMeshInstance3D _heRings = null!;
     private MultiMeshInstance3D _smokeRings = null!;
+    private MultiMeshInstance3D _artilleryRings = null!;
 
     public override void _Ready()
     {
@@ -32,6 +33,10 @@ public partial class BattleOrderOverlay : Node3D
         _atkRings = CreatePool("AtkRings", reticle, MakeReticleMat(new Color(0.98f, 0.42f, 0.24f, 0.86f)));
         _heRings = CreatePool("HeRings", reticle, MakeReticleMat(new Color(1.0f, 0.62f, 0.22f, 0.88f)));
         _smokeRings = CreatePool("SmokeRings", reticle, MakeReticleMat(new Color(0.76f, 0.84f, 0.90f, 0.80f)));
+
+        var artilleryMat = MakeReticleMat(new Color(1.0f, 0.62f, 0.22f, 0.88f));
+        artilleryMat.NoDepthTest = true; // these flat rings are wide enough to sink into uneven ground
+        _artilleryRings = CreatePool("ArtilleryRings", reticle, artilleryMat);
     }
 
     private MultiMeshInstance3D CreatePool(string name, Mesh mesh, Material mat)
@@ -77,7 +82,7 @@ public partial class BattleOrderOverlay : Node3D
 
     public void Sync(BattleSim sim, Alliance playerSide, IReadOnlySet<string> selectedIds)
     {
-        int ml = 0, mr = 0, al = 0, ar = 0, hr = 0, sr = 0;
+        int ml = 0, mr = 0, al = 0, ar = 0, hr = 0, sr = 0, gr = 0;
 
         foreach (var sq in sim.Squads)
         {
@@ -117,12 +122,46 @@ public partial class BattleOrderOverlay : Node3D
             }
         }
 
+        foreach (var q in sim.Artillery.QueuedOrders)
+        {
+            if (sim.GetSquad(q.BatterySquadId) is not { } gun || gun.Side != playerSide) continue;
+            SetArtilleryRings(sim, gun, q, ref gr, ref sr);
+        }
+
         _moveLines.Multimesh.VisibleInstanceCount = ml;
         _moveRings.Multimesh.VisibleInstanceCount = mr;
         _atkLines.Multimesh.VisibleInstanceCount = al;
         _atkRings.Multimesh.VisibleInstanceCount = ar;
         _heRings.Multimesh.VisibleInstanceCount = hr;
         _smokeRings.Multimesh.VisibleInstanceCount = sr;
+        _artilleryRings.Multimesh.VisibleInstanceCount = gr;
+    }
+
+    /// <summary>Fire orders given while paused: one ring per lift, matching the real shell pattern or smoke cloud.</summary>
+    private void SetArtilleryRings(BattleSim sim, SquadState gun, PendingArtilleryOrder q, ref int gr, ref int sr)
+    {
+        bool point = q.Mode == ArtilleryFireMode.PointBombardment;
+        bool smoke = q.Mode == ArtilleryFireMode.SmokeBarrage
+            || (point && sim.Artillery.GetLoadedOrdnance(gun.Id) == ArtilleryOrdnance.Smoke);
+        float rangingError = sim.Artillery.RangingErrorFor(gun, q.StartPos);
+        int lifts = point ? 1 : 5;
+        for (int i = 0; i < lifts; i++)
+        {
+            var center = q.StartPos + (q.EndPos - q.StartPos) * (lifts == 1 ? 0f : i / (lifts - 1f));
+            if (smoke)
+                SetRing(_smokeRings.Multimesh, ref sr, center, ArtillerySystem.SmokeRadiusFor(ArtillerySystem.SpecFor(gun.Def)));
+            else
+                SetEllipse(_artilleryRings.Multimesh, ref gr, center, sim.Artillery.SpreadFor(gun, center, rangingError));
+        }
+    }
+
+    private static void SetEllipse(MultiMesh mm, ref int idx, Vec2 pos, ShellSpread spread)
+    {
+        if (idx >= MaxEntries) return;
+        float y = TerrainTextures.SampleHeight(pos.X, pos.Z) + 0.12f;
+        var basis = new Basis(Vector3.Up, MathF.Atan2(spread.Axis.X, spread.Axis.Z))
+            * Basis.FromScale(new Vector3(spread.AcrossRange, 1f, spread.AlongRange));
+        mm.SetInstanceTransform(idx++, new Transform3D(basis, new Vector3(pos.X, y, pos.Z)));
     }
 
     private static void SetLine(MultiMesh mm, ref int idx, Vec2 from, Vec2 to, float width)

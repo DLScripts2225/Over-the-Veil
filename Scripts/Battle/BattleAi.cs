@@ -393,14 +393,16 @@ public static class BattleAi
                 {
                     if (e.IsInTrench) bonus += 20f;
                 }
+                if (sim.Artillery.SalvosOnTarget(s, e.Position) > 0) bonus += 15f; // keep zeroing in on a ranged target
                 return bonus;
             })
             .FirstOrDefault();
 
         if (artTarget is null) return;
+        var spread = sim.Artillery.SpreadFor(s, artTarget.Position);
         bool friendlyNearTarget = sim.Squads.Any(f =>
             f.Side == aiSide && f.IsCombatEffective &&
-            f.Position.DistanceTo(artTarget.Position) <= spec.DispersionRadius + spec.ExplosionRadius);
+            spread.Covers(artTarget.Position, f.Position, spec.ExplosionRadius, ArtillerySystem.AiDangerScale));
         if (friendlyNearTarget) return;
 
         var mode = artTarget.IsInTrench && sim.Artillery.GetMunitions(aiSide) >= spec.MunitionsPerSalvo * 2

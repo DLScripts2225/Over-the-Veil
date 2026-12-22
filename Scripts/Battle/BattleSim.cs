@@ -81,7 +81,7 @@ public sealed partial class BattleSim
         Setup = setup;
         Rules = setup.Rules ?? new BattleRulesConfig();
         if (startPaused) SpeedMultiplier = 0f;
-        Artillery = new ArtillerySystem(setup.AttackerMunitions, setup.DefenderMunitions, setup.AttackerAlliance, setup.DefenderAlliance);
+        Artillery = new ArtillerySystem(setup.AttackerMunitions, setup.DefenderMunitions, setup.AttackerAlliance, setup.DefenderAlliance, setup.WarYear);
         if (setup.AttackerAetherBonus > 0f) Aether.Add(setup.AttackerAlliance, setup.AttackerAetherBonus);
         if (setup.DefenderAetherBonus > 0f) Aether.Add(setup.DefenderAlliance, setup.DefenderAetherBonus);
         BuildLayout();

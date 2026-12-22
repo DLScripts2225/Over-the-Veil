@@ -36,6 +36,10 @@ public sealed record BattleRulesConfig(
     float TerrainBonusScale = 2.5f,
     float HeavyShellTrenchDamage = 0.25f,
     float LightShellTrenchDamage = 0.10f,
+    // Shells landing just outside their splash radius suppress without damage; shares of the shell's suppression
+    float NearMissRadiusScale = 1.8f,
+    float NearMissInnerSuppression = 0.40f,
+    float NearMissOuterSuppression = 0.15f,
     float GarrisonTurnRate = 0.8f,
     // Spells
     float DreadTollBurst = 14f,

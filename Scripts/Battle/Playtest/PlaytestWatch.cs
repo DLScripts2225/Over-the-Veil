@@ -27,7 +27,8 @@ public static class PlaytestWatch
             AttackerMunitions: cfg.Munitions,
             DefenderMunitions: cfg.Munitions,
             DefenderFortLevel: cfg.FortLevel,
-            BattleSeed: battleSeed);
+            BattleSeed: battleSeed,
+            WarYear: cfg.WarYear);
     }
 
     public static void Attach(BattleSim sim)

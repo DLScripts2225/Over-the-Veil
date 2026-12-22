@@ -19,6 +19,10 @@ public sealed class BatteryRuntimeState
     public int SalvosRemaining { get; set; } = 1;
     public float ReloadProgress { get; set; } = 1f;
     public float UnloadDuration { get; set; }
+    // Ranging memory: HE salvos already fired at RegisteredAim from RegisteredGunPos.
+    public int SalvosOnTarget { get; set; }
+    public Vec2 RegisteredAim { get; set; }
+    public Vec2 RegisteredGunPos { get; set; }
 
     public BatteryRuntimeState(string squadId, Alliance side, float unloadDuration)
     {
@@ -63,7 +67,10 @@ public sealed record ArtilleryBatterySpec(
     float ExplosionRadius,
     float Damage,
     float Suppression,
-    bool CanDestroyTrench);
+    bool CanDestroyTrench,
+    float RangeStretch = 1.4f,  // shell pattern depth along the line of fire
+    float WidthStretch = 0.85f, // shell pattern width across it
+    float BracketRate = 1f);    // how fast the crew zeroes in
 
 public sealed class ActiveBarrage
 {
@@ -76,6 +83,7 @@ public sealed class ActiveBarrage
     public int TotalLifts { get; }
     public int CurrentLift { get; set; }
     public float LiftTimer { get; set; }
+    public float RangingError { get; init; } // fixed for the whole barrage
     public bool IsFinished => CurrentLift >= TotalLifts;
 
     public ActiveBarrage(
@@ -145,6 +153,8 @@ public sealed class ArtillerySystem
 {
     public const float LiftIntervalSeconds = 2.4f;
     public const float SmokeDurationSeconds = 16.0f;
+    public const float SmokeRadiusScale = 1.15f;
+    public const float AiDangerScale = 0.75f; // the AI accepts a small risk at the edge of a wide pattern
 
     private readonly Dictionary<Alliance, int> _munitions = new();
     private readonly Dictionary<string, float> _reloadTimers = new();
@@ -164,8 +174,11 @@ public sealed class ArtillerySystem
     public event Action<string>? BatteryReloaded;
     public event Action<ArtillerySupplyCrew>? SupplyCrewDispatched;
 
-    public ArtillerySystem(int attackerMunitions, int defenderMunitions, Alliance attacker, Alliance defender)
+    public ArtilleryEra Era { get; }
+
+    public ArtillerySystem(int attackerMunitions, int defenderMunitions, Alliance attacker, Alliance defender, int warYear = WarCalendar.StartYear)
     {
+        Era = ArtilleryDispersion.EraFor(warYear);
         _munitions[attacker] = Math.Max(0, attackerMunitions);
         _munitions[defender] = Math.Max(0, defenderMunitions);
     }
@@ -223,10 +236,42 @@ public sealed class ArtillerySystem
     public static ArtilleryBatterySpec SpecFor(UnitDefinition def)
     {
         if (def.Id == "ah_skoda" || def.Has(UnitTrait.FortressBreaker))
-            return new("Heavy Howitzer", 115f, 18f, 6.2f, 6.5f, 15, 4, 6.0f, 165f, 52f, true);
+            return new("Heavy Howitzer", 115f, 18f, 6.2f, 6.5f, 15, 4, 6.0f, 165f, 52f, true, BracketRate: 0.7f);
         if (def.Id == "de_minenwerfer" || def.Has(UnitTrait.HighArcBombard))
-            return new("Trench Mortar", 78f, 14f, 5.0f, 4.8f, 14, 4, 3.8f, 115f, 45f, true);
-        return new("Light Field Gun", 98f, 16f, 4.4f, 3.6f, 10, 5, 3.8f, 120f, 42f, false);
+            return new("Trench Mortar", 78f, 14f, 5.0f, 4.8f, 14, 4, 3.8f, 115f, 45f, true, RangeStretch: 1.2f);
+        return new("Light Field Gun", 98f, 16f, 4.4f, 3.6f, 10, 5, 3.8f, 120f, 42f, false, BracketRate: 2f);
+    }
+
+    public static float SmokeRadiusFor(ArtilleryBatterySpec spec) => spec.DispersionRadius * SmokeRadiusScale;
+
+    /// <summary>HE salvos this battery has already fired at this spot; 0 for a new target or after moving the guns.</summary>
+    public int SalvosOnTarget(SquadState battery, Vec2 aim) =>
+        _batteryStates.TryGetValue(battery.Id, out var st) && st.SalvosOnTarget > 0
+            && st.RegisteredAim.DistanceTo(aim) <= ArtilleryDispersion.SameTargetRadius
+            && st.RegisteredGunPos.DistanceTo(battery.Position) <= ArtilleryDispersion.BatteryMoveTolerance
+            ? st.SalvosOnTarget : 0;
+
+    /// <summary>1 on a new target, 0 once zeroed in.</summary>
+    public float RangingErrorFor(SquadState battery, Vec2 aim) =>
+        ArtilleryDispersion.RangingError(SpecFor(battery.Def), Era, SalvosOnTarget(battery, aim));
+
+    /// <summary>Shell pattern of the next HE salvo. The aiming reticle uses this too, so it always matches the real scatter.</summary>
+    public ShellSpread SpreadFor(SquadState battery, Vec2 aim) => SpreadFor(battery, aim, RangingErrorFor(battery, aim));
+
+    /// <summary>As above with a fixed ranging error, for the later lifts of one barrage.</summary>
+    public ShellSpread SpreadFor(SquadState battery, Vec2 aim, float rangingError) =>
+        ArtilleryDispersion.SpreadFor(SpecFor(battery.Def), Era, rangingError, battery.Position, aim);
+
+    private void RegisterSalvo(SquadState battery, BatteryRuntimeState state, Vec2 aim)
+    {
+        int previous = SalvosOnTarget(battery, aim);
+        if (previous == 0)
+        {
+            // Keep the first aim point, so small corrections cannot walk the registration across the map.
+            state.RegisteredAim = aim;
+            state.RegisteredGunPos = battery.Position;
+        }
+        state.SalvosOnTarget = previous + 1;
     }
 
     public bool TryOrderFire(
@@ -295,7 +340,9 @@ public sealed class ArtillerySystem
         var barrage = new ActiveBarrage(sq.Id, sq.Side, effectiveMode, startPos, endPos, spec, lifts)
         {
             LiftTimer = 0f,
+            RangingError = RangingErrorFor(sq, startPos),
         };
+        if (effectiveMode != ArtilleryFireMode.SmokeBarrage) RegisterSalvo(sq, state, startPos);
         ActiveBarrages.Add(barrage);
         FireLift(sim, sq, barrage);
         barrage.CurrentLift++;
@@ -487,19 +534,18 @@ public sealed class ArtillerySystem
 
         if (isSmoke)
         {
-            var cloud = new SmokeCloud(center, b.Spec.DispersionRadius * 1.15f, SmokeDurationSeconds, b.Side);
+            var cloud = new SmokeCloud(center, SmokeRadiusFor(b.Spec), SmokeDurationSeconds, b.Side);
             SmokeClouds.Add(cloud);
             SmokeDeployed?.Invoke(center, cloud.Radius, SmokeDurationSeconds);
         }
 
         int shells = b.Mode == ArtilleryFireMode.PointBombardment ? b.Spec.ShellCount : Math.Max(2, b.Spec.ShellCount - 1);
+        var spread = isSmoke
+            ? new ShellSpread(b.Spec.DispersionRadius, b.Spec.DispersionRadius, new Vec2(0f, 1f))
+            : SpreadFor(battery, center, b.RangingError);
         for (int s = 0; s < shells; s++)
         {
-            float ang = (float)(_rng.NextDouble() * Math.PI * 2.0);
-            float rad = (float)Math.Sqrt(_rng.NextDouble()) * b.Spec.DispersionRadius;
-            var impact = new Vec2(
-                center.X + MathF.Cos(ang) * rad,
-                center.Z + MathF.Sin(ang) * rad);
+            var impact = center + spread.Sample(_rng.NextDouble(), _rng.NextDouble());
 
             float dist = battery.Position.DistanceTo(impact);
             float flightTime = Math.Clamp(0.95f + dist * 0.008f, 1.05f, 1.55f);
@@ -521,10 +567,16 @@ public sealed class ArtillerySystem
         {
             if (!sq.IsAlive) continue;
             float d = sq.Position.DistanceTo(p.ImpactPos);
-            if (d > p.Spec.ExplosionRadius) continue;
+            if (d > p.Spec.ExplosionRadius * sim.Rules.NearMissRadiusScale) continue;
+
+            var cover = sim.EvaluateCoverFor(sq);
+            if (d > p.Spec.ExplosionRadius)
+            {
+                ApplyNearMiss(sim, sq, p.Spec, d, cover);
+                continue;
+            }
 
             float falloff = 1f - 0.55f * (d / p.Spec.ExplosionRadius);
-            var cover = sim.EvaluateCoverFor(sq);
             bool directHit = d < p.Spec.ExplosionRadius * 0.25f;
             var (dmgMult, supMult) = BattleSim.ArtilleryCoverMultipliers(cover, directHit, sim.Rules);
             int lost = sq.ApplyDamage(p.Spec.Damage * falloff * dmgMult);
@@ -538,6 +590,18 @@ public sealed class ArtillerySystem
             else if (sq.IsInTrench && d < p.Spec.ExplosionRadius * 0.7f)
                 sim.DamageTrench(sq.GarrisonTrenchId, p.Spec.CanDestroyTrench ? sim.Rules.HeavyShellTrenchDamage : sim.Rules.LightShellTrenchDamage);
         }
+    }
+
+    /// <summary>A shell landing just outside its splash radius hurts nobody but still keeps heads down.</summary>
+    private static void ApplyNearMiss(BattleSim sim, SquadState sq, ArtilleryBatterySpec spec, float distance, CoverState cover)
+    {
+        if (sq.HexSurgeTimer > 0f) return;
+        var rules = sim.Rules;
+        float ringWidth = Math.Max(0.01f, spec.ExplosionRadius * (rules.NearMissRadiusScale - 1f));
+        float t = Math.Clamp((distance - spec.ExplosionRadius) / ringWidth, 0f, 1f);
+        float strength = rules.NearMissInnerSuppression + (rules.NearMissOuterSuppression - rules.NearMissInnerSuppression) * t;
+        var (_, supMult) = BattleSim.ArtilleryCoverMultipliers(cover, directHit: false, rules);
+        sq.Suppression = Math.Min(100f, sq.Suppression + spec.Suppression * strength * supMult);
     }
 
     public void SpawnSmokeCloud(Vec2 center, float radius, float duration, Alliance? owner = null)
@@ -561,9 +625,10 @@ public sealed class ArtillerySystem
         foreach (var b in ActiveBarrages)
         {
             if (b.Mode == ArtilleryFireMode.SmokeBarrage) continue;
+            if (sim.GetSquad(b.BatterySquadId) is not { } battery) continue;
             var center = b.CurrentTargetCenter();
-            float dangerR = b.Spec.DispersionRadius + b.Spec.ExplosionRadius;
-            if (sim.Squads.Any(s => s.Side == side && s.IsCombatEffective && s.Position.DistanceTo(center) <= dangerR))
+            var spread = SpreadFor(battery, center, b.RangingError);
+            if (sim.Squads.Any(s => s.Side == side && s.IsCombatEffective && spread.Covers(center, s.Position, b.Spec.ExplosionRadius)))
                 return true;
         }
         foreach (var p in PendingImpacts)

@@ -233,6 +233,6 @@ public partial class BattleScreen
         if (sq is null) return "";
         var spec = ArtillerySystem.SpecFor(sq.Def);
         string ord = _sim.Artillery.GetLoadedOrdnance(batteryId) == ArtilleryOrdnance.Smoke ? "Smoke" : "Explosive (HE)";
-        return $"{spec.BatteryClass} [{ord}] — Range {spec.MinRange:0}–{spec.MaxRange:0}m. L-Click to aim, R-Click to switch HE/Smoke.";
+        return $"{spec.BatteryClass} [{ord}] — Range {spec.MinRange:0}–{spec.MaxRange:0}m. L-Click to aim, R-Click to switch HE/Smoke. Repeat salvos on one spot to zero in.";
     }
 }

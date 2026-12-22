@@ -30,6 +30,7 @@
     <Compile Include="..\Scripts\Campaign\CampaignPersistence.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Battle\BattleModels.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\ArtillerySystem.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\ArtilleryDispersion.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\UnitAnimationMap.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattleAi.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\AiSquadDirector.cs" LinkBase="Battle" />

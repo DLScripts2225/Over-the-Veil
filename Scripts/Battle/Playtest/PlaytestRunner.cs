@@ -20,7 +20,8 @@ public sealed record PlaytestConfig(
     string Terrain = "plains",
     int FortLevel = 0,
     int Munitions = 120,
-    float? MatchPower = null);
+    float? MatchPower = null,
+    int WarYear = WarCalendar.StartYear);
 
 public sealed record RegimentResult(string UnitId, int StartModels, int EndModels, bool Routed);
 
@@ -79,7 +80,8 @@ public static class PlaytestRunner
             AttackerMunitions: cfg.Munitions,
             DefenderMunitions: cfg.Munitions,
             DefenderFortLevel: cfg.FortLevel,
-            BattleSeed: battleSeed);
+            BattleSeed: battleSeed,
+            WarYear: cfg.WarYear);
         var sim = new BattleSim(setup);
         var a = new PlaytestCommander(Alliance.Entente, cfg.StrategyA, cfg.SpellsA);
         var b = new PlaytestCommander(Alliance.CentralPowers, cfg.StrategyB, cfg.SpellsB);
@@ -209,7 +211,7 @@ public sealed class BalanceSuiteSummary
         var inv = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
         string mp = c.MatchPower is { } r ? r.ToString("0.##", inv) : "none";
-        sb.AppendLine($"# Balance suite: terrain={c.Terrain}, fort={c.FortLevel}, match-power={mp}, attacker={c.Attacker}, maps={c.MapMode}, runs={c.Runs}, seed={c.Seed}");
+        sb.AppendLine($"# Balance suite: terrain={c.Terrain}, fort={c.FortLevel}, match-power={mp}, attacker={c.Attacker}, maps={c.MapMode}, runs={c.Runs}, seed={c.Seed}, year={c.WarYear}");
         sb.AppendLine();
         sb.AppendLine("| Setting | Battles | Attacker win | Entente atk | Central atk | Gap | Median length | Median 1st rout | Win reasons |");
         sb.AppendLine("|---|---|---|---|---|---|---|---|---|");

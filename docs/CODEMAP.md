@@ -18,7 +18,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Campaign ↔ battle handoff | Core/BattleHandoff | App/SceneRouter |
 | Battle rules | Battle/BattleSim (state, tick) + BattleSim.*.cs parts below, BattleModels | Battle/BattleScreen + BattleScreen.*.cs parts below, UnitController |
 | Battle AI | Battle/**AiSquadDirector** (sector assignments), **BattleAi** (targets, artillery, spells) | |
-| Artillery | Battle/**ArtillerySystem** | Battle/**ArtilleryController** |
+| Artillery | Battle/**ArtillerySystem**, ArtilleryDispersion (accuracy by war year) | Battle/**ArtilleryController** |
 | Routes and spacing | Battle/BattlePathfinder, RouteBarriers, SquadMarch, SquadSlotPlanner, SquadSpacing, SectorSpots | |
 | Individual soldiers | Battle/SquadSoldiers, **SoldierLocomotion**, SoldierGround, FormationLayout | Battle/**RegimentView** |
 | Unit models | Battle/SoldierGear | Battle/UnitMeshBuilder, SoldierMeshBuilder, AetherUnitBuilder, MarkIvTankVisuals, GolemRig, HeavyUnitMotion, UnitMaterials |
