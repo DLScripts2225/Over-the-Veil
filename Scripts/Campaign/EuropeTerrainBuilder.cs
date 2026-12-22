@@ -5,8 +5,8 @@ using OverTheVeil.UI;
 namespace OverTheVeil.Campaign;
 
 /// <summary>
-/// Builds the sculpted 1914 European terrain mesh, physical relief &amp; vintage atlas textures,
-/// continuous national &amp; dashed provincial borders, inner-border shading, and sea lanes.
+/// Builds the sculpted 1914 European terrain mesh, its natural colours and the sea lanes.
+/// Territory comes from <see cref="MapTerritory"/>, the movement area from <see cref="MapReachOverlay"/>.
 /// </summary>
 public partial class EuropeTerrainBuilder : Node3D
 {
@@ -14,10 +14,9 @@ public partial class EuropeTerrainBuilder : Node3D
     private const int TexH = 682;
 
     public ShaderMaterial TerrainMaterial { get; private set; } = null!;
+    public MapReachOverlay Reach { get; private set; } = null!;
     public ImageTexture PoliticalTexture { get; private set; } = null!;
 
-    private Image _politicalImg = null!;
-    private Image _borderImg = null!;
     private ImageTexture _borderTex = null!;
     private Node3D _seaLanesRoot = null!;
     private CampaignRiverBuilder? _rivers;
@@ -26,13 +25,6 @@ public partial class EuropeTerrainBuilder : Node3D
     public void Build(IReadOnlyDictionary<string, CampaignFaction> cityOwners)
     {
         var tacTex = BuildTacticalTexture();
-        _politicalImg = Image.CreateEmpty(TexW, TexH, true, Image.Format.Rgb8);
-        _borderImg = Image.CreateEmpty(TexW, TexH, true, Image.Format.Rgba8);
-        _politicalImg.GenerateMipmaps();
-        _borderImg.GenerateMipmaps();
-        PoliticalTexture = ImageTexture.CreateFromImage(_politicalImg);
-        _borderTex = ImageTexture.CreateFromImage(_borderImg);
-
         RefreshPoliticalOverlay(cityOwners);
 
         const string matPath = "res://materials/europe_campaign_map.tres";
@@ -50,6 +42,7 @@ public partial class EuropeTerrainBuilder : Node3D
         TerrainMaterial.SetShaderParameter("political_albedo", PoliticalTexture);
         TerrainMaterial.SetShaderParameter("border_mask", _borderTex);
         TerrainMaterial.SetShaderParameter("strategic_blend", 0f);
+        Reach = new MapReachOverlay(TerrainMaterial);
 
         TerrainMaterial.SetShaderParameter("relief_map", MapRelief.BuildTexture());
         var ground = new Node3D { Name = "EuropeTerrain" };
@@ -78,143 +71,15 @@ public partial class EuropeTerrainBuilder : Node3D
 
     public void RefreshPoliticalOverlay(IReadOnlyDictionary<string, CampaignFaction> cityOwners)
     {
-        var cities = EuropeMapData.Cities;
-        int count = cities.Count;
-        var cx = new float[count];
-        var cz = new float[count];
-        var prov = new string[count];
-        var fac = new CampaignFaction[count];
-        for (int i = 0; i < count; i++)
+        var (political, borders) = MapTerritory.Paint(cityOwners);
+        if (PoliticalTexture is null)
         {
-            cx[i] = cities[i].X;
-            cz[i] = cities[i].Z;
-            prov[i] = cities[i].ProvinceId;
-            fac[i] = cityOwners.TryGetValue(cities[i].Id, out var f) ? f : cities[i].DefaultFaction;
+            PoliticalTexture = ImageTexture.CreateFromImage(political);
+            _borderTex = ImageTexture.CreateFromImage(borders);
+            return;
         }
-
-        // Muted vintage military-atlas ocean bathymetry
-        var seaDeep = new Color(0.08f, 0.16f, 0.23f);
-        var seaMid = new Color(0.13f, 0.26f, 0.34f);
-        var seaShallow = new Color(0.24f, 0.42f, 0.48f);
-        var shoreInk = new Color(0.10f, 0.14f, 0.17f);
-
-        static float SmoothStep(float e0, float e1, float x)
-        {
-            float t = Math.Clamp((x - e0) / (e1 - e0), 0f, 1f);
-            return t * t * (3f - 2f * t);
-        }
-
-        for (int py = 0; py < TexH; py++)
-        {
-            float v = (float)py / (TexH - 1);
-            float wz = (v - 0.5f) * EuropeMapData.MapDepth;
-
-            for (int px = 0; px < TexW; px++)
-            {
-                float u = (float)px / (TexW - 1);
-                float wx = (u - 0.5f) * EuropeMapData.MapWidth;
-                float sd = MapRelief.CoastAt(wx, wz);
-
-                if (sd <= -0.25f) // land colour runs on a little way under the water; the shader draws the exact shore
-                {
-                    float bathy = EuropeMapData.SampleBathymetry(wx, wz);
-                    Color ocean = bathy < 0.45f
-                        ? seaDeep.Lerp(seaMid, bathy / 0.45f)
-                        : seaMid.Lerp(seaShallow, (bathy - 0.45f) / 0.55f);
-
-                    // Subtle atlas bathymetry contour lines
-                    float c1 = 1f - SmoothStep(0f, 0.03f, MathF.Abs(bathy - 0.32f));
-                    float c2 = 1f - SmoothStep(0f, 0.025f, MathF.Abs(bathy - 0.65f));
-                    ocean = ocean.Lerp(seaShallow * 1.18f, (c1 * 0.24f + c2 * 0.28f));
-
-                    // Soft shallow-water transition near shore (no harsh dark ink edge)
-                    float shoreGlow = 1f - SmoothStep(0.0f, 0.42f, -sd);
-                    ocean = ocean.Lerp(seaShallow * 1.12f, shoreGlow * 0.34f);
-
-                    _politicalImg.SetPixel(px, py, ocean);
-                    _borderImg.SetPixel(px, py, Colors.Black);
-                    continue;
-                }
-
-                // Neutral borderlands outside the 5 playable powers (in geographic lon/lat)
-                float lon = wx / EuropeMapData.DegLonToX + EuropeMapData.CenterLon;
-                float lat = EuropeMapData.CenterLat - wz / EuropeMapData.DegLatToZ;
-                bool isNeutralRim = lon > 25.5f
-                    || (lon < -1.8f && lat < 43.2f)
-                    || (lat < 42.6f && lon < 6.0f)
-                    || (lat < 45.2f && lon < 13.4f)
-                    || (lat > 54.7f && lon > 7.5f && lon < 13.0f)
-                    || (lat > 55.5f && lon > 4.0f);
-
-                int bestIdx = 0;
-                float bestD = float.MaxValue;
-                float secondD = float.MaxValue;
-                int secondIdx = 0;
-
-                for (int i = 0; i < count; i++)
-                {
-                    float dx = wx - cx[i];
-                    float dz = wz - cz[i];
-                    float d = dx * dx + dz * dz;
-                    if (d < bestD)
-                    {
-                        secondD = bestD;
-                        secondIdx = bestIdx;
-                        bestD = d;
-                        bestIdx = i;
-                    }
-                    else if (d < secondD)
-                    {
-                        secondD = d;
-                        secondIdx = i;
-                    }
-                }
-
-                var fBest = isNeutralRim ? CampaignFaction.Neutral : fac[bestIdx];
-                var rgb = FactionInfo.PoliticalColor(fBest);
-                float paper = 0.96f + 0.04f * MathF.Sin(px * 0.21f) * MathF.Cos(py * 0.21f);
-                var polCol = new Color(rgb.R * paper, rgb.G * paper, rgb.B * paper);
-                float coastInk = 1f - SmoothStep(0.0f, 0.14f, sd);
-                polCol = polCol.Lerp(shoreInk, coastInk * 0.14f);
-                _politicalImg.SetPixel(px, py, polCol);
-
-                // R = continuous national border ink, G = inner-border ribbon shade, B = dashed provincial border
-                float diff = MathF.Sqrt(secondD) - MathF.Sqrt(bestD);
-                float natLine = 0f;
-                float innerShade = 0f;
-                float provDash = 0f;
-
-                if (!isNeutralRim)
-                {
-                    bool natBorder = fac[bestIdx] != fac[secondIdx];
-                    bool provBorder = prov[bestIdx] != prov[secondIdx];
-
-                    if (natBorder)
-                    {
-                        natLine = 1f - SmoothStep(0.03f, 0.12f, diff);
-                        float g = 1f - SmoothStep(0.0f, 0.52f, diff);
-                        innerShade = g * g;
-                    }
-                    else if (provBorder && diff < 0.22f)
-                    {
-                        float dash = ((px + py) / 5) % 2 == 0 ? 1f : 0f;
-                        provDash = dash * (1f - SmoothStep(0.08f, 0.22f, diff));
-                    }
-                }
-                else
-                {
-                    // Keep neutral rim clean without artificial straight latitude/longitude stripes
-                }
-
-                float riverMask = EuropeMapData.SampleRiverChannelMask(wx, wz);
-                _borderImg.SetPixel(px, py, new Color(natLine, innerShade, provDash, riverMask));
-            }
-        }
-
-        _politicalImg.GenerateMipmaps();
-        _borderImg.GenerateMipmaps();
-        PoliticalTexture.Update(_politicalImg);
-        _borderTex.Update(_borderImg);
+        PoliticalTexture.Update(political);
+        _borderTex.Update(borders);
     }
 
     private static ImageTexture BuildTacticalTexture()

@@ -130,13 +130,14 @@ public static class FactionInfo
         _ => f.ToString(),
     };
 
+    /// <summary>Territory on the map: the Entente's nations are blues, the Central Powers' reds and oranges, so a glance tells friend from foe.</summary>
     public static (float R, float G, float B) PoliticalColor(CampaignFaction f) => f switch
     {
-        CampaignFaction.UnitedKingdom => (0.68f, 0.28f, 0.27f),
-        CampaignFaction.France => (0.29f, 0.44f, 0.62f),
-        CampaignFaction.Belgium => (0.76f, 0.62f, 0.28f),
-        CampaignFaction.Germany => (0.36f, 0.42f, 0.45f),
-        CampaignFaction.AustriaHungary => (0.74f, 0.56f, 0.34f),
+        CampaignFaction.UnitedKingdom => (0.12f, 0.50f, 0.62f),
+        CampaignFaction.France => (0.20f, 0.36f, 0.76f),
+        CampaignFaction.Belgium => (0.48f, 0.56f, 0.86f),
+        CampaignFaction.Germany => (0.68f, 0.18f, 0.16f),
+        CampaignFaction.AustriaHungary => (0.84f, 0.48f, 0.14f),
         CampaignFaction.Neutral => (0.58f, 0.55f, 0.46f),
         _ => (0.58f, 0.55f, 0.46f),
     };

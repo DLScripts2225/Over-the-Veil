@@ -31,12 +31,23 @@ public sealed class FreeRoamNavTests
     }
 
     [Fact]
-    public void ComputeReachableRing_ReturnsNonEmptyBoundary()
+    public void MovementAreaShown_CostsWhatTheMarchCosts()
     {
         var nav = new FreeRoamNav();
-        var paris = EuropeMapData.GetCity("paris");
-        var ring = nav.ComputeReachableRing(new SectorPoint(paris.X, paris.Z), 15f, 36);
-        Assert.Equal(36, ring.Count);
+        var london = EuropeMapData.GetCity("london");
+        var from = new SectorPoint(london.X, london.Z);
+        var cost = nav.CostField(from, 20f);
+        int near = 0;
+        foreach (var city in EuropeMapData.Cities.Where(c => c.Id != "london"))
+        {
+            var to = new SectorPoint(city.X, city.Z);
+            float march = nav.FindPath(from, to).TotalCost, shown = cost[nav.WorldToCell(to.X, to.Z)];
+            if (march > 20f) { Assert.True(float.IsInfinity(shown), city.Id); continue; }
+            Assert.InRange(shown, march - 0.01f, march + 0.01f);
+            near++;
+        }
+        Assert.True(near > 3);
+        Assert.False(float.IsInfinity(cost[nav.WorldToCell(EuropeMapData.GetCity("ypres").X, EuropeMapData.GetCity("ypres").Z)])); // over the Channel
     }
 
     [Fact]

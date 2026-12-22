@@ -5,7 +5,7 @@ using OverTheVeil.UI;
 namespace OverTheVeil.Campaign;
 
 /// <summary>
-/// Manages free-roam campaign army movement: pooled MP boundary ring, cached dashed path preview
+/// Manages free-roam campaign army movement: the movement area on the ground (MapReachOverlay), cached dashed path preview
 /// with hostile/attrition tinting, smooth movement along FreeRoamNav paths via FreeRoamStepper,
 /// en-route ZoC interception, and clean army visual updates on CampaignView.
 /// </summary>
@@ -18,7 +18,6 @@ public partial class CampaignArmyController : Node3D
     private FreeRoamNav _nav = null!;
     private CampaignSim? _sim;
 
-    private MultiMeshInstance3D _ringMulti = null!;
     private MultiMeshInstance3D _previewGreen = null!;
     private MultiMeshInstance3D _previewAmber = null!;
     private MultiMeshInstance3D _previewRed = null!;
@@ -64,12 +63,10 @@ public partial class CampaignArmyController : Node3D
         _view = view;
         _nav = nav;
 
-        var ringMat = MakeGlowMat(new Color(0.95f, 0.80f, 0.35f, 0.85f), new Color(1.0f, 0.78f, 0.28f), 0.8f);
         var greenMat = MakeGlowMat(new Color(0.45f, 0.92f, 0.55f), new Color(0.35f, 0.85f, 0.45f), 0.85f);
         var amberMat = MakeGlowMat(new Color(0.95f, 0.58f, 0.24f), new Color(0.95f, 0.48f, 0.18f), 0.85f);
         var redMat = MakeGlowMat(new Color(0.95f, 0.28f, 0.24f), new Color(0.95f, 0.22f, 0.18f), 0.9f);
 
-        _ringMulti = CreateSegPool("MpBoundaryRing", 64, new Vector3(0.11f, 0.04f, 1.0f), ringMat);
         _previewGreen = CreateSegPool("PathGreen", 96, new Vector3(0.15f, 0.05f, 1.0f), greenMat);
         _previewAmber = CreateSegPool("PathAmber", 96, new Vector3(0.15f, 0.05f, 1.0f), amberMat);
         _previewRed = CreateSegPool("PathRed", 96, new Vector3(0.15f, 0.05f, 1.0f), redMat);
@@ -122,29 +119,17 @@ public partial class CampaignArmyController : Node3D
     public void ShowMovementRing(Army? army)
     {
         ClearPreview();
-        var mm = _ringMulti.Multimesh;
-        mm.VisibleInstanceCount = 0;
-        if (army is null || !army.CanMove) return;
+        if (army is null || _sim is null) _view.Terrain.Reach.Hide();
+        else _view.Terrain.Reach.Show(_nav, army, _sim.Armies.Where(e => e.Owner != army.Owner).Select(e => e.WorldPos));
+    }
 
-        var ring = _nav.ComputeReachableRing(army.WorldPos, army.FreeMp, 44);
-        if (ring.Count < 3) return;
-
-        int n = 0;
-        for (int i = 0; i < ring.Count && n < mm.InstanceCount; i++)
-        {
-            var a = ring[i];
-            var b = ring[(i + 1) % ring.Count];
-            float len = a.DistanceTo(b);
-            if (len < 0.05f) continue;
-
-            float mx = (a.X + b.X) * 0.5f;
-            float mz = (a.Z + b.Z) * 0.5f;
-            float yaw = MathF.Atan2(b.X - a.X, b.Z - a.Z);
-            var basis = new Basis(Vector3.Up, yaw).ScaledLocal(new Vector3(1f, 1f, len * 0.95f));
-            var pos = new Vector3(mx, MapRelief.HeightAt(mx, mz) + 0.12f, mz);
-            mm.SetInstanceTransform(n++, new Transform3D(basis, pos));
-        }
-        mm.VisibleInstanceCount = n;
+    /// <summary>A piece of the path between two points, lying along the ground.</summary>
+    private static Transform3D OnGround(SectorPoint a, SectorPoint b, float share)
+    {
+        var from = new Vector3(a.X, MapRelief.HeightAt(a.X, a.Z), a.Z);
+        var to = new Vector3(b.X, MapRelief.HeightAt(b.X, b.Z), b.Z);
+        var basis = Basis.LookingAt(from - to, Vector3.Up).ScaledLocal(new Vector3(1f, 1f, Math.Max(0.18f, from.DistanceTo(to) * share)));
+        return new Transform3D(basis, (from + to) * 0.5f + Vector3.Up * 0.12f);
     }
 
     public void UpdateHoverPreview(Army? selectedArmy, Vector3 worldPos)
@@ -201,7 +186,6 @@ public partial class CampaignArmyController : Node3D
         {
             var a = path[i];
             var b = path[i + 1];
-            float d = a.DistanceTo(b);
             float segCost = FreeRoamStepper.SegmentCost(_nav, a, b);
             bool reachableNow = accum + segCost <= selectedArmy.FreeMp;
             accum += segCost;
@@ -224,11 +208,7 @@ public partial class CampaignArmyController : Node3D
                 if (hostileSeg) entersHostile = true;
             }
 
-            float len = Math.Max(0.18f, d * 0.85f);
-            float yaw = MathF.Atan2(b.X - a.X, b.Z - a.Z);
-            var xf = new Transform3D(
-                new Basis(Vector3.Up, yaw).ScaledLocal(new Vector3(1f, 1f, len)),
-                new Vector3(mx, MapRelief.HeightAt(mx, mz) + 0.16f, mz));
+            var xf = OnGround(a, b, 0.85f);
 
             if (hostileSeg && reachableNow && rIdx < _previewRed.Multimesh.InstanceCount)
                 _previewRed.Multimesh.SetInstanceTransform(rIdx++, xf);

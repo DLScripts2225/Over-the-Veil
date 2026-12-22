@@ -177,37 +177,39 @@ public sealed class FreeRoamNav
         return (new List<SectorPoint>(), float.PositiveInfinity);
     }
 
-    /// <summary>Computes a closed polygon of reachable points for rendering the MP boundary ring.</summary>
-    public List<SectorPoint> ComputeReachableRing(SectorPoint origin, float maxCost, int rays = 40)
+    /// <summary>
+    /// Movement needed to reach every cell from here, the same as <see cref="FindPath"/> would find. Infinite where it is more than the limit.
+    /// </summary>
+    public float[] CostField(SectorPoint origin, float limit)
     {
-        var pts = new List<SectorPoint>(rays);
-        if (maxCost <= 0.1f) return pts;
+        var cost = new float[GridW * GridH];
+        Array.Fill(cost, float.PositiveInfinity);
+        int start = SnapToPassable(WorldToCell(origin.X, origin.Z));
+        cost[start] = 0f;
+        var open = new PriorityQueue<int, float>();
+        open.Enqueue(start, 0f);
 
-        for (int i = 0; i < rays; i++)
+        void Reach(int cell, float total)
         {
-            float ang = i * MathF.Tau / rays;
-            float dx = MathF.Cos(ang);
-            float dz = MathF.Sin(ang);
-            float accCost = 0f;
-            float dist = 0f;
-            SectorPoint lastValid = origin;
-
-            while (dist < maxCost * 1.45f)
-            {
-                dist += 0.45f;
-                float px = origin.X + dx * dist;
-                float pz = origin.Z + dz * dist;
-                if (MathF.Abs(px) >= EuropeMapData.HalfW - 0.5f || MathF.Abs(pz) >= EuropeMapData.HalfD - 0.5f)
-                    break;
-                float c = CostAt(px, pz);
-                if (c >= Impassable) break;
-                accCost += 0.45f * c;
-                if (accCost > maxCost) break;
-                lastValid = new SectorPoint(px, pz);
-            }
-            pts.Add(lastValid);
+            if (total > limit || total >= cost[cell]) return;
+            cost[cell] = total;
+            open.Enqueue(cell, total);
         }
-        return pts;
+
+        while (open.TryDequeue(out int cur, out float sofar))
+        {
+            if (sofar > cost[cur]) continue; // a shorter way was found since
+            int cx = cur % GridW, cz = cur / GridW;
+            for (int nz = Math.Max(0, cz - 1); nz <= Math.Min(GridH - 1, cz + 1); nz++)
+                for (int nx = Math.Max(0, cx - 1); nx <= Math.Min(GridW - 1, cx + 1); nx++)
+                {
+                    int next = nz * GridW + nx;
+                    if (next == cur || _cost[next] >= Impassable) continue;
+                    Reach(next, sofar + (nx != cx && nz != cz ? 1.414f * CellW : CellW) * _cost[next]);
+                }
+            foreach (var (_, dst, seaCost) in _seaLinks[cur]) Reach(dst, sofar + seaCost);
+        }
+        return cost;
     }
 
     private (List<SectorPoint> Path, float TotalCost) Reconstruct(

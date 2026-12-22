@@ -59,7 +59,8 @@ public partial class FieldManualModal : Control
         ("3. Armies & Campaign", new[]
         {
             ("Movement, Terrain & Fatigue",
-                "• Movement Points (MP) & Ring: Each army has 14 MP per turn (Fresh → Winded → Exhausted). The glowing ground ring shrinks as you march.\n" +
+                "• Movement Points (MP) & Ring: Each army has 14 MP per turn (Fresh → Winded → Exhausted). The gold line on the ground shows how far the selected army can still go this turn, over roads, mountains and the Channel; ground beyond it is darker. Red circles show where enemy armies would stop you.\n" +
+                "• Territory: Blue ground belongs to the Entente, red and orange to the Central Powers. The dark line between them is the front.\n" +
                 "• Strict Turn Cap: Right-clicking beyond your remaining MP marches up to the exact turn limit and marks the army Exhausted until you End Turn to rest.\n" +
                 "• Terrain Costs: Road/Rail (0.65x), Plains (1.0x), Forest (1.55x), Hills (1.75x), River (2.25x), Mountain (3.20x), Sea Lanes (0.85x).\n" +
                 "• Resting: End Turn restores full MP (80% in hostile territory with 4% attrition; 85% during a Food deficit)."),

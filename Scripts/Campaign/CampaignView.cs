@@ -70,13 +70,14 @@ public partial class CampaignView : Node3D
     {
         var q = GraphicsSettings.CurrentConfig;
 
-        // Warm golden-hour directional key light (low 26° NW-W angle casts soft elongated mountain shadows)
+        // Warm golden-hour directional key light (low 33° NW-W angle casts soft elongated mountain shadows)
         var sun = new DirectionalLight3D
         {
-            RotationDegrees = new Vector3(-26f, 44f, 0f),
+            RotationDegrees = new Vector3(-33f, 44f, 0f),
             LightEnergy = 1.72f,
             LightColor = new Color(1.0f, 0.89f, 0.72f),
             ShadowEnabled = q.ShadowSplits > 0,
+            ShadowOpacity = 0.62f, // towns behind a mountain must stay readable
             ShadowBias = 0.03f,
             ShadowNormalBias = 1.0f,
             DirectionalShadowMode = q.ShadowSplits >= 4
@@ -90,7 +91,7 @@ public partial class CampaignView : Node3D
         var fill = new DirectionalLight3D
         {
             RotationDegrees = new Vector3(-30f, -135f, 0f),
-            LightEnergy = 0.34f,
+            LightEnergy = 0.50f,
             LightColor = new Color(0.58f, 0.72f, 0.92f),
             ShadowEnabled = false,
         };
@@ -263,17 +264,6 @@ public partial class CampaignView : Node3D
             _labels.AddCity(city.Id, label, rank: city.Tier switch { SettlementTier.Capital => 0, SettlementTier.MajorCity => 2, _ => 3 });
         }
 
-        var selectedArmy = selectedArmyId is not null ? sim.ArmyById(selectedArmyId) : null;
-        var zocMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.92f, 0.26f, 0.22f, 0.55f),
-            EmissionEnabled = true,
-            Emission = new Color(0.95f, 0.22f, 0.18f),
-            EmissionEnergyMultiplier = 0.65f,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-        };
-        var zocMesh = new TorusMesh { InnerRadius = CampaignSim.ZoneOfControlRadius - 0.08f, OuterRadius = CampaignSim.ZoneOfControlRadius + 0.04f, Rings = 36 };
-
         foreach (var army in sim.Armies)
         {
             var (ax, az) = ResolveArmyCoords(sim, army);
@@ -284,17 +274,6 @@ public partial class CampaignView : Node3D
             _armies[army.Id] = marker;
             _plates.AddChild(marker.Plate);
             _labels.AddArmy(marker, rank: army.Id == selectedArmyId ? 0 : 1);
-
-            if (selectedArmy is not null && army.Owner != selectedArmy.Owner)
-            {
-                marker.AddChild(new MeshInstance3D
-                {
-                    Mesh = zocMesh,
-                    MaterialOverride = zocMat,
-                    Position = new Vector3(0f, 0.06f, 0f),
-                });
-            }
-
         }
 
         _railFronts.RefreshFronts(sim, Terrain.SampleMeshHeight);

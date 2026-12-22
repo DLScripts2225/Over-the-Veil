@@ -2,6 +2,7 @@
 
 Entries moved out of `docs/PROGRESS.md`. Newest first. Brief paths named here now live in `docs/archive/`.
 
+- 2026-12-22: Campaign map rebuilt with Blender: eroded relief, 50 cities with landmarks (ruined versions baked, unused), baked woods, armies as their own soldiers, names that keep apart. Rules unchanged. Check: `--trailer-shot=review-map`. Tests 237/237, 74 fps. Next: buildings (step 5).
 - 2026-12-22: Wire is thin, barbed and cuttable: two shells, or the tank or Golem, open a gap and squads nearby re-route; attacking AI shells wire first (`BattleSim.Wire`, `WireView`). Balance 37/44%. Check: `--trailer-shot=review-wire`. Tests 237/237, 69 fps. Next: campaign map.
 - 2026-12-22: The AI now takes cover in woods and shells enemies there; the tank and Golem push over trees they drive into (`NearestWoods`, `PushOverTrees`). Balance unchanged: forest 36%, plains 43%. Next: wire (step 4).
 - 2026-12-22: Trees are baked and part of the rules: shells topple them, and 3+ standing trees within 5 m give -15% rifle damage (`BattleSim.Trees`, `TreeView`). Balance unchanged within noise. Check: `--trailer-shot=review-trees`. Tests 229/229, 68/60 fps. Next: wire (step 4).

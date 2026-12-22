@@ -8,6 +8,10 @@ uniform sampler2D border_mask : filter_linear_mipmap;
 // Slope in x and z, distance to the shore (positive on land), water gathered: see MapRelief.
 uniform sampler2D relief_map : filter_linear_mipmap_anisotropic, repeat_disable;
 
+// The selected army's movement left on arrival (r) and how deep a point lies in an enemy army's reach (g): see MapReachOverlay.
+uniform sampler2D reach_map : filter_linear, repeat_disable;
+uniform bool show_reach = false;
+
 uniform float paper_grain_strength : hint_range(0.0, 0.25) = 0.045;
 uniform float contour_strength : hint_range(0.0, 0.6) = 0.08;
 uniform float coast_foam_strength : hint_range(0.0, 1.0) = 0.42;
@@ -89,6 +93,17 @@ vec2 farm_plots(vec2 p) {
 	return vec2(hash21(owner), (1.0 - smoothstep(0.02, 0.02 + width, second - nearest)) * min(1.0, 0.09 / width));
 }
 
+// A line of constant width on screen where a value crosses zero.
+float zero_line(float value, float width) {
+	return 1.0 - smoothstep(width - 0.7, width + 0.7, abs(value) / max(fwidth(value), 0.00001));
+}
+
+vec2 reach_at(vec2 uv) { // averaged, so the grid the rules work on does not show
+	vec2 d = 0.5 / vec2(textureSize(reach_map, 0));
+	return 0.25 * (texture(reach_map, uv + d).rg + texture(reach_map, uv - d).rg
+			+ texture(reach_map, uv + vec2(d.x, -d.y)).rg + texture(reach_map, uv + vec2(-d.x, d.y)).rg);
+}
+
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -96,7 +111,7 @@ void vertex() {
 void fragment() {
 	vec3 tac = texture(tactical_albedo, UV).rgb;
 	vec3 pol = texture(political_albedo, UV).rgb;
-	vec4 bdr = texture(border_mask, UV); // R=national ink, G=inner-border ribbon, B=provincial dashes, A=river corridor
+	vec4 bdr = texture(border_mask, UV); // R=border line, G=band inside it, B=front (0.5 on the line), A=river corridor: see MapTerritory
 
 	float tac_weight = 1.0 - strategic_blend;
 	float normal_weight = mix(1.0, 0.84, strategic_blend); // Keep Alps/Carpathians sharply sculpted at all zooms
@@ -214,20 +229,26 @@ void fragment() {
 	// 6. Delicate dashed + subtle edge-glow faction borders (matching 7xpngx262ae0.png)
 	float nat_ink = clamp(bdr.r, 0.0, 1.0);
 	float inner_shade = clamp(bdr.g, 0.0, 1.0) * (1.0 - rock_mask * 0.88);
-	float prov_dash = clamp(bdr.b, 0.0, 1.0);
+	float front_line = zero_line(bdr.b - 0.5, 3.4) * smoothstep(0.25, 0.6, bdr.g) * land_mask;
+	float front_side = (1.0 - smoothstep(0.0, 0.42, abs(bdr.b - 0.5))) * smoothstep(0.02, 0.3, bdr.g) * land_mask;
 
 	float bdr_dash = smoothstep(0.15, 0.45, abs(sin((world_pos.x - world_pos.z) * 5.5)));
 	vec3 ink_col = vec3(0.10, 0.08, 0.06);
 	vec3 border_col = clamp(pol * 1.48 + vec3(0.08), 0.0, 1.0);
 	vec3 bdr_thread_col = mix(ink_col, border_col * 1.15, 0.72);
-	float thread_alpha = clamp(nat_ink * mix(0.28, 0.90, bdr_dash) + prov_dash * 0.22, 0.0, 1.0) * land_mask * (1.0 - rock_mask * 0.8);
+	float thread_alpha = clamp(nat_ink * mix(0.28, 0.90, bdr_dash), 0.0, 1.0) * land_mask * (1.0 - rock_mask * 0.8);
 
-	vec3 tac_out = mix(relief_base, border_col, inner_shade * 0.26 * land_mask);
+	// The whole country in its owner's colour, with the fields, woods and rock still showing through
+	float ground_lum = dot(relief_base, vec3(0.299, 0.587, 0.114));
+	vec3 owned = pol * mix(0.42, 1.65, clamp(ground_lum * 1.9, 0.0, 1.0));
+	float own_weight = land_mask * (1.0 - snow_mask * 0.7) * (1.0 - rock_mask * 0.4);
+	vec3 tac_out = mix(relief_base, owned, 0.25 * own_weight);
+	tac_out = mix(tac_out, border_col, inner_shade * 0.30 * land_mask);
 	tac_out = mix(tac_out, bdr_thread_col, thread_alpha * 0.78);
 
 	// Strategic overview tinting keeps terrain relief, farmland grids & craggy Alps vivid
 	float lum = dot(relief_base, vec3(0.299, 0.587, 0.114));
-	vec3 tinted_land = mix(relief_base, pol * mix(0.68, 1.32, clamp(lum * 1.65, 0.0, 1.0)), (0.08 + inner_shade * 0.18) * (1.0 - snow_mask * 0.85));
+	vec3 tinted_land = mix(relief_base, pol * mix(0.68, 1.32, clamp(lum * 1.65, 0.0, 1.0)), (0.36 + inner_shade * 0.18) * (1.0 - snow_mask * 0.85) * land_mask);
 	tinted_land = mix(tinted_land, border_col, inner_shade * 0.32 * land_mask);
 	vec3 strategic_ocean = mix(ocean_col, pol, 0.24 * (1.0 - smoothstep(-0.55, -0.35, shore)));
 	strategic_ocean = mix(strategic_ocean, vec3(0.76, 0.85, 0.88), clamp(foam * 0.75, 0.0, 0.60));
@@ -235,6 +256,8 @@ void fragment() {
 	vec3 strategic_out = mix(strategic_base, bdr_thread_col, thread_alpha * 0.88);
 
 	vec3 col = mix(tac_out, strategic_out, strategic_blend);
+	col = mix(col, border_col, front_side * 0.45);
+	col = mix(col, vec3(0.03, 0.02, 0.02), front_line * 0.92);
 	col *= mix(1.0, paper_mod, 1.0 - water_any * 0.78);
 
 	// 7. World-space & triplanar micro-normal perturbation (matched sample terms!)
@@ -260,8 +283,24 @@ void fragment() {
 	float haze = smoothstep(52.0, 145.0, cam_dist) * mix(0.14, 0.02, strategic_blend);
 	col = mix(col, vec3(0.58, 0.64, 0.72), haze);
 
+	vec3 painted = vec3(0.0);
+	if (show_reach) {
+		vec2 reach = reach_at(UV);
+		vec3 gold = vec3(1.0, 0.66, 0.10);
+		vec3 red = vec3(0.90, 0.05, 0.04);
+		float march = smoothstep(-0.05, 0.05, reach.r) * land_mask;
+		float march_line = zero_line(reach.r, 2.3) * land_mask;
+		float danger = smoothstep(-0.02, 0.02, reach.g);
+		float danger_line = zero_line(reach.g, 2.3);
+		col *= mix(mix(1.0, 0.66, land_mask), 1.08, march); // ground out of reach falls back
+		col = mix(col, red, danger * 0.17);
+		col = mix(col, gold, march_line);
+		col = mix(col, red, danger_line);
+		painted = gold * march_line * 0.30 * (1.0 - danger_line) + red * danger_line * 0.35;
+	}
+
 	ALBEDO = col;
-	EMISSION = col * (strategic_blend * 0.06) + border_col * (inner_shade * land_mask * 0.18);
+	EMISSION = col * (strategic_blend * 0.06) + border_col * (inner_shade * land_mask * 0.10 * (1.0 - front_line)) + painted;
 
 	// Differentiated roughness: matte snow, rough forest/rock, softer farmland, glossy ocean
 	float land_rough = mix(0.84, 0.90, strategic_blend);

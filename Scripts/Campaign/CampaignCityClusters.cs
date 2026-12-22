@@ -67,7 +67,7 @@ public static class CampaignCityClusters
         clusterNode.AddChild(new MeshInstance3D { Mesh = MapModels.City(city.Id, ruined) });
         root.AddChild(clusterNode);
 
-        // Miniature national tricolor/heraldic flag on a slender brass flagpole
+        // National flag on a slender brass flagpole
         var flag = BuildCityFlag(faction, plinthR);
         root.AddChild(flag);
 
@@ -89,16 +89,6 @@ public static class CampaignCityClusters
 
     private static Node3D BuildCityFlag(CampaignFaction faction, float plinthR)
     {
-        var (c1, c2, c3) = faction switch
-        {
-            CampaignFaction.France => (new Color(0.12f, 0.28f, 0.68f), new Color(0.92f, 0.92f, 0.90f), new Color(0.78f, 0.18f, 0.20f)),
-            CampaignFaction.UnitedKingdom => (new Color(0.72f, 0.14f, 0.18f), new Color(0.94f, 0.94f, 0.94f), new Color(0.14f, 0.24f, 0.56f)),
-            CampaignFaction.Belgium => (new Color(0.12f, 0.12f, 0.12f), new Color(0.92f, 0.74f, 0.18f), new Color(0.76f, 0.16f, 0.18f)),
-            CampaignFaction.Germany => (new Color(0.12f, 0.12f, 0.14f), new Color(0.90f, 0.90f, 0.88f), new Color(0.74f, 0.16f, 0.16f)),
-            CampaignFaction.AustriaHungary => (new Color(0.86f, 0.66f, 0.18f), new Color(0.16f, 0.14f, 0.12f), new Color(0.86f, 0.66f, 0.18f)),
-            _ => (new Color(0.55f, 0.55f, 0.52f), new Color(0.72f, 0.72f, 0.68f), new Color(0.55f, 0.55f, 0.52f)),
-        };
-
         var node = new Node3D
         {
             Name = "NationalFlag",
@@ -107,34 +97,14 @@ public static class CampaignCityClusters
         };
         node.AddChild(new MeshInstance3D
         {
-            Mesh = new CylinderMesh { TopRadius = 0.018f, BottomRadius = 0.022f, Height = 0.84f, RadialSegments = 6 },
+            Mesh = new CylinderMesh { TopRadius = 0.018f, BottomRadius = 0.022f, Height = 0.96f, RadialSegments = 6 },
             MaterialOverride = GoldRimMat,
-            Position = new Vector3(0f, 0.42f, 0f),
+            Position = new Vector3(0f, 0.48f, 0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
-        // Three crisp vertical stripes forming miniature pennant/tricolor
-        var stripeMesh = new BoxMesh { Size = new Vector3(0.135f, 0.26f, 0.022f) };
-        node.AddChild(new MeshInstance3D
-        {
-            Mesh = stripeMesh,
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = c1, Roughness = 0.58f },
-            Position = new Vector3(0.075f, 0.70f, 0f),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
-        node.AddChild(new MeshInstance3D
-        {
-            Mesh = stripeMesh,
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = c2, Roughness = 0.58f },
-            Position = new Vector3(0.210f, 0.70f, 0f),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
-        node.AddChild(new MeshInstance3D
-        {
-            Mesh = stripeMesh,
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = c3, Roughness = 0.58f },
-            Position = new Vector3(0.345f, 0.70f, 0f),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
+        var cloth = NationalFlags.Create(faction, 0.52f);
+        cloth.Position = new Vector3(0.015f, 0.74f, 0f);
+        node.AddChild(cloth);
         return node;
     }
 

@@ -15,7 +15,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Fort damage carried over from battles, repair | Campaign/FortWorks, BattleSim.Objectives `DefenderWorksDamage` | Campaign/ProvincePanelHud `FortRepair`, CampaignView (ruined city) |
 | Save/load | Campaign/CampaignPersistence, Core/GameState | App/**GameStateNode** |
 | Campaign movement | Campaign/FreeRoamNav, FreeRoamStepper | Campaign/CampaignArmyController |
-| Map geography | Campaign/**EuropeMapData** | Campaign/**EuropeTerrainBuilder**, **CampaignView**, Campaign*Builder, CampaignCityClusters, MapRelief (drawn heights), MapModels, ArmyMarker, ArmyHeavyPiece, ArmyPlate (sign over an army), MapLabels |
+| Map geography | Campaign/**EuropeMapData** | Campaign/**EuropeTerrainBuilder**, **CampaignView**, Campaign*Builder, CampaignCityClusters, MapRelief (drawn heights), MapModels, ArmyMarker, ArmyHeavyPiece, ArmyPlate (sign over an army), MapLabels, MapTerritory (owners and front, painted for the ground shader), MapReachOverlay (movement area, enemy reach), NationalFlags |
 | Campaign ↔ battle handoff | Core/BattleHandoff | App/SceneRouter |
 | Battle rules | Battle/BattleSim (state, tick) + BattleSim.*.cs parts below, BattleModels | Battle/BattleScreen + BattleScreen.*.cs parts below, UnitController |
 | Battle AI | Battle/**AiSquadDirector** (sector assignments), **BattleAi** (targets, artillery, spells) | |
