@@ -6,7 +6,7 @@ namespace OverTheVeil.Battle;
 /// <summary>
 /// Pooled MultiMesh combat VFX: slender ballistic tracers, directional muzzle flashes
 /// with pooled OmniLight3D flickers and gunsmoke wisps, and multi-stage artillery explosions
-/// (HDR core flash, orange light, dirt clod plume, lingering smoke wisps, crater decal hook).
+/// (BlastVfx, orange light, dirt clods, crater decal hook).
 /// </summary>
 public partial class CombatVfx : Node3D
 {
@@ -23,20 +23,19 @@ public partial class CombatVfx : Node3D
     private struct SmokeItem { public Vector3 Pos, Vel; public float Age, Life, StartScale, EndScale; }
 
     private MultiMesh _flashMm = null!;
-    private MultiMesh _blastMm = null!;
+    private readonly BlastVfx _blast = new() { Name = "Blasts" };
     private MultiMesh _tracerMm = null!;
     private MultiMesh _shellMm = null!;
     private MultiMesh _mudMm = null!;
     private MultiMesh _smokeMm = null!;
 
     private readonly FlashItem[] _flashes = new FlashItem[FlashPoolSize];
-    private readonly FlashItem[] _blasts = new FlashItem[24];
     private readonly TracerItem[] _tracers = new TracerItem[TracerPoolSize];
     private readonly ShellItem[] _shells = new ShellItem[ShellPoolSize];
     private readonly MudItem[] _muds = new MudItem[MudPoolSize];
     private readonly SmokeItem[] _smokes = new SmokeItem[SmokePoolSize];
 
-    private int _flashCursor, _blastCursor, _tracerCursor, _shellCursor, _mudCursor, _smokeCursor;
+    private int _flashCursor, _tracerCursor, _shellCursor, _mudCursor, _smokeCursor;
     private readonly Dictionary<string, float> _volleyCd = new();
     private readonly List<Vector3> _muzzleBuf = new(8);
     private readonly Random _rng = new(1916);
@@ -55,10 +54,7 @@ public partial class CombatVfx : Node3D
             new CylinderMesh { TopRadius = 0.01f, BottomRadius = 0.085f, Height = 0.50f, RadialSegments = 10 },
             MakeHdrMat(new Color(1.0f, 0.86f, 0.42f), new Color(1.0f, 0.74f, 0.24f), 4.0f));
 
-        // Hot white-orange explosion core sphere
-        _blastMm = MakePool(24,
-            new SphereMesh { Radius = 0.36f, Height = 0.72f, RadialSegments = 10, Rings = 5 },
-            MakeHdrMat(new Color(1.0f, 0.68f, 0.26f), new Color(1.0f, 0.50f, 0.14f), 4.0f));
+        AddChild(_blast);
 
         // Fast slender ballistic tracer streak
         _tracerMm = MakePool(TracerPoolSize,
@@ -66,8 +62,8 @@ public partial class CombatVfx : Node3D
             MakeHdrMat(new Color(1.0f, 0.94f, 0.65f), new Color(1.0f, 0.86f, 0.42f), 3.4f));
 
         _shellMm = MakePool(ShellPoolSize,
-            new CylinderMesh { TopRadius = 0.08f, BottomRadius = 0.14f, Height = 0.95f, RadialSegments = 6 },
-            MakeHdrMat(new Color(1.0f, 0.55f, 0.18f), new Color(1.0f, 0.45f, 0.12f), 3.0f));
+            new CylinderMesh { TopRadius = 0.02f, BottomRadius = 0.075f, Height = 0.55f, RadialSegments = 8 },
+            MakeHdrMat(new Color(0.30f, 0.20f, 0.12f), new Color(1.0f, 0.42f, 0.12f), 0.7f));
 
         _mudMm = MakePool(MudPoolSize,
             ShapeKit.Lump(new Vector3(0.055f, 0.038f, 0.047f), 17, 0.55f, 7, 4), // clods of earth
@@ -78,17 +74,19 @@ public partial class CombatVfx : Node3D
             new StandardMaterial3D
             {
                 AlbedoTexture = BuildSmokeTexture(),
-                AlbedoColor = new Color(0.32f, 0.30f, 0.28f, 0.62f),
+                AlbedoColor = new Color(0.32f, 0.30f, 0.28f, 0.55f),
+                VertexColorUseAsAlbedo = true, // the instance colour fades it out
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+                BillboardKeepScale = true,
                 DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
-            });
+            }, colours: true);
     }
 
-    private MultiMesh MakePool(int count, Mesh mesh, Material mat)
+    private MultiMesh MakePool(int count, Mesh mesh, Material mat, bool colours = false)
     {
-        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = count, VisibleInstanceCount = 0 };
+        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = colours, Mesh = mesh, InstanceCount = count, VisibleInstanceCount = 0 };
         AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, Layers = 2, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         return mm;
     }
@@ -268,25 +266,12 @@ public partial class CombatVfx : Node3D
         };
     }
 
-    /// <summary>Multi-stage artillery detonation: HDR core flash, orange light, dirt plume, smoke wisps, crater hook.</summary>
+    /// <summary>Artillery detonation: fire, thrown earth and smoke, orange light, clods, crater hook.</summary>
     public void SpawnExplosion(Vector3 pos, float craterRadius = 1.8f)
     {
-        _blasts[_blastCursor++ % _blasts.Length] = new FlashItem
-        {
-            Pos = pos + new Vector3(0f, 0.75f, 0f),
-            Age = 0f,
-            Life = 0.32f,
-            StartScale = 0.85f,
-            EndScale = 3.1f,
-        };
+        _blast.Burst(pos, Math.Clamp(craterRadius / 1.8f, 0.8f, 1.6f));
         _lightPool?.SpawnFlash(pos + new Vector3(0f, 1.8f, 0f), new Color(1.0f, 0.52f, 0.14f), 4.8f, 16f, 0.55f);
         SpawnMudBurst(pos, 16, 1.65f);
-        for (int i = 0; i < 6; i++)
-        {
-            var jitter = new Vector3(((float)_rng.NextDouble() - 0.5f) * 1.4f, 0.4f + (float)_rng.NextDouble() * 0.9f, ((float)_rng.NextDouble() - 0.5f) * 1.4f);
-            var vel = new Vector3(((float)_rng.NextDouble() - 0.5f) * 1.2f, 1.6f + (float)_rng.NextDouble() * 2.2f, ((float)_rng.NextDouble() - 0.5f) * 1.2f);
-            SpawnSmokeWisp(pos + jitter, vel, 2.2f + (float)_rng.NextDouble() * 1.1f, 1.4f, 4.6f);
-        }
         Audio.AudioManager.PlaySfx3D(Audio.SoundIds.ArtilleryImpact, pos);
         ShellImpacted?.Invoke(pos, craterRadius);
     }
@@ -318,6 +303,8 @@ public partial class CombatVfx : Node3D
 
     private void SpawnSmokeWisp(Vector3 pos, Vector3 vel, float life, float startScale, float endScale) =>
         _smokes[_smokeCursor++ % SmokePoolSize] = new SmokeItem { Pos = pos, Vel = vel, Age = 0f, Life = life, StartScale = startScale, EndScale = endScale };
+
+    public void SpawnDust(Vector3 pos, float size) => _blast.Dust(pos, size);
 
     public void SpawnMudBurst(Vector3 worldPos, int count = 6, float strength = 1f)
     {
@@ -356,19 +343,7 @@ public partial class CombatVfx : Node3D
         }
         _flashMm.VisibleInstanceCount = fVis;
 
-        // Explosion HDR core flashes
-        int bVis = 0;
-        for (int i = 0; i < _blasts.Length; i++)
-        {
-            ref var b = ref _blasts[i];
-            if (b.Life <= 0f || b.Age >= b.Life) { b.Life = 0f; continue; }
-            b.Age += dt;
-            if (b.Age >= b.Life) { b.Life = 0f; continue; }
-            float t = b.Age / b.Life;
-            float s = Mathf.Lerp(b.StartScale, b.EndScale, t * (2f - t));
-            _blastMm.SetInstanceTransform(bVis++, new Transform3D(Basis.Identity.Scaled(new Vector3(s, s * 0.78f, s)), b.Pos + Vector3.Up * t * 0.7f));
-        }
-        _blastMm.VisibleInstanceCount = bVis;
+        _blast.Step(dt);
 
         // Fast ballistic tracers
         int tVis = 0;
@@ -442,6 +417,7 @@ public partial class CombatVfx : Node3D
             sm.Vel *= 1f - Math.Clamp(dt * 1.4f, 0f, 0.5f);
             float t = sm.Age / sm.Life;
             float s = Mathf.Lerp(sm.StartScale, sm.EndScale, t);
+            _smokeMm.SetInstanceColor(smVis, new Color(1f, 1f, 1f, 1f - t));
             _smokeMm.SetInstanceTransform(smVis++, new Transform3D(Basis.Identity.Scaled(new Vector3(s, s, s)), sm.Pos));
         }
         _smokeMm.VisibleInstanceCount = smVis;

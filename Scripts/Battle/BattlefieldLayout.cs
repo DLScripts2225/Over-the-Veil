@@ -331,6 +331,8 @@ public sealed class BattlefieldLayout
             foreach (float gx in gxSlots)
                 garrisons.Add(new TrenchGarrisonSpec($"tr_cp_{gIdx++}", Alliance.CentralPowers, new Vec2(gx, line.CenterZ(gx)), 6.0f));
 
+        // Concrete was poured on level ground; without this the garrison and its sandbags stand on old crater rims.
+        craters.RemoveAll(c => structures.Any(s => s.DistanceTo(new Vec2(c.X, c.Z)) < c.Radius * 1.5f));
         StructurePlacer.AddBuildings(structures, effectiveSeed, ruinDensity, fireLines.Concat(aux).ToArray(), craters, gaps, objectives, woods);
 
         return new BattlefieldLayout(

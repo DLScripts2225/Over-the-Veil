@@ -3,8 +3,8 @@
 #   .\Tools\Trailer\reshoot.ps1 -Shots central,entente  refilm only those shots, then edit
 #   .\Tools\Trailer\reshoot.ps1 -EditOnly              re-edit existing footage (new voice, labels or script)
 param(
-    [ValidateSet('campaign', 'entente', 'central', 'conquest')]
-    [string[]]$Shots = @('campaign', 'entente', 'central', 'conquest'),
+    [ValidateSet('campaign', 'entente', 'central', 'conquest', 'destruction')]
+    [string[]]$Shots = @('campaign', 'entente', 'central', 'conquest', 'destruction'),
     [switch]$EditOnly,
     [string]$PiperDir = 'C:\Game Screenshots\voice',
     [string]$OutFile = "C:\Game Screenshots\over_the_veil_trailer_$(Get-Date -Format 'yyyyMMdd_HHmm').mp4"

@@ -61,12 +61,17 @@ public partial class BattlefieldGenerator : Node3D
 
     /// <summary>Throws up dirt: along a trench as it is blown in, and where trees fall.</summary>
     public Action<Vector3>? DirtBurst { get; set; }
+    public Action<Vector3, float>? DustCloud { get; set; }
 
     public void FellTree(BattleTree tree) => _trees.OnFelled(tree);
 
     public void TearWire(WireSection wire) => _wire.OnHit(wire);
 
-    public void BreakStructure(BattleStructure structure) => _structures.OnBroken(structure);
+    public void BreakStructure(BattleStructure structure)
+    {
+        _structures.Dust = DustCloud;
+        _structures.OnBroken(structure);
+    }
 
     public void SyncDamage(float dt)
     {
@@ -82,6 +87,7 @@ public partial class BattlefieldGenerator : Node3D
     {
         _craters.SpawnCrater(worldPos, radius);
         _trenches.OnShell(worldPos, radius);
+        _structures.OnShell(worldPos, radius);
         foreach (var hasty in _hastyNodes.Values) hasty.OnShell(worldPos, radius);
     }
 

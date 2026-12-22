@@ -57,7 +57,7 @@ const label = (t, a, b, hud) => hud
 const GRADE = 'eq=contrast=1.06:saturation=1.08,vignette=PI/7';
 // Cinematic takes get a cold dusk grade; takes with the interface stay close to what the player sees.
 const DUSK = 'eq=gamma=1.32:contrast=1.15:saturation=1.3,colorbalance=rs=-.05:bs=.07:rh=.06:bh=-.05', PLAY = 'eq=gamma=1.6:contrast=1.08:saturation=1.2';
-const look = (c) => (/entente|central/.test(c.src) || /^sector/.test(c.mark) ? [DUSK] : /^(plan|advance)/.test(c.mark) ? [PLAY] : []);
+const look = (c) => (/entente|central|destruction/.test(c.src) || /^sector/.test(c.mark) ? [DUSK] : /^(plan|advance)/.test(c.mark) ? [PLAY] : []);
 const ENC = ['-c:v', 'libx264', '-crf', '14', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-c:a', 'pcm_s16le', '-ar', '48000', '-ac', '2'];
 
 const parts = [];

@@ -7,7 +7,7 @@ namespace OverTheVeil.App;
 
 /// <summary>
 /// Films trailer footage with `--write-movie out.avi --fixed-fps 30 -- --trailer-shot=NAME`.
-/// `Tools/Trailer/reshoot.ps1` films every shot and cuts the trailer. Shots: menu, campaign, entente, central, conquest.
+/// `Tools/Trailer/reshoot.ps1` films every shot and cuts the trailer. Shots: menu, campaign, entente, central, conquest, destruction.
 /// Prints "[Trailer] MARK name frame" so the edit can cut on exact movie frames.
 /// </summary>
 public static class TrailerShotRunner
@@ -29,6 +29,7 @@ public static class TrailerShotRunner
                 case "entente": await TrailerBattleShots.EntenteAsync(game); break;
                 case "central": await TrailerBattleShots.CentralAsync(game); break;
                 case "conquest": await TrailerConquestShot.RunAsync(game); break;
+                case "destruction": await TrailerDestructionShot.RunAsync(game); break;
                 case "review-trees": await TrailerBattleShots.ReviewTreesAsync(game); break;
                 case "review-map": await TrailerMapShot.RunAsync(game); break;
                 case "review-wire": await TrailerBattleShots.ReviewWireAsync(game); break;

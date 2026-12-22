@@ -11,9 +11,10 @@ namespace OverTheVeil.App;
 /// </summary>
 public static class TrailerBattleShots
 {
-    private sealed class Stage(GameStateNode game, BattleScreen battle, Alliance side)
+    internal sealed class Stage(GameStateNode game, BattleScreen battle, Alliance side)
     {
         public readonly BattleSim Sim = battle.GetSim();
+        public readonly CombatVfx Vfx = battle.GetCombatVfx();
         public readonly TrailerCamera Cam = TrailerCamera.Attach(battle);
         public float Front => side == Alliance.Entente ? 0f : 180f; // camera yaw that faces the attackers
 
@@ -33,10 +34,10 @@ public static class TrailerBattleShots
             await TrailerShotRunner.Film(game, name, frames, t => Aim(sq.Position, lens(t)));
         }
 
-        public async Task LookAtAsync(string name, Vec2 spot, int frames, Func<float, Lens> lens)
+        public async Task LookAtAsync(string name, Vec2 spot, int frames, Func<float, Lens> lens, Action? perFrame = null)
         {
             Cam.Cut();
-            await TrailerShotRunner.Film(game, name, frames, t => Aim(spot, lens(t)));
+            await TrailerShotRunner.Film(game, name, frames, t => { perFrame?.Invoke(); Aim(spot, lens(t)); });
         }
 
         public async Task SpellAsync(string spell, SquadState? victim, Func<float, Lens> lens)
@@ -62,11 +63,11 @@ public static class TrailerBattleShots
     }
 
     /// <summary>One camera setting. Yaw is measured from straight in front of the attackers.</summary>
-    private readonly record struct Lens(float Distance, float Height, float Look, float Yaw, float Fov);
+    internal readonly record struct Lens(float Distance, float Height, float Look, float Yaw, float Fov);
 
-    private static float Mix(float a, float b, float t) => Mathf.Lerp(a, b, Mathf.SmoothStep(0f, 1f, t));
+    internal static float Mix(float a, float b, float t) => Mathf.Lerp(a, b, Mathf.SmoothStep(0f, 1f, t));
 
-    private static async Task<Stage> OpenAsync(GameStateNode game, BattleSetup setup)
+    internal static async Task<Stage> OpenAsync(GameStateNode game, BattleSetup setup)
     {
         var battle = await TrailerShotRunner.LoadBattleAsync(game, setup);
         var side = setup.AttackerAlliance;

@@ -6,7 +6,7 @@ Known gaps: none against the battle brief. At equal strength (`--match-power=1 -
 
 ## Log
 <!-- Newest first. Keep 5 entries, max 300 characters each: what changed, what's next. -->
-- 2026-12-22: Pillboxes hold a garrison and crack, breach and collapse under heavy guns; farms, churches and walls give cover and fall too. AI shells pillboxes first. Balance within noise. Check: `--trailer-shot=review-structures`. Tests 244/244, 65/61 fps. Next: trailer, then step 6.
+- 2026-12-22: Pillboxes hold garrisons and collapse under heavy guns; farms, churches and walls fall too; new shell bursts (`BlastVfx`). Attackers win 34.6/39.3% (was 37.1/43.6, within noise; watch it). Tests 244/244, 65/61 fps. Trailer shots ready, reshoot not run: `Tools/Trailer/reshoot.ps1`.
 - 2026-12-22: Campaign map rebuilt with Blender: eroded relief, 50 cities with landmarks (ruined versions baked, unused), baked woods, armies as their own soldiers, names that keep apart. Rules unchanged. Check: `--trailer-shot=review-map`. Tests 237/237, 74 fps. Next: buildings (step 5).
 - 2026-12-22: Wire is thin, barbed and cuttable: two shells, or the tank or Golem, open a gap and squads nearby re-route; attacking AI shells wire first (`BattleSim.Wire`, `WireView`). Balance 37/44%. Check: `--trailer-shot=review-wire`. Tests 237/237, 69 fps. Next: campaign map.
 - 2026-12-22: The AI now takes cover in woods and shells enemies there; the tank and Golem push over trees they drive into (`NearestWoods`, `PushOverTrees`). Balance unchanged: forest 36%, plains 43%. Next: wire (step 4).
