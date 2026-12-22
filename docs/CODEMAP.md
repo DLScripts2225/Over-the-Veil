@@ -21,6 +21,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Artillery | Battle/**ArtillerySystem**, ArtilleryDispersion (accuracy by war year) | Battle/**ArtilleryController** |
 | Routes and spacing | Battle/BattlePathfinder, RouteBarriers, SquadMarch, SquadSlotPlanner, SquadSpacing, SectorSpots | |
 | Individual soldiers | Battle/SquadSoldiers, **SoldierLocomotion**, SoldierGround, FormationLayout | Battle/**RegimentView** |
+| Human soldiers (motion capture) | Battle/BattleSim.GoToGround (prone and kneeling rule) | Battle/**SkinnedSoldiers**, Assets/Shaders/soldier_skinned.gdshader, App/SoldierModelImporter, Tools/AssetPipeline/soldiers (Blender) |
 | Unit models | Battle/SoldierGear | Battle/UnitMeshBuilder, SoldierMeshBuilder, AetherUnitBuilder, MarkIvTankVisuals, MarkIvTrack, GolemRig, HeavyUnitMotion, UnitMaterials |
 | Battlefield | Battle/BattlefieldLayout, TrenchLines, TrenchCrossings, TerrainField, TerrainMovement | Battle/BattlefieldGenerator, TerrainMeshBuilder, TrenchBuilder, ScatterBuilder, BattleAtmosphere |
 | Combat effects | | Battle/**CombatVfx**, CombatLightPool, BattleParticles, DynamicCraterPool |

@@ -4,6 +4,7 @@ using Xunit;
 
 namespace OverTheVeil.Tests;
 
+[Collection("TerrainStaticState")]
 public sealed class ArtilleryAndStanceTests
 {
     private static BattleSim MakeSim(int entMunitions = 120)

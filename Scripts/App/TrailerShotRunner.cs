@@ -29,6 +29,7 @@ public static class TrailerShotRunner
                 case "entente": await TrailerBattleShots.EntenteAsync(game); break;
                 case "central": await TrailerBattleShots.CentralAsync(game); break;
                 case "conquest": await TrailerConquestShot.RunAsync(game); break;
+                case var _ when shot.StartsWith("review-"): await TrailerBattleShots.ReviewAsync(game, shot["review-".Length..]); break;
                 default: GD.PushError($"[Trailer] Unknown shot '{shot}'"); break;
             }
             Mark("end");

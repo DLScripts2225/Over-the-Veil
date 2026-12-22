@@ -70,7 +70,7 @@ public sealed partial class BattleSim
                     var cover = EvaluateCoverFor(enemy);
                     bool directHit = d < m.Radius * 0.25f;
                     var (dmgMult, supMult) = ArtilleryCoverMultipliers(cover, directHit, Rules);
-                    int lost = enemy.ApplyDamage(125f * falloff * dmgMult);
+                    int lost = enemy.ApplyDamage(125f * falloff * dmgMult * PostureShellMult(enemy, Rules));
                     OnModelsLost(enemy, lost);
                     if (enemy.HexSurgeTimer <= 0f)
                         enemy.Suppression = Math.Min(100f, enemy.Suppression + 45f * falloff * supMult);

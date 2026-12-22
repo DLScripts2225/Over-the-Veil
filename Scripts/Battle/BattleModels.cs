@@ -169,6 +169,9 @@ public sealed class SquadState
     public bool IsInTrench => GarrisonTrenchId is not null && IsGarrisoned;
     public bool IsStationary => Order == OrderKind.Hold || (Order == OrderKind.Garrison && IsGarrisoned);
     public bool FlankAssigned { get; set; }
+    /// <summary>Halted outside a trench long enough to lie down or kneel (BattleSim.GoToGround).</summary>
+    public bool IsGoneToGround { get; set; }
+    public float HaltedSeconds { get; set; }
     public bool IsConcealed => ConcealedTimer > 0f || (Def.Has(UnitTrait.ShroudStep) && Suppression < 35f);
     public CoverState CurrentCover { get; set; } = CoverState.Open;
     public string ArtilleryStatusTag { get; set; } = "";

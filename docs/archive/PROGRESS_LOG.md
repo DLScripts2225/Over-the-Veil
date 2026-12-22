@@ -2,6 +2,7 @@
 
 Entries moved out of `docs/PROGRESS.md`. Newest first. Brief paths named here now live in `docs/archive/`.
 
+- 2026-12-21: Guns after an army's strongest count half (`Army.CombinedStrength`). Tests 216/216. 120 AI-only campaigns: 52/68, median end turn 25. Next: `docs/archive/REGIMENT_COUNT_RATING.md` (more regiments win too often at equal rating).
 - 2026-12-21: Gun ratings rise from 1916 (`Regiment.StrengthIn(year)`) in odds card, auto-resolve, campaign AI and playtests. Tests 215/215. 120 AI-only campaigns: 55/65, median end turn 25.
 - 2026-12-21: Attacking AI guns now shell the sector their infantry is assaulting. Tests 211/211. Attackers win 45% in 1914, 56% in 1918; artillery-heavy 18% and 50%.
 - 2026-12-21: Artillery accuracy by war year (`Battle/ArtilleryDispersion`): elliptical scatter, zeroing-in, near-miss suppression, matching reticles; playtest `--year=`. Tests 210/210. Attackers win 44% in 1914, 45% in 1916, 54% in 1918. Next: artillery-heavy attackers win only 12% in 1914.

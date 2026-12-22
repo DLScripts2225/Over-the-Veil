@@ -4,6 +4,7 @@ using Xunit;
 
 namespace OverTheVeil.Tests;
 
+[Collection("TerrainStaticState")]
 public class Phase1StabilityTests
 {
     [Fact]

@@ -39,3 +39,15 @@ Place exported `.glb` files at `Assets/Models/Units/<visualTag>.glb`:
 ## 3. Optional Free Generation & Mixamo Rigging
 - **Batch static `.glb` generation:** `pip install gradio_client` then `python Tools\AssetPipeline\generate_glb_free.py --all` (or `--unit fr_poilu`), or copy prompts from `Tools/AssetPipeline/asset_manifest.json` into Tripo3D / Meshy.ai / Hyper3D Rodin.
 - **Mixamo rigging:** Upload humanoid `.glb`/`.fbx` to [mixamo.com](https://www.mixamo.com), export `Rifle Idle`, `Rifle Run`, `Firing Rifle`, and `Dying`, and combine into `Assets/Models/Units/<visualTag>.glb` in Blender.
+
+## Human soldiers (`soldiers/`)
+
+Needs Blender 5.3 with the MPFB add-on, and the Mixamo clips named in `animate.py` as FBX files in `artifacts/mocap` (git-ignored; never commit them).
+
+1. `blender -b --python Tools/AssetPipeline/soldiers/make.py -- poilu <repo>/artifacts/mocap <repo>/artifacts/soldiers model clips preview`
+   builds the body and uniform, bakes the textures, fits the movements and renders poses to `artifacts/soldiers/preview`. Use full paths.
+2. Copy `artifacts/soldiers/poilu_*.png` to `Assets/Models/Soldiers` and run Godot once with `--headless --path . --import`.
+3. `<godot> --headless --path . -- --import-soldier=artifacts/soldiers/poilu.soldier`
+4. Look it over: `--fixed-fps 30 --write-movie out.avi -- --trailer-shot=review-fr_poilu`
+
+A new unit needs its own `soldiers/<name>.py` with `build()` and `RIFLE_REST`, and a line in `SkinnedSoldiers.ModelFor`.

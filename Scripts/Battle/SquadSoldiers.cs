@@ -79,6 +79,8 @@ public sealed class SquadSoldiers
 
         bool moving = Squad.CurrentSpeed > 0.15f && !Squad.IsInTrench;
         bool crouched = Squad.CurrentCover != CoverState.Open || (Squad.Suppression >= 45f && !Squad.Def.Has(UnitTrait.Unbreakable));
+        Locomotion.Posture = !Squad.IsGoneToGround ? GroundPosture.Standing
+            : Squad.Stance == UnitStance.DugIn || Squad.IsPinned ? GroundPosture.AllProne : GroundPosture.Mixed;
         bool aiming = Squad.FireFlashTimer > 0f && !Squad.LastFireWasMelee;
         float maxSpeed = MathF.Max(1.8f, MathF.Max(Squad.Def.Speed, Squad.CurrentSpeed) * 1.35f);
         Locomotion.Step(BattleClock.FixedTick, maxSpeed, moving, crouched, aiming, grid, _height);

@@ -4,6 +4,7 @@ using Xunit;
 
 namespace OverTheVeil.Tests;
 
+[Collection("TerrainStaticState")]
 public sealed class UnitTraitTests
 {
     private static BattleSim MakePair(string ententeId, string cpId) => new(new BattleSetup(

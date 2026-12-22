@@ -4,6 +4,7 @@ using Xunit;
 
 namespace OverTheVeil.Tests;
 
+[Collection("TerrainStaticState")]
 public sealed class BattleMortarAndSmokeTests
 {
     private static BattleSim MakePausedSim()

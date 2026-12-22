@@ -579,7 +579,7 @@ public sealed class ArtillerySystem
             float falloff = 1f - 0.55f * (d / p.Spec.ExplosionRadius);
             bool directHit = d < p.Spec.ExplosionRadius * 0.25f;
             var (dmgMult, supMult) = BattleSim.ArtilleryCoverMultipliers(cover, directHit, sim.Rules);
-            int lost = sq.ApplyDamage(p.Spec.Damage * falloff * dmgMult);
+            int lost = sq.ApplyDamage(p.Spec.Damage * falloff * dmgMult * BattleSim.PostureShellMult(sq, sim.Rules));
             sim.OnModelsLost(sq, lost);
 
             if (sq.HexSurgeTimer <= 0f)

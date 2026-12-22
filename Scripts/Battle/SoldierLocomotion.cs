@@ -19,6 +19,7 @@ public struct IndividualSoldier
     public bool Alive;
     public float StepLength;      // metres per step, drives the leg swing
     public float CrouchWeight;
+    public float DownWeight;      // 0 standing, 1 kneeling, 2 lying prone
     public float AimWeight;
     public bool HasInitializedY;
     public bool FacesTravel;      // facing his walking direction rather than his place's direction
@@ -26,6 +27,8 @@ public struct IndividualSoldier
     public float StillTimer;
     public float PrevX, PrevZ, PrevY, PrevHeading, PrevStridePhase, PrevStepLength; // last step, for interpolation
 }
+
+public enum GroundPosture { Standing, Mixed, AllProne }
 
 /// <summary>
 /// Pure C# per-soldier locomotion engine. Each soldier walks independently toward his assigned slot
@@ -65,6 +68,9 @@ public sealed class SoldierLocomotion
 
     /// <summary>When set, men who have stopped face this way (toward the enemy) instead of their place's direction.</summary>
     public float? FaceYaw { get; set; }
+    /// <summary>How the squad has gone to ground: not at all, front men prone and the rest kneeling, or everyone prone.</summary>
+    public GroundPosture Posture { get; set; }
+    private const float GetDownRate = 1.6f, GetUpRate = 3.2f; // postures per second
 
     /// <summary>Men walk around trench walls and pillboxes instead of through them.</summary>
     public bool AvoidWalls { get; init; }
@@ -392,7 +398,8 @@ public sealed class SoldierLocomotion
             return;
         }
 
-        if (_closeRanksTimer > 0f && (_closeRanksTimer -= dt) <= 0f) CloseRanks();
+        // Men who have gone to ground stay where they are; the gaps are filled once the squad is on its feet again.
+        if (_closeRanksTimer > 0f && Posture == GroundPosture.Standing && (_closeRanksTimer -= dt) <= 0f) CloseRanks();
         if (squadMoving && !_wasSquadMoving)
             for (int i = 0; i < Capacity; i++) Soldiers[i].MoveOrderTimer = 0f;
         _wasSquadMoving = squadMoving;
@@ -427,6 +434,13 @@ public sealed class SoldierLocomotion
 
             float blend = 1f - MathF.Exp(-8.0f * dt);
             sol.CrouchWeight += ((isCrouched ? 1f : 0f) - sol.CrouchWeight) * blend;
+            float down = sol.Speed > 0.35f ? 0f : Posture switch
+            {
+                GroundPosture.AllProne => 2f,
+                GroundPosture.Mixed => slot < Capacity / 2 ? 2f : 1f, // the front ranks lie down so the men behind can fire over them
+                _ => 0f,
+            };
+            sol.DownWeight += Math.Clamp(down - sol.DownWeight, -GetUpRate * dt, GetDownRate * sol.PaceScale * dt);
             sol.AimWeight += ((isAiming && sol.Speed < 1.2f ? 1f : 0f) - sol.AimWeight) * blend;
         }
 

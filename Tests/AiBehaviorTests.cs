@@ -5,6 +5,7 @@ using Xunit;
 
 namespace OverTheVeil.Tests;
 
+[Collection("TerrainStaticState")]
 public sealed class AiBehaviorTests
 {
     [Fact]

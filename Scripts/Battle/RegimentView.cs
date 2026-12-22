@@ -33,6 +33,7 @@ public partial class RegimentView : Node3D
     private float _prevTotalHp;
     private MultiMesh[] _variants = Array.Empty<MultiMesh>();
     private bool _isRigged;
+    private bool _isSkinned; // motion-captured human model (SkinnedSoldiers)
     private readonly List<Node3D> _riggedNodes = new();
     private readonly List<AnimationPlayer?> _riggedAnimPlayers = new();
     private string?[] _activeClip = Array.Empty<string?>();
@@ -127,6 +128,7 @@ public partial class RegimentView : Node3D
         _prevAlive = Math.Min(Squad.AliveModels, _slots.Length);
 
         _isRigged = UnitAssetLoader.IsRiggedScene(def);
+        _isSkinned = !_isRigged && _isAnimatedInfantry && !_isMounted && SkinnedSoldiers.Has(def);
         _slots = (Squad.CurrentCover == CoverState.Trench && !Squad.Def.Has(UnitTrait.Armored) && !Squad.Def.Has(UnitTrait.Artillery))
             ? _trenchSlots
             : _openSlots;
@@ -168,7 +170,7 @@ public partial class RegimentView : Node3D
             {
                 // The golem's limbs are separate hinged pieces (GolemRig); its MultiMesh draws only the body.
                 var baseMesh = def.VisualTag == "ah_golem" ? GolemRig.BodyMesh : UnitAssetLoader.GetUnitMesh(def, v);
-                var mesh = _isAnimatedInfantry && !_isMounted ? UnitMaterials.AnimatedInfantryMesh(baseMesh, def.Has(UnitTrait.Armored)) : baseMesh;
+                var mesh = _isSkinned ? SkinnedSoldiers.MeshFor(def)! : _isAnimatedInfantry && !_isMounted ? UnitMaterials.AnimatedInfantryMesh(baseMesh, def.Has(UnitTrait.Armored)) : baseMesh;
                 _variants[v] = new MultiMesh
                 {
                     TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -232,7 +234,7 @@ public partial class RegimentView : Node3D
         Span<int> indices = stackalloc int[req];
         bool isArtillery = Squad.Def.Has(UnitTrait.Artillery) || Squad.Def.Has(UnitTrait.Indirect);
         float muzzleY = isArtillery ? 1.15f : 1.28f;
-        float fwdOff = isArtillery ? 0.45f : 0.55f;
+        float fwdOff = isArtillery ? 0.45f : _isSkinned ? 1.15f : 0.55f;
         float duration = isArtillery ? 0.30f : 0.19f;
 
         if (_isAnimatedInfantry && !_isRigged)
@@ -250,7 +252,8 @@ public partial class RegimentView : Node3D
                 _feedback.TriggerRecoil(idx, duration);
                 float h = _soldiers.Locomotion.Soldiers[idx].Heading;
                 var solFwd = new Vector3(MathF.Sin(h), 0f, MathF.Cos(h));
-                outMuzzles.Add(_soldierWorldPos[idx] + solFwd * fwdOff + new Vector3(0f, muzzleY, 0f));
+                float muzzle = _isSkinned ? SkinnedSoldiers.MuzzleHeight(_soldiers.Locomotion.Soldiers[idx].DownWeight) : muzzleY;
+                outMuzzles.Add(_soldierWorldPos[idx] + solFwd * fwdOff + new Vector3(0f, muzzle, 0f));
             }
             return pickedAnim;
         }
@@ -590,7 +593,7 @@ public partial class RegimentView : Node3D
             if (sol.Alive) continue;
             float wy = sol.HasInitializedY ? sol.VisualY : TerrainTextures.SampleHeight(sol.WorldX, sol.WorldZ);
             _fallen[idx] = true;
-            _fallAnim[idx] = 0f;
+            _fallAnim[idx] = _isSkinned ? SkinnedSoldiers.FallStart(sol.DownWeight) : 0f;
             _fallenSettled[idx] = false;
             _hiddenWritten[idx] = false;
             _fallenPos[idx] = new Vector3(sol.WorldX, wy, sol.WorldZ);
@@ -642,10 +645,12 @@ public partial class RegimentView : Node3D
 
                 var rot = Basis.FromEuler(new Vector3(kickPitch + flinchPitch + s.LeanZ, pose.Heading, flinchRoll + s.LeanX))
                     .Scaled(new Vector3(s.HeightScale, s.HeightScale * breath, s.HeightScale));
+                if (_isSkinned) rot = Basis.FromEuler(new Vector3(0f, pose.Heading, 0f)).Scaled(Vector3.One * s.HeightScale); // the shader moves him
                 var xf = new Transform3D(rot, _soldierWorldPos[i] + new Vector3(0f, bob, 0f));
                 _variants[v].SetInstanceTransform(instIdx, xf);
-                _variants[v].SetInstanceCustomData(instIdx,
-                    new Color(Mathf.PosMod(pose.StridePhase, Mathf.Tau), pose.StepLength, sol.CrouchWeight, sol.AimWeight));
+                _variants[v].SetInstanceCustomData(instIdx, _isSkinned
+                    ? SkinnedSoldiers.LivingPose(pose, sol, recoil01, flinch01)
+                    : new Color(Mathf.PosMod(pose.StridePhase, Mathf.Tau), pose.StepLength, MathF.Max(sol.CrouchWeight, MathF.Min(sol.DownWeight, 1f)), sol.AimWeight));
 
                 if (_shadowStart >= 0)
                 {
@@ -667,15 +672,15 @@ public partial class RegimentView : Node3D
                 }
                 else
                 {
-                    if (dt > 0f) _fallAnim[i] = Math.Min(1f, _fallAnim[i] + dt * 3.2f);
+                    if (dt > 0f) _fallAnim[i] = Math.Min(1f, _fallAnim[i] + dt * (_isSkinned ? 0.42f : 3.2f));
                     float a = _fallAnim[i];
                     var rot = Basis.FromEuler(new Vector3(a * a * 1.48f, _fallenYaw[i], 0.25f * a))
                         .Scaled(new Vector3(s.HeightScale, s.HeightScale, s.HeightScale));
-                    xf = new Transform3D(rot, _fallenPos[i] + new Vector3(0f, 0.12f * (1f - a) + 0.08f, 0f));
+                    xf = _isSkinned ? SkinnedSoldiers.FallenTransform(_fallenPos[i], _fallenYaw[i], s.HeightScale, a) : new Transform3D(rot, _fallenPos[i] + new Vector3(0f, 0.12f * (1f - a) + 0.08f, 0f));
                     if (a >= 1f) { _fallenFinalXf[i] = xf; _fallenSettled[i] = true; }
                 }
                 _variants[v].SetInstanceTransform(instIdx, xf);
-                _variants[v].SetInstanceCustomData(instIdx, new Color(0f, 0f, 0f, 0f));
+                _variants[v].SetInstanceCustomData(instIdx, _isSkinned ? SkinnedSoldiers.DeathPose(i * 7 + _shadowStart, _fallAnim[i], sol.DownWeight) : new Color(0f, 0f, 0f, 0f));
                 if (i < _attachments.Count) _attachments[i].Visible = false;
                 if (_shadowStart >= 0 && _shadowVisible[i])
                 {

@@ -163,8 +163,7 @@ public sealed partial class BattleSim
                     else if (target.CurrentCover == CoverState.HastyTrench) coverMult = Rules.HastyTrenchRifleDamageMult;
                     else if (target.CurrentCover == CoverState.Crater) coverMult = 0.68f;
                 }
-                if (target.Stance == UnitStance.DugIn) coverMult *= 0.65f;
-                else if (target.Stance == UnitStance.Charge) coverMult *= 1.15f;
+                coverMult *= PostureRifleMult(target);
 
                 bool obscured = Artillery.IsObscuredBySmoke(atk.Position, target.Position);
                 if (!obscured)

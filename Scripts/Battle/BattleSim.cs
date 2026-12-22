@@ -173,6 +173,7 @@ public sealed partial class BattleSim
             if (sq.IsAlive) UpdateFormation(sq, dt);
         UpdateHastyDigging(dt);
         UpdateCoverStates();
+        UpdateGoneToGround(dt);
         UpdateCombat(dt);
         UpdateMoraleAndSuppression(dt);
         UpdateObjectives(dt);

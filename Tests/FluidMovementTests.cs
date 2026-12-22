@@ -80,6 +80,23 @@ public sealed partial class FluidMovementTests
         Assert.Equal(0, fast);
     }
 
+    // Men lying or kneeling under fire do not get up to take a dead man's place.
+    [Fact]
+    public void Casualties_MenGoneToGroundKeepTheirPlaces()
+    {
+        var sim = MakeSim(1916, "fr_poilu");
+        var probe = new FluidProbe(sim, 30);
+        var squad = Attackers(sim)[0];
+        squad.Position = squad.PrevPosition = squad.TargetPos = new Vec2(8f, -22f);
+        probe.Run(8f);
+        Assert.True(squad.IsGoneToGround);
+        squad.AliveModels -= 12;
+        probe.Run(1f);
+        var before = probe.Men(squad).Where(m => m.Alive).Select(m => m.Slot).ToList();
+        probe.Run(8f);
+        Assert.Equal(before, probe.Men(squad).Where(m => m.Alive).Select(m => m.Slot).ToList());
+    }
+
     // 6. Front-rank places are refilled after casualties.
     [Fact]
     public void Casualties_FrontRankClosesUp()
@@ -88,6 +105,7 @@ public sealed partial class FluidMovementTests
         var probe = new FluidProbe(sim, 30);
         var squad = Attackers(sim)[0];
         squad.Position = squad.PrevPosition = squad.TargetPos = new Vec2(8f, -22f);
+        squad.Stance = UnitStance.Charge; // on their feet: men who have gone to ground keep their places instead
         probe.Run(8f);
         squad.AliveModels -= 12;
         probe.Run(8f);

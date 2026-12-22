@@ -97,6 +97,19 @@ public static class TrailerBattleShots
         await s.SpellAsync("fr_solar_flare", s.NearestEnemy(), t => new(Mix(24f, 19f, t), 11f, 1f, Mix(200f, 185f, t), 38f));
     }
 
+    private static float PlayerDistance(float t) => Mix(52f, 20f, t);
+
+    /// <summary>Not in the trailer: looks a regiment over from close by and from the player's camera, to judge a new model.</summary>
+    public static async Task ReviewAsync(GameStateNode game, string unitId)
+    {
+        var s = await OpenAsync(game, TrailerShotRunner.EntenteAttack);
+        await s.FollowAsync("review_front", s.Mine(unitId), 120, t => new(Mix(9f, 7f, t), 1.9f, 1.0f, Mix(30f, 12f, t), 32f));
+        await s.FollowAsync("review_side", s.Mine(unitId), 120, t => new(8f, 2.8f, 0.9f, Mix(100f, 75f, t), 34f));
+        await s.FollowAsync("review_player", s.Mine(unitId), 180, t => new(PlayerDistance(t) * 0.695f, PlayerDistance(t) * 0.719f, 0f, 180f, 48f)); // 46 degrees down, like RtsCamera
+        await s.RunUntilAsync(() => s.Mine(unitId) is not { } u || u.AliveModels < u.Def.ModelCount - 2, 60f);
+        await s.FollowAsync("review_fight", s.Mine(unitId), 240, t => new(Mix(10f, 7.5f, t), 3f, 0.6f, Mix(60f, 35f, t), 36f));
+    }
+
     public static async Task CentralAsync(GameStateNode game)
     {
         var s = await OpenAsync(game, TrailerShotRunner.CentralAttack);
