@@ -6,8 +6,8 @@ Known gaps: none against the battle brief. At equal strength (`--match-power=1 -
 
 ## Log
 <!-- Newest first. Keep 5 entries, max 300 characters each: what changed, what's next. -->
+- 2026-12-22: Ground uses four baked tiles (mud, trampled earth, rubble, dead grass) blended by height; noise tears in mud and water fixed; ripples only in puddles. Tests 225/225, 79/62 fps. Next: visible trench damage and trench kit (step 2 of `VISUALS_AND_DESTRUCTION.md`).
 - 2026-12-22: Every unit is now a human or baked model (all infantry, cavalry, guns with crews, Vickers, tank, Golem). Ordered barrages now recoil the guns; ruins are rubble. Trailer reshot. Tests 225/225, 65/58 fps. Next: `docs/prompts/VISUALS_AND_DESTRUCTION.md`.
 - 2026-12-22: German line infantry is a human model (`soldiers/landser.py`); French and German line infantry have three faces each. Torn hands when starting to walk fixed; battlefield light raised. Tests 225/225, 68 fps. Next: Tommy and other infantry, Mud-Dead, trailer reshoot.
 - 2026-12-22: French Poilu is a human model with motion capture (`SkinnedSoldiers`). Infantry halted in the open goes prone or kneels: -20% rifle, -15% shell damage. Tests 225/225, attacker wins unchanged. Next: other infantry with varied faces, Mud-Dead, trailer reshoot.
 - 2026-12-22: Mark IV rolls off its own fire trench before halting to fire; tracks rebuilt as a rolling loop (`MarkIvTrack`). Tests 219/219. All-out attacks with a tank win a little less (204 to 177 of 400). Next: realistic soldiers (Blender, Mixamo), then reshoot the trailer.
-- 2026-12-22: Trailer rewritten and reshot (78 s): new script, ground-level `TrailerCamera`, dusk grade, whistle cue, no HUD on hero shots. Tests 218/218. Next: human listen to the narration and mix; all eight spells look alike (purple haze) on film.

@@ -54,3 +54,9 @@ Line infantry and cavalry have three faces: repeat steps 1-3 for `poilu_b` and `
 A new unit needs its own `soldiers/<name>.py` with `FACES` and `build(face)`, built from `tailor.py`, `headgear.py`, `outfit.py`, `parts.py` and `rifles.py`, and a line in `SkinnedSoldiers.LookOf`. Horses and riders come from `horse.py` and `mounted.py` (no Mixamo).
 
 Guns, the tank hull and the Golem: `blender -b --python Tools/AssetPipeline/soldiers/props.py -- <machine> <repo>/artifacts/soldiers`, copy the textures to `Assets/Models/Machines`, import, then `<godot> --headless --path . -- --import-machine=artifacts/soldiers/<machine>.prop`.
+
+## Ground (`ground/`)
+1. `blender -b --python Tools/AssetPipeline/ground/make_ground.py -- <repo>/artifacts/ground 2048` sculpts the four seamless tiles.
+2. `<godot> --headless --path . -- --import-ground=artifacts/ground` compresses them into `Assets/Textures/Ground`.
+
+How much grass and rubble each battlefield has is set in `materials/terrain_*.tres` (`grass_amount`, `rubble_amount`).

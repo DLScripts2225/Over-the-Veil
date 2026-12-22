@@ -5,9 +5,9 @@
 [resource]
 render_priority = 0
 shader = ExtResource("1_shader")
-shader_parameter/mud_dry_color = Color(0.16, 0.13, 0.1, 1)
-shader_parameter/mud_wet_color = Color(0.055, 0.048, 0.04, 1)
-shader_parameter/mud_ash_color = Color(0.11, 0.11, 0.105, 1)
+shader_parameter/mud_dry_color = Color(0.21, 0.175, 0.14, 1)
+shader_parameter/mud_wet_color = Color(0.08, 0.068, 0.056, 1)
+shader_parameter/mud_ash_color = Color(0.15, 0.145, 0.135, 1)
 shader_parameter/puddle_water_color = Color(0.024, 0.032, 0.038, 1)
 shader_parameter/overcast_sky_tint = Color(0.3, 0.35, 0.4, 1)
 shader_parameter/world_scale = 0.22
@@ -17,3 +17,5 @@ shader_parameter/wet_rim_width = 0.18
 shader_parameter/rain_intensity = 1.35
 shader_parameter/ripple_scale = 2.6
 shader_parameter/mud_bump_strength = 0.46
+shader_parameter/grass_amount = 0.15
+shader_parameter/rubble_amount = 0.15

@@ -27,8 +27,12 @@ public partial class DynamicCraterPool : Node3D
         };
         var mat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.14f, 0.11f, 0.08f),
-            Roughness = 0.88f,
+            AlbedoColor = new Color(0.38f, 0.32f, 0.26f), // the tile averages 0.42, so this matches the ground
+            AlbedoTexture = ImageTexture.CreateFromImage(GD.Load<Image>(GroundTiles.PathOf("mud", "colour"))),
+            Uv1Triplanar = true,
+            Uv1WorldTriplanar = true,
+            Uv1Scale = Vector3.One * 0.4f,
+            Roughness = 0.95f,
         };
         AddChild(new MultiMeshInstance3D
         {

@@ -17,3 +17,5 @@ shader_parameter/wet_rim_width = 0.12
 shader_parameter/rain_intensity = 0.45
 shader_parameter/ripple_scale = 2.2
 shader_parameter/mud_bump_strength = 0.52
+shader_parameter/grass_amount = 0.55
+shader_parameter/rubble_amount = 0.3

@@ -92,6 +92,8 @@ public partial class GameStateNode : Node
             SoldierModelImporter.Run(this, soldierModel);
         else if (MachineModelImporter.Requested() is { } machineModel)
             MachineModelImporter.Run(this, machineModel);
+        else if (GroundTileImporter.Requested() is { } groundTiles)
+            GroundTileImporter.Run(this, groundTiles);
     }
 
     private async Task CaptureScreenshotsAsync()

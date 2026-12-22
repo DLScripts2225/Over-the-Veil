@@ -35,9 +35,9 @@ public static class TerrainMeshBuilder
                 float x = xs[ix], z = zs[iz];
                 float h = TerrainField.Sample(x, z, out var s);
                 verts[i] = new Vector3(x, h, z);
-                float creviceAo = ComputeCreviceAo(x, z, s.Puddle);
-                // R = trench/crater crevice AO, G = 1, B = 1 - puddle hint (defaults clean on probe quads)
-                colors[i] = new Color(creviceAo, 1f, 1f - Math.Clamp(s.Puddle, 0f, 1f), 1f);
+                float creviceAo = ComputeCreviceAo(x, z, s.Puddle, out float trample);
+                // R = trench/crater crevice AO, G = 1 - trampling, B = 1 - puddle hint, A = 1 - grass (defaults clean on probe quads)
+                colors[i] = new Color(creviceAo, 1f - trample, 1f - Math.Clamp(s.Puddle, 0f, 1f), 1f - Math.Clamp(s.Grass, 0f, 1f));
                 uvs[i] = new Vector2(x, z);
             }
         });
@@ -86,20 +86,23 @@ public static class TerrainMeshBuilder
         return list.ToArray();
     }
 
-    private static float ComputeCreviceAo(float x, float z, float puddle)
+    private const float TrampledReach = 6f;
+
+    private static float ComputeCreviceAo(float x, float z, float puddle, out float trample)
     {
         float minD = 99f;
         foreach (var l in TrenchLines.All)
         {
-            if (z < l.MinZ - 3.0f || z > l.MaxZ + 3.0f) continue;
+            if (z < l.MinZ - TrampledReach || z > l.MaxZ + TrampledReach) continue;
             minD = MathF.Min(minD, l.Query(x, z).Dist);
         }
         foreach (var l in TrenchLines.AuxLines)
         {
-            if (z < l.MinZ - 2.6f || z > l.MaxZ + 2.6f || x < l.MinX - 2.6f || x > l.MaxX + 2.6f) continue;
+            if (z < l.MinZ - TrampledReach || z > l.MaxZ + TrampledReach || x < l.MinX - TrampledReach || x > l.MaxX + TrampledReach) continue;
             minD = MathF.Min(minD, l.Query(x, z).Dist);
         }
 
+        trample = 1f - Math.Clamp((minD - TrenchLines.TopHalfWidth) / (TrampledReach - TrenchLines.TopHalfWidth), 0f, 1f);
         float ao = 1.0f;
         float outer = TrenchLines.TopHalfWidth + 0.65f;
         if (minD < outer)
@@ -124,9 +127,16 @@ public static class TerrainMeshBuilder
         if (ResourceLoader.Exists(matPath))
         {
             var res = GD.Load<ShaderMaterial>(matPath);
-            if (res is not null) return (ShaderMaterial)res.Duplicate();
+            if (res is not null) return WithTiles((ShaderMaterial)res.Duplicate());
         }
         var fallback = GD.Load<Shader>("res://shaders/passchendaele_mud_water.gdshader");
-        return new ShaderMaterial { Shader = fallback };
+        return WithTiles(new ShaderMaterial { Shader = fallback });
+    }
+
+    private static ShaderMaterial WithTiles(ShaderMaterial material)
+    {
+        material.SetShaderParameter("ground_colour", GroundTiles.Colour);
+        material.SetShaderParameter("ground_normal", GroundTiles.Normal);
+        return material;
     }
 }

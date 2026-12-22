@@ -1,6 +1,6 @@
 # Better visuals and destruction: plan
 
-Status: proposal, not started. Written 2026-12-22 after all units got human or baked models.
+Status: approved; step 1 (ground) done 2026-12-22; next is step 2. Written 2026-12-22 after all units got human or baked models.
 Do one numbered step per conversation, in the order at the bottom.
 
 ## Can Blender and Mixamo make ground and building textures?
@@ -11,7 +11,7 @@ Do one numbered step per conversation, in the order at the bottom.
 ## Where things stand (checked in the code)
 | Thing | Looks | Rules today |
 |---|---|---|
-| Ground | Colours computed in a shader; flat and blurry near the camera | - |
+| Ground | Done: four baked tiles (mud, trampled, rubble, grass) blended by height, water fills the boot prints | - |
 | Trenches | Coarse sandbags and flat boards | Have hidden `Integrity`; can be destroyed, but **nothing changes on screen**. Only shells near an *occupying* squad damage them |
 | Craters | Decal and rim; at most 160, then the oldest go | Real cover (-50% shell damage) and slower movement |
 | Trees | Tapered poles | Decoration only: no cover, no obstacle |
@@ -62,6 +62,7 @@ Risks:
 6. A5 light, smoke and spells
 7. B6 repair, only if playtests show that defenders need it
 
-## Decisions for the user
-- Should destruction carry over to the campaign map (a shelled city keeps a weaker fort)? Suggested: not in the first version.
-- Should woods give cover at all? Suggested: yes, otherwise felling trees is only for show.
+## Decided by the user (2026-12-22)
+- Woods give light cover, and lose it when the trees are shelled.
+- Battle damage carries over to the campaign map: a shelled city keeps a weaker fort. Do this after step 5 (needs a
+  save field with a safe default, a repair cost or time, and a campaign balance run).
