@@ -90,9 +90,9 @@ public sealed class CityState
     public bool HasBarracks => Buildings.Any(b => b.Type == BuildingType.Barracks);
     public int EstimatedGarrisonRegiments => Def.Tier switch
     {
-        SettlementTier.Capital => 4,
-        SettlementTier.MajorCity => 3 + (FortLevel >= 2 ? 1 : 0),
-        _ => 2 + (FortLevel >= 2 ? 1 : 0),
+        SettlementTier.Capital => 5,
+        SettlementTier.MajorCity => 4 + (FortLevel >= 2 ? 1 : 0),
+        _ => 3 + (FortLevel >= 2 ? 1 : 0),
     };
 
     public CityState(CityDef def)

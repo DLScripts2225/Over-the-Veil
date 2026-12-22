@@ -64,39 +64,39 @@ public sealed class CampaignBalanceTests
     [Fact]
     public void WeightedVictoryPoints_SymmetricForBothAlliances()
     {
-        // CP captures 40 VP of Entente cities
+        // CP captures 60 VP of Entente cities
         {
             var state = new GameState();
             state.StartNewCampaign(Alliance.Entente);
             var sim = new CampaignSim(state);
 
-            foreach (var id in new[] { "brussels", "antwerp", "liege", "ypres", "namur", "lille", "amiens", "verdun" })
+            foreach (var id in new[] { "brussels", "antwerp", "liege", "ypres", "namur", "lille", "amiens", "verdun", "cardiff", "manchester", "edinburgh", "glasgow" })
                 sim.Provinces.GetCity(id).OwnerFaction = CampaignFaction.Germany;
 
-            // 10 + 5 + 5 + 5 + 1 + 5 + 5 + 5 = 41 VP
+            // 1 capital (10) + 10 major cities (50) + 1 town (1) = 61 VP
             Assert.True(sim.EnemyVictoryPointsCapturedBy(Alliance.CentralPowers) >= CampaignSim.VictoryPointsRequired);
             sim.CheckCampaignVictory();
             Assert.True(sim.IsCampaignOver);
             Assert.Equal(Alliance.CentralPowers, sim.Winner);
         }
 
-        // Entente captures 40 VP of CP cities
+        // Entente captures 60 VP of CP cities
         {
             var state = new GameState();
             state.StartNewCampaign(Alliance.Entente);
             var sim = new CampaignSim(state);
 
-            foreach (var id in new[] { "metz", "cologne", "essen", "munich", "hamburg", "berlin" })
+            foreach (var id in new[] { "metz", "cologne", "essen", "munich", "hamburg", "berlin", "dresden", "breslau", "konigsberg", "prague" })
                 sim.Provinces.GetCity(id).OwnerFaction = CampaignFaction.France;
 
-            // 5 + 5 + 10 + 5 + 5 + 10 = 40 VP
-            Assert.Equal(40, sim.EnemyVictoryPointsCapturedBy(Alliance.Entente));
+            // 2 capitals (20) + 8 major cities (40) = 60 VP
+            Assert.Equal(60, sim.EnemyVictoryPointsCapturedBy(Alliance.Entente));
             sim.CheckCampaignVictory();
             Assert.True(sim.IsCampaignOver);
             Assert.Equal(Alliance.Entente, sim.Winner);
         }
 
-        // 3 enemy Capitals also triggers immediate victory
+        // 4 enemy Capitals also triggers immediate victory
         {
             var state = new GameState();
             state.StartNewCampaign(Alliance.Entente);
@@ -105,7 +105,11 @@ public sealed class CampaignBalanceTests
             foreach (var id in new[] { "berlin", "essen", "vienna" })
                 sim.Provinces.GetCity(id).OwnerFaction = CampaignFaction.France;
 
-            Assert.Equal(3, sim.EnemyCapitalsCapturedBy(Alliance.Entente));
+            sim.CheckCampaignVictory();
+            Assert.False(sim.IsCampaignOver);
+
+            sim.Provinces.GetCity("budapest").OwnerFaction = CampaignFaction.France;
+            Assert.Equal(4, sim.EnemyCapitalsCapturedBy(Alliance.Entente));
             sim.CheckCampaignVictory();
             Assert.True(sim.IsCampaignOver);
             Assert.Equal(Alliance.Entente, sim.Winner);

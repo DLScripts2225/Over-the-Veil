@@ -45,7 +45,9 @@ public sealed class CampaignPersistenceTests
         fr.Regiments[0].CurrentModels = 10;
         int reinforced = sim.TryReinforceArmy(fr.Id);
         Assert.Equal(1, reinforced);
-        Assert.Equal(fr.Regiments[0].Definition.ModelCount, fr.Regiments[0].CurrentModels);
+        Assert.Equal(20, fr.Regiments[0].CurrentModels); // 28-man squad regains at most a third (10) per turn
+        Assert.False(sim.HasRegimentToReinforce(fr));
+        Assert.Equal(0, sim.TryReinforceArmy(fr.Id));
 
         // Position BEF near Verdun and merge into 1st French Army
         var gb = sim.ArmyById("ent_2")!;
@@ -56,7 +58,7 @@ public sealed class CampaignPersistenceTests
     }
 
     [Fact]
-    public void Campaign_DetectsVictoryWhen40EnemyVictoryPointsCaptured_Entente()
+    public void Campaign_DetectsVictoryWhen60EnemyVictoryPointsCaptured_Entente()
     {
         var state = new GameState();
         state.StartNewCampaign(Alliance.Entente);
@@ -66,8 +68,8 @@ public sealed class CampaignPersistenceTests
         sim.CheckCampaignVictory();
         Assert.False(sim.IsCampaignOver);
 
-        // 5 + 5 + 10 + 5 + 5 = 30 VP, then +10 VP (berlin) = 40 VP
-        foreach (var id in new[] { "metz", "cologne", "essen", "munich", "hamburg" })
+        // 8 major cities (40 VP) + essen (10 VP) = 50 VP, then +10 VP (berlin) = 60 VP
+        foreach (var id in new[] { "metz", "cologne", "essen", "munich", "hamburg", "dresden", "breslau", "konigsberg", "prague" })
             sim.Provinces.GetCity(id).OwnerFaction = CampaignFaction.France;
         sim.CheckCampaignVictory();
         Assert.False(sim.IsCampaignOver);
@@ -79,14 +81,14 @@ public sealed class CampaignPersistenceTests
     }
 
     [Fact]
-    public void Campaign_DetectsVictoryWhen40EnemyVictoryPointsCaptured_CentralPowers()
+    public void Campaign_DetectsVictoryWhen60EnemyVictoryPointsCaptured_CentralPowers()
     {
         var state = new GameState();
         state.StartNewCampaign(Alliance.CentralPowers);
         var sim = new CampaignSim(state);
 
-        // 10 + 5 + 5 + 5 + 1 + 5 + 5 = 36 VP, then +5 VP (verdun) = 41 VP
-        foreach (var id in new[] { "brussels", "antwerp", "liege", "ypres", "namur", "lille", "amiens" })
+        // brussels (10 VP) + 9 major cities (45 VP) + namur (1 VP) = 56 VP, then +5 VP (verdun) = 61 VP
+        foreach (var id in new[] { "brussels", "antwerp", "liege", "ypres", "namur", "lille", "amiens", "cardiff", "manchester", "edinburgh", "glasgow" })
             sim.Provinces.GetCity(id).OwnerFaction = CampaignFaction.Germany;
         sim.CheckCampaignVictory();
         Assert.False(sim.IsCampaignOver);

@@ -647,8 +647,7 @@ public partial class CampaignScreen : Node3D
             _armyBox.AddChild(UiKit.MakeLabel($"  • {r.Definition.Name} [{r.CurrentModels}/{r.Definition.ModelCount}]", 14, UiKit.Parchment.Darkened(0.1f), HorizontalAlignment.Left));
 
         bool inFriendly = _sim.Provinces.GetCity(army.SectorId).OwnerAlliance == army.Owner;
-        bool hasDamaged = army.Regiments.Any(r => r.CurrentModels < r.Definition.ModelCount);
-        if (inFriendly && hasDamaged)
+        if (inFriendly && _sim.HasRegimentToReinforce(army))
         {
             var rBtn = UiKit.MakeButton("Reinforce Damaged Regiments", () =>
             {
@@ -657,6 +656,7 @@ public partial class CampaignScreen : Node3D
             }, 270);
             rBtn.CustomMinimumSize = new Vector2(270, 30);
             rBtn.AddThemeFontSizeOverride("font_size", 13);
+            UiKit.BindHoverTip(rBtn, _hoverCard, $"Each damaged regiment regains up to 1/{CampaignSim.TurnsToRebuildRegiment} of its full strength, once per turn.");
             _armyBox.AddChild(rBtn);
         }
 

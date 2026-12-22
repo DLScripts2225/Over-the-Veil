@@ -35,7 +35,7 @@ public sealed class FrontAdvancePlan(GameState state, CampaignSim campaign)
         foreach (var id in campaign.Armies.Where(a => a.Owner == Alliance.Entente).Select(a => a.Id).ToList())
         {
             if (campaign.IsCampaignOver || campaign.ArmyById(id) is not { } army) continue;
-            for (int i = 0; i < 4; i++) campaign.TryReinforceArmy(id);
+            campaign.TryReinforceArmy(id);
             var wish = FactionInfo.UnitNationOf(army.Faction) == Nation.France ? FrenchRecruits : BritishRecruits;
             for (int i = 0; i < 12 && army.Regiments.Count < MaxRegiments; i++) campaign.TryRecruit(id, wish[i % wish.Length]);
             if (army.Regiments.Count < MinRegimentsToAttack) continue;

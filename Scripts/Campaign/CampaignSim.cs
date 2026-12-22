@@ -14,8 +14,10 @@ public sealed record PendingClash(
 /// <summary>Pure C# turn-based campaign simulation over 1914 Europe.</summary>
 public sealed class CampaignSim
 {
-    public const int VictoryPointsRequired = 40;
-    public const int EnemyCapitalsRequired = 3;
+    public const int VictoryPointsRequired = 60;
+    public const int EnemyCapitalsRequired = 4;
+    /// <summary>A regiment regains at most 1/3 of its full strength per turn.</summary>
+    public const int TurnsToRebuildRegiment = 3;
     public const float EnemyCitiesCaptureFraction = 0.75f;
     public const int MaxTurns = 60;
 
@@ -44,6 +46,7 @@ public sealed class CampaignSim
     private readonly GameState _state;
     private readonly Random _rng = new(1914);
     private readonly HashSet<string> _recruitedThisTurn = new(StringComparer.Ordinal);
+    private readonly HashSet<Regiment> _reinforcedThisTurn = new();
     private int _nextArmyNum = 5;
 
     public ProvinceManager Provinces { get; } = new();
@@ -227,7 +230,7 @@ public sealed class CampaignSim
         var art = roster.FirstOrDefault(u => u.Has(UnitTrait.Artillery));
         var elite = roster.FirstOrDefault(u => u.IsSupernatural);
 
-        var ids = new List<string>(4);
+        var ids = new List<string>(5) { lineInf.Id };
         switch (city.Def.Tier)
         {
             case SettlementTier.Capital:
@@ -309,25 +312,31 @@ public sealed class CampaignSim
 
         var reg = army.Regiments[regimentIndex];
         var def = reg.Definition;
-        if (reg.CurrentModels >= def.ModelCount) return false;
+        if (reg.CurrentModels >= def.ModelCount || _reinforcedThisTurn.Contains(reg)) return false;
 
         if (def.IsSupernatural && IsAetherStarved(army.Owner)) return false;
 
-        float missingFrac = (float)(def.ModelCount - reg.CurrentModels) / def.ModelCount;
+        int perTurn = Math.Max(1, (int)MathF.Ceiling((float)def.ModelCount / TurnsToRebuildRegiment));
+        int added = Math.Min(def.ModelCount - reg.CurrentModels, perTurn);
+        float addedFrac = (float)added / def.ModelCount;
         var cost = new ResourceBundle(
-            Treasury: Math.Max(10, (int)MathF.Ceiling(missingFrac * def.ReqCost * 0.75f)),
-            Food: (def.IsSupernatural && def.IsUnbreakable) ? 0 : Math.Max(4, (int)MathF.Ceiling(missingFrac * 15f)),
-            CoalSteel: (def.Has(UnitTrait.Armored) || def.Has(UnitTrait.Artillery)) ? Math.Max(5, (int)MathF.Ceiling(missingFrac * 40f)) : 0,
-            Munitions: Math.Max(5, (int)MathF.Ceiling(missingFrac * 15f)),
-            Manpower: Math.Max(4, (int)MathF.Ceiling((def.ModelCount - reg.CurrentModels) * 1.5f)),
-            Aether: (int)MathF.Ceiling(missingFrac * def.AetherCost * 0.75f));
+            Treasury: Math.Max(10, (int)MathF.Ceiling(addedFrac * def.ReqCost * 0.75f)),
+            Food: (def.IsSupernatural && def.IsUnbreakable) ? 0 : Math.Max(4, (int)MathF.Ceiling(addedFrac * 15f)),
+            CoalSteel: (def.Has(UnitTrait.Armored) || def.Has(UnitTrait.Artillery)) ? Math.Max(5, (int)MathF.Ceiling(addedFrac * 40f)) : 0,
+            Munitions: Math.Max(5, (int)MathF.Ceiling(addedFrac * 15f)),
+            Manpower: Math.Max(4, (int)MathF.Ceiling(added * 1.5f)),
+            Aether: (int)MathF.Ceiling(addedFrac * def.AetherCost * 0.75f));
 
         if (!_state.TrySpendBundle(army.Owner, cost)) return false;
 
-        reg.CurrentModels = def.ModelCount;
+        reg.CurrentModels += added;
+        _reinforcedThisTurn.Add(reg);
         LastLog = $"Reinforced {def.Name} in {army.Name}.";
         return true;
     }
+
+    public bool HasRegimentToReinforce(Army army) =>
+        army.Regiments.Any(r => r.CurrentModels < r.Definition.ModelCount && !_reinforcedThisTurn.Contains(r));
 
     public int TryReinforceArmy(string armyId)
     {
@@ -645,6 +654,7 @@ public sealed class CampaignSim
     {
         if (IsCampaignOver || PendingClash is not null) return;
         _recruitedThisTurn.Clear();
+        _reinforcedThisTurn.Clear();
         _state.AdvanceTurn();
 
         bool entDeficit = Economy.ProcessTurn(Alliance.Entente, _state, Provinces, Armies);

@@ -2,6 +2,7 @@
 
 Entries moved out of `docs/PROGRESS.md`. Newest first. Brief paths named here now live in `docs/archive/`.
 
+- 2026-12-21: Trench battle balance merged: tested patch, playtester `--suite=balance`, auto-resolve follows the odds card. Plains attackers win 43% (Entente 40, Central 46).
 - 2026-12-21: Agent quota pass: short log, `docs/archive/`, `docs/CODEMAP.md`, tighter `AGENTS.md` and `CLAUDE.md`. No game code changed.
 - 2026-12-21: Repo cleanup: removed stale scripts, a dead shader and the unused terrain texture loader.
 - 2026-12-21: Implemented `docs/BALANCE_HANDOFF.md` (Phases 1–6 + 5 mandatory patches): re-tiered 6 French cities to Town & updated building seeds, compressed economy with Royal Navy blockade/Entente maritime scaling/CP +15% industry & tiered upkeep, unlocked Town Barracks + province AetherSanctum checks + 1.0x/1.5x/2.0x upgrades + unrest/order fixes, added symmetric 40 VP / 3-Capital victory & persistent `GarrisonHealthRatio` (v4-compatible) + null-safe field recruit surcharge/1-per-turn cap, wired Aether infusion (skipping garrisons)/harvest (incl. AutoResolve) & battle regen tuning, upgraded two-pass AI (edicts, MajorCity builds, 3rd/4th army, unit filtering, land-reachable blockade bonus) & CampaignScreen VP/tooltips, added `Tests/CampaignBalanceTests.cs` and reconciled legacy assertions. Build 0 warn/0 err, tests 163/163 pass.

@@ -97,4 +97,32 @@ public sealed class CampaignAiTests
         foreach (var r in french.Regiments) r.CurrentModels = 1;
         Assert.False(CampaignAiOdds.ShouldFightBlocker(french, german.WorldPos, sim.Armies, sim.Provinces));
     }
+
+    [Fact]
+    public void GarrisonSize_MatchesCityPanel()
+    {
+        var sim = NewCampaign();
+        foreach (var city in sim.Provinces.Cities)
+            Assert.Equal(city.EstimatedGarrisonRegiments, CampaignSim.BuildGarrisonArmy(city).Regiments.Count);
+    }
+
+    [Fact]
+    public void DamagedRegiment_RebuildsOverThreeTurns()
+    {
+        var sim = NewCampaign();
+        var bef = sim.ArmyById("ent_2")!;
+        var reg = bef.Regiments[0];
+        int full = reg.Definition.ModelCount;
+        reg.CurrentModels = 1;
+        for (int turn = 1; turn <= 3; turn++)
+        {
+            Assert.True(sim.TryReinforceRegiment("ent_2", 0));
+            Assert.False(sim.TryReinforceRegiment("ent_2", 0));
+            Assert.Equal(turn == 3, reg.CurrentModels == full);
+            sim.EndTurn();
+            int before = reg.CurrentModels;
+            if (sim.PendingClash is not null) sim.ResolvePendingAuto();
+            reg.CurrentModels = before; // ignore losses if the AI attacked London
+        }
+    }
 }
