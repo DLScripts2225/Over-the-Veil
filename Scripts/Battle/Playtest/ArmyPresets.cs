@@ -44,9 +44,9 @@ public static class ArmyPresets
         ("large", "entente_large", "central_large"),
     };
 
-    /// <summary>Total campaign <see cref="OverTheVeil.Campaign.Regiment.StrengthIn"/> of an army.</summary>
+    /// <summary>Total campaign <see cref="OverTheVeil.Campaign.Army.CombinedStrength"/> of an army.</summary>
     public static float Power(IEnumerable<BattleRegimentSpec> army, int warYear = WarCalendar.StartYear) =>
-        army.Sum(r => new OverTheVeil.Campaign.Regiment(r.UnitId, r.ModelCount).StrengthIn(warYear));
+        OverTheVeil.Campaign.Army.CombinedStrength(army.Select(r => new OverTheVeil.Campaign.Regiment(r.UnitId, r.ModelCount)), warYear);
 
     /// <summary>
     /// Trims men one at a time from the squad closest to full strength until attacker/defender power matches <paramref name="targetRatio"/>.

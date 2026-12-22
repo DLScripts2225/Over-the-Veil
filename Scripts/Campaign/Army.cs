@@ -166,7 +166,30 @@ public sealed class Army
         SyncMovementFromFreeMp();
     }
 
-    public float StrengthIn(int warYear) => Regiments.Sum(r => r.StrengthIn(warYear));
+    public float StrengthIn(int warYear) => CombinedStrength(Regiments, warYear);
+
+    /// <summary>What each gun regiment after the strongest one counts for: all batteries draw on one ammunition supply.</summary>
+    public const float ExtraGunShare = 0.5f;
+
+    /// <summary>Rating of regiments fighting together. Supernatural units are scaled by <paramref name="supernaturalMult"/>.</summary>
+    public static float CombinedStrength(IEnumerable<Regiment> regiments, int warYear, float supernaturalMult = 1f)
+    {
+        float total = 0f, guns = 0f, bestGun = 0f;
+        foreach (var r in regiments)
+        {
+            float s = r.StrengthIn(warYear);
+            if (r.Definition.Has(UnitTrait.Artillery))
+            {
+                guns += s;
+                bestGun = Math.Max(bestGun, s);
+            }
+            else
+            {
+                total += r.Definition.IsSupernatural ? s * supernaturalMult : s;
+            }
+        }
+        return total + bestGun + (guns - bestGun) * ExtraGunShare;
+    }
     public int TotalModels => Regiments.Sum(r => r.CurrentModels);
     public bool IsDefeated => Regiments.All(r => r.IsDestroyed);
 }

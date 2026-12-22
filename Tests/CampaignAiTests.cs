@@ -104,6 +104,19 @@ public sealed class CampaignAiTests
     }
 
     [Fact]
+    public void ExtraGuns_CountHalf_AndTheStrongestCountsInFull()
+    {
+        var infantry = new Regiment("de_infanterie");
+        var weak = new Regiment("de_minenwerfer");
+        var strong = new Regiment("ah_skoda");
+        float expected = infantry.StrengthIn(1918) + strong.StrengthIn(1918) + weak.StrengthIn(1918) * Army.ExtraGunShare;
+
+        Assert.Equal(expected, Army.CombinedStrength(new[] { infantry, weak, strong }, 1918), 2);
+        Assert.Equal(expected, Army.CombinedStrength(new[] { strong, infantry, weak }, 1918), 2); // order does not matter
+        Assert.Equal(infantry.StrengthIn(1918) + weak.StrengthIn(1918), Army.CombinedStrength(new[] { infantry, weak }, 1918), 2);
+    }
+
+    [Fact]
     public void OddsCardAndAi_UseTheCampaignYear()
     {
         var state = new GameState();

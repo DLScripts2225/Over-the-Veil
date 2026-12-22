@@ -19,17 +19,8 @@ public sealed record CombatOddsEstimate(
 /// <summary>Strength-based campaign battle auto-resolver and combat odds estimator sharing one power model.</summary>
 public static class AutoResolve
 {
-    private static float EffectiveStrength(Army army, bool aetherStarved, int warYear)
-    {
-        float total = 0f;
-        foreach (var r in army.Regiments)
-        {
-            float s = r.StrengthIn(warYear);
-            if (aetherStarved && r.Definition.IsSupernatural) s *= 0.90f;
-            total += s;
-        }
-        return total;
-    }
+    private static float EffectiveStrength(Army army, bool aetherStarved, int warYear) =>
+        Army.CombinedStrength(army.Regiments, warYear, aetherStarved ? 0.90f : 1f);
 
     public static (float AttackerPower, float DefenderPower) ComputePowers(
         Army attacker,
