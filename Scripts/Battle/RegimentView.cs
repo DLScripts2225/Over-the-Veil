@@ -157,20 +157,21 @@ public partial class RegimentView : Node3D
         }
         else
         {
-            var perVariant = new int[variantCount];
+            int models = _isSkinned ? SkinnedSoldiers.Faces : variantCount;
+            var perVariant = new int[models];
             for (int i = 0; i < _slots.Length; i++)
             {
-                int v = _openSlots[i].Variant;
+                int v = _isSkinned ? SkinnedSoldiers.FaceOf(seed, i) : _openSlots[i].Variant;
                 _soldierVariant[i] = v;
                 _variantInstanceIdx[i] = perVariant[v]++;
             }
 
-            _variants = new MultiMesh[variantCount];
-            for (int v = 0; v < variantCount; v++)
+            _variants = new MultiMesh[models];
+            for (int v = 0; v < models; v++)
             {
                 // The golem's limbs are separate hinged pieces (GolemRig); its MultiMesh draws only the body.
-                var baseMesh = def.VisualTag == "ah_golem" ? GolemRig.BodyMesh : UnitAssetLoader.GetUnitMesh(def, v);
-                var mesh = _isSkinned ? SkinnedSoldiers.MeshFor(def)! : _isAnimatedInfantry && !_isMounted ? UnitMaterials.AnimatedInfantryMesh(baseMesh, def.Has(UnitTrait.Armored)) : baseMesh;
+                var baseMesh = _isSkinned ? SkinnedSoldiers.MeshFor(def, v)! : def.VisualTag == "ah_golem" ? GolemRig.BodyMesh : UnitAssetLoader.GetUnitMesh(def, v);
+                var mesh = !_isSkinned && _isAnimatedInfantry && !_isMounted ? UnitMaterials.AnimatedInfantryMesh(baseMesh, def.Has(UnitTrait.Armored)) : baseMesh;
                 _variants[v] = new MultiMesh
                 {
                     TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,

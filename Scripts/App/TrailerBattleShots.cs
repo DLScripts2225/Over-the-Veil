@@ -102,7 +102,8 @@ public static class TrailerBattleShots
     /// <summary>Not in the trailer: looks a regiment over from close by and from the player's camera, to judge a new model.</summary>
     public static async Task ReviewAsync(GameStateNode game, string unitId)
     {
-        var s = await OpenAsync(game, TrailerShotRunner.EntenteAttack);
+        bool central = NationInfo.AllianceOf(UnitRoster.Get(unitId).Nation) == Alliance.CentralPowers;
+        var s = await OpenAsync(game, central ? TrailerShotRunner.CentralAttack : TrailerShotRunner.EntenteAttack);
         await s.FollowAsync("review_front", s.Mine(unitId), 120, t => new(Mix(9f, 7f, t), 1.9f, 1.0f, Mix(30f, 12f, t), 32f));
         await s.FollowAsync("review_side", s.Mine(unitId), 120, t => new(8f, 2.8f, 0.9f, Mix(100f, 75f, t), 34f));
         await s.FollowAsync("review_player", s.Mine(unitId), 180, t => new(PlayerDistance(t) * 0.695f, PlayerDistance(t) * 0.719f, 0f, 180f, 48f)); // 46 degrees down, like RtsCamera

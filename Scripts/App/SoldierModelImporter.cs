@@ -57,7 +57,8 @@ public static class SoldierModelImporter
         mesh.SetMeta("clips", clips);
         mesh.SetMeta("upper_body_from", UpperBodyFrom(header.bones));
         Save(mesh, $"{SkinnedSoldiers.Folder}{name}_mesh.res");
-        Save(BuildPoses(header, poses), $"{SkinnedSoldiers.Folder}{name}_poses.res");
+        if (!name.Contains('_')) // poilu_b and poilu_c move like poilu
+            Save(BuildPoses(header, poses), $"{SkinnedSoldiers.Folder}{name}_poses.res");
         GD.Print($"[Soldier] imported {name}: {header.vertices} vertices, {header.indices / 3} triangles, {header.rows} frames");
     }
 
@@ -117,21 +118,24 @@ public static class SoldierModelImporter
         return mesh;
     }
 
-    /// <summary>One row per frame, two texels per bone: its turn, and the shift that goes with it for rest-pose points.</summary>
+    /// <summary>One row per frame, two texels per bone: its turn and where its joint is. The last row holds the rest pose.</summary>
     private static ImageTexture BuildPoses(Header header, float[] poses)
     {
         int bones = header.bones.Length;
-        var image = Image.CreateEmpty(bones * 2, header.rows, false, Image.Format.Rgbah);
+        var image = Image.CreateEmpty(bones * 2, header.rows + 1, false, Image.Format.Rgbah);
         for (int row = 0; row < header.rows; row++)
             for (int b = 0; b < bones; b++)
             {
                 int at = (row * bones + b) * FloatsPerBone;
                 var turn = new Quaternion(poses[at], poses[at + 1], poses[at + 2], poses[at + 3]).Normalized();
-                var head = new Vector3(header.rest[b][0], header.rest[b][1], header.rest[b][2]);
-                var shift = new Vector3(poses[at + 4], poses[at + 5], poses[at + 6]) - turn * head;
                 image.SetPixel(b * 2, row, new Color(turn.X, turn.Y, turn.Z, turn.W));
-                image.SetPixel(b * 2 + 1, row, new Color(shift.X, shift.Y, shift.Z, 1f));
+                image.SetPixel(b * 2 + 1, row, new Color(poses[at + 4], poses[at + 5], poses[at + 6], 1f));
             }
+        for (int b = 0; b < bones; b++)
+        {
+            image.SetPixel(b * 2, header.rows, new Color(0f, 0f, 0f, 1f));
+            image.SetPixel(b * 2 + 1, header.rows, new Color(header.rest[b][0], header.rest[b][1], header.rest[b][2], 1f));
+        }
         return ImageTexture.CreateFromImage(image);
     }
 }

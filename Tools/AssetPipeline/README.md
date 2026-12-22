@@ -50,4 +50,5 @@ Needs Blender 5.3 with the MPFB add-on, and the Mixamo clips named in `animate.p
 3. `<godot> --headless --path . -- --import-soldier=artifacts/soldiers/poilu.soldier`
 4. Look it over: `--fixed-fps 30 --write-movie out.avi -- --trailer-shot=review-fr_poilu`
 
-A new unit needs its own `soldiers/<name>.py` with `build()` and `RIFLE_REST`, and a line in `SkinnedSoldiers.ModelFor`.
+Each unit has three faces: repeat steps 1-3 for `poilu_b` and `poilu_c` (they reuse `poilu`'s movements).
+A new unit needs its own `soldiers/<name>.py` with `FACES` and `build(face)`, built from `common.py` and `rifles.py`, and a line in `SkinnedSoldiers.ModelFor`.

@@ -103,11 +103,11 @@ public static partial class BattleAtmosphere
         BackgroundMode = Godot.Environment.BGMode.Sky,
         Sky = BuildSky(),
         AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-        AmbientLightEnergy = 0.82f,
+        AmbientLightEnergy = 1.35f,
         ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
 
         TonemapMode = Godot.Environment.ToneMapper.Agx,
-        TonemapExposure = 1.02f,
+        TonemapExposure = 1.55f,
         TonemapWhite = 6.0f,
 
         SsaoEnabled = cfg.SsaoEnabled,
@@ -132,7 +132,7 @@ public static partial class BattleAtmosphere
         GlowIntensity = 0.52f,
         GlowStrength = 0.85f,
         GlowBloom = 0.0f,
-        GlowHdrThreshold = 1.25f,
+        GlowHdrThreshold = 1.9f,
         GlowHdrScale = 2.0f,
         GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
 
@@ -164,7 +164,8 @@ public static partial class BattleAtmosphere
     {
         Name = "OvercastSun",
         LightColor = new Color(0.95f, 0.90f, 0.82f),
-        LightEnergy = 1.12f,
+        LightEnergy = 1.30f,
+        LightSpecular = 0.4f, // keeps the wet ground from flashing white
         LightAngularDistance = 2.6f,
         LightVolumetricFogEnergy = 0.58f,
         RotationDegrees = new Vector3(-18f, 38f, 0f),

@@ -7,7 +7,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-uniform sampler2D poses : filter_linear, repeat_disable; // two texels per bone (turn, shift), one row per frame
+uniform sampler2D poses : filter_linear, repeat_disable; // two texels per bone (turn, joint position), one row per frame; the last row holds the rest pose
 uniform sampler2D colour_map : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D orm_map : filter_linear_mipmap_anisotropic; // occlusion, roughness, metal
@@ -30,21 +30,21 @@ varying float man; // a stable random number per soldier
 
 float hash1(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453123); }
 
-struct Move { vec4 turn; vec3 shift; };
+struct Move { vec4 turn; vec3 joint; };
 
 Move sample_pose(float bone, float row) {
 	vec2 size = vec2(textureSize(poses, 0));
 	float v = (row + 0.5) / size.y;
 	Move m;
 	m.turn = textureLod(poses, vec2((bone * 2.0 + 0.5) / size.x, v), 0.0);
-	m.shift = textureLod(poses, vec2((bone * 2.0 + 1.5) / size.x, v), 0.0).xyz;
+	m.joint = textureLod(poses, vec2((bone * 2.0 + 1.5) / size.x, v), 0.0).xyz;
 	return m;
 }
 
 Move mix_pose(Move a, Move b, float t) {
 	b.turn *= dot(a.turn, b.turn) < 0.0 ? -1.0 : 1.0;
 	a.turn = mix(a.turn, b.turn, t);
-	a.shift = mix(a.shift, b.shift, t);
+	a.joint = mix(a.joint, b.joint, t); // joints blend cleanly however far the bone turns
 	return a;
 }
 
@@ -112,7 +112,8 @@ void vertex() {
 			upper += bone >= upper_body_from ? weight : 0.0;
 		}
 		vec4 q = normalize(m.turn);
-		position += (rotate(q, rest) + m.shift) * weight;
+		vec3 rest_joint = texelFetch(poses, ivec2(int(bone) * 2 + 1, textureSize(poses, 0).y - 1), 0).xyz;
+		position += (rotate(q, rest - rest_joint) + m.joint) * weight;
 		normal += rotate(q, NORMAL) * weight;
 		tangent += rotate(q, TANGENT) * weight;
 	}

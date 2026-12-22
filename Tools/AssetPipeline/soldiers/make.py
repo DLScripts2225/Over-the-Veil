@@ -5,6 +5,8 @@ blender -b --python make.py -- <unit> <mocap folder> <work folder> [model|clips|
 model    builds, bakes and saves <work>/<unit>.blend with its textures (slow)
 clips    fits the animations and writes <work>/<unit>.soldier for the game's importer
 preview  renders a few poses to <work>/preview
+
+<unit> is a module such as poilu; poilu_b and poilu_c are the same man with other faces.
 """
 import importlib
 import json
@@ -19,15 +21,23 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(__file__))
 import animate
 import lowpoly
+from common import RIFLE_REST
 
-FACE_ROOM = {"head": 2.2, "eyes": 2.2, "moustache": 1.8, "helmet": 1.2, "hands": 1.2}
+FACE_ROOM = {"head": 2.2, "eyes": 2.2, "moustache": 1.8, "beard": 1.8, "helmet": 1.2, "hands": 1.2}
 TEXTURE = 1024
 MAX_WEIGHTS = 4
 
 
+def module_of(unit):
+    """("poilu_b") -> (module poilu, face 1)"""
+    name, _, letter = unit.partition("_")
+    return importlib.import_module(name), "abc".index(letter or "a")
+
+
 def make_model(unit, work):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    rig, parts = importlib.import_module(unit).build()
+    module, face = module_of(unit)
+    rig, parts = module.build(face)
     lows = [lowpoly.reduce_part(p) for p in parts]
     lowpoly.unwrap(lows, FACE_ROOM)
     images = lowpoly.bake(parts, lows, TEXTURE, 0.02)
@@ -138,7 +148,7 @@ def preview(unit, work, mesh, skel, clips, rifle_rest):
             bpy.context.collection.objects.link(copy)
             made.append(copy)
         mesh.hide_render = True
-        studio.shoot(os.path.join(out, sheet + ".png"), (-3.4, -9.0, 4.4), (0, 1.0, 0.7), 42)
+        studio.shoot(os.path.join(out, f"{unit}_{sheet}.png"), (-3.4, -9.0, 4.4), (0, 1.0, 0.7), 42)
         for m in made:
             bpy.data.objects.remove(m)
 
@@ -150,7 +160,7 @@ if __name__ == "__main__":
         make_model(unit, work)
     if "clips" in steps or "preview" in steps:
         bpy.ops.wm.open_mainfile(filepath=os.path.join(work, unit + ".blend"))
-        rifle_rest = importlib.import_module(unit).RIFLE_REST
+        rifle_rest = RIFLE_REST
         soldier = bpy.data.objects["soldier"]
         skeleton, clips, stride = animate.build(bpy.data.objects["skeleton"], mocap)
         if "clips" in steps:

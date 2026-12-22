@@ -11,7 +11,9 @@ public static class SkinnedSoldiers
 {
     public const string Folder = "res://Assets/Models/Soldiers/";
     public const int DeathClips = 3; // for men on their feet; one more for a man hit while prone
+    public const int Faces = 3;
     private const float ProneFrom = 1.5f;
+    private static readonly string[] FaceSuffix = { "", "_b", "_c" };
     private const string ShaderPath = "res://Assets/Shaders/soldier_skinned.gdshader";
     private const string ClipsMeta = "clips";
     private static readonly Dictionary<string, Mesh?> Cache = new();
@@ -20,17 +22,22 @@ public static class SkinnedSoldiers
     private static string? ModelFor(UnitDefinition def) => def.VisualTag switch
     {
         "fr_poilu" => "poilu",
+        "de_infantry" => "landser",
         _ => null,
     };
 
-    public static bool Has(UnitDefinition def) => MeshFor(def) is not null;
+    public static bool Has(UnitDefinition def) => MeshFor(def, 0) is not null;
 
-    public static Mesh? MeshFor(UnitDefinition def)
+    /// <summary>The unit's model with one of its faces; a face that was never made falls back to the first.</summary>
+    public static Mesh? MeshFor(UnitDefinition def, int face)
     {
         if (ModelFor(def) is not { } model) return null;
-        if (!Cache.TryGetValue(model, out var mesh)) Cache[model] = mesh = Load(model);
-        return mesh;
+        string name = model + FaceSuffix[face];
+        if (!Cache.TryGetValue(name, out var mesh)) Cache[name] = mesh = Load(name, model);
+        return mesh ?? (face > 0 ? MeshFor(def, 0) : null);
     }
+
+    public static int FaceOf(uint seed, int soldier) => (int)(FormationLayout.Hash01(seed, soldier, 53) * Faces) % Faces;
 
     /// <summary>Shader values for a dying man: which way he goes down, and how far through the fall he is (0..1).</summary>
     public static Color DeathPose(int soldier, float progress, float down) =>
@@ -68,9 +75,10 @@ public static class SkinnedSoldiers
         return new Transform3D((tilt * Basis.FromEuler(new Vector3(0f, yaw, 0f))).Scaled(Vector3.One * height), at + Vector3.Up * 0.03f * lie);
     }
 
-    private static Mesh? Load(string model)
+    /// <summary>All faces of a unit share the first one's movements.</summary>
+    private static Mesh? Load(string model, string posesOf)
     {
-        string mesh = $"{Folder}{model}_mesh.res", poses = $"{Folder}{model}_poses.res";
+        string mesh = $"{Folder}{model}_mesh.res", poses = $"{Folder}{posesOf}_poses.res";
         if (!ResourceLoader.Exists(mesh) || !ResourceLoader.Exists(poses)) return null;
         var loaded = GD.Load<ArrayMesh>(mesh);
         var clips = loaded.GetMeta(ClipsMeta).AsGodotDictionary<string, Vector3>();
