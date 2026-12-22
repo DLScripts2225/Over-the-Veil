@@ -20,7 +20,7 @@ public partial class CampaignView : Node3D
     private readonly Node3D _overlayRoot = new() { Name = "Overlays" };
     private CampaignRailAndFrontBuilder _railFronts = null!;
 
-    private readonly List<(string CityId, Node3D Root, Node3D Model, Label3D Label, SettlementTier Tier)> _cityVisuals = new();
+    private readonly List<(string CityId, Node3D Root, Node3D Model, Label3D Label, CityBadges Badges, SettlementTier Tier)> _cityVisuals = new();
     private readonly Dictionary<string, ArmyMarker> _armies = new();
     private readonly MapLabels _labels = new();
     private readonly CanvasLayer _plates = new() { Name = "ArmyPlates", Layer = -1 }; // over the map, under every panel
@@ -148,8 +148,10 @@ public partial class CampaignView : Node3D
         Terrain.SetStrategicBlend(blend);
         float clusterScale = Mathf.Lerp(1.0f, 0.96f, Mathf.SmoothStep(0.30f, 0.95f, blend));
         float labelBoost = Mathf.Lerp(1.0f, 1.32f, Mathf.SmoothStep(0.35f, 0.85f, blend));
-        foreach (var (_, _, model, label, tier) in _cityVisuals)
+        bool fromHighUp = blend > 0.45f;
+        foreach (var (_, _, model, label, badges, tier) in _cityVisuals)
         {
+            badges.IsLeftOut = fromHighUp;
             model.Scale = Vector3.One * clusterScale;
             model.Visible = true;
             int baseSize = tier switch
@@ -160,7 +162,7 @@ public partial class CampaignView : Node3D
             };
             label.FontSize = (int)MathF.Round(baseSize * labelBoost);
         }
-        foreach (var marker in _armies.Values) marker.Plate.SetCompact(blend > 0.45f);
+        foreach (var marker in _armies.Values) marker.Plate.SetCompact(fromHighUp);
     }
 
     public void SetArmyMarching(string armyId, bool marching)
@@ -204,6 +206,10 @@ public partial class CampaignView : Node3D
             foreach (var kv in cityOwners) _lastOwners[kv.Key] = kv.Value;
             Terrain.RefreshPoliticalOverlay(cityOwners);
         }
+
+        // The player's largest city in each province shows how orderly the province is.
+        var speakers = sim.Provinces.Cities.Where(c => c.OwnerAlliance == sim.PlayerAlliance)
+            .GroupBy(c => c.Def.ProvinceId).Select(g => g.MaxBy(c => c.VictoryPoints)!.Def.Id).ToHashSet();
 
         foreach (var city in EuropeMapData.Cities)
         {
@@ -260,8 +266,10 @@ public partial class CampaignView : Node3D
                 },
             };
             root.AddChild(label);
-            _cityVisuals.Add((city.Id, root, model, label, city.Tier));
-            _labels.AddCity(city.Id, label, rank: city.Tier switch { SettlementTier.Capital => 0, SettlementTier.MajorCity => 2, _ => 3 });
+            var badges = new CityBadges(fort, sim.Provinces.GetProvince(city.ProvinceId), fort.OwnerAlliance == sim.PlayerAlliance, speakers.Contains(city.Id));
+            _plates.AddChild(badges);
+            _cityVisuals.Add((city.Id, root, model, label, badges, city.Tier));
+            _labels.AddCity(city.Id, label, badges, rank: city.Tier switch { SettlementTier.Capital => 0, SettlementTier.MajorCity => 2, _ => 3 });
         }
 
         foreach (var army in sim.Armies)

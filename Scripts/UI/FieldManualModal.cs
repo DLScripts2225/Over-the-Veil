@@ -26,7 +26,7 @@ public partial class FieldManualModal : Control
                 "• Minimap: Left-click or drag on the top-right minimap to jump the camera."),
             ("Campaign Mouse Controls (Total War Style)",
                 "• Left-Click Friendly Army: Selects that army and displays its Movement Points (MP) ring. Marks on its plate show size (1 Detachment, 2 Division, 3 Corps, 4 Field Army); the number is its strength and the bar its men left.\n" +
-                "• Left-Click City (Model or Label): Deselects the active army and opens the bottom Province & City panel. City labels stay clickable even when an army is garrisoned inside.\n" +
+                "• Left-Click City (Model or Label): Deselects the active army and opens the bottom Province & City panel. City labels stay clickable even when an army is garrisoned inside. Signs under a name show its fort (red: shot down), unrest, and what you are building and recruiting there.\n" +
                 "• Left-Click Enemy Army: Inspects only — Left-Click NEVER moves your army.\n" +
                 "• Left-Click Empty Ground: Deselects the active army and closes the Province panel.\n" +
                 "• Right-Click (with friendly army selected): Marches to terrain, enters/captures a city, or intercepts/attacks an enemy army."),
@@ -69,10 +69,10 @@ public partial class FieldManualModal : Control
                 "• City Capture: Every enemy city has a garrison of 3 to 5 regiments, even with no army in it. Beat it to take the city.\n" +
                 $"• Victory: Capture {Campaign.CampaignSim.VictoryPointsRequired} Victory Points of enemy cities, take {Campaign.CampaignSim.EnemyCapitalsRequired} enemy capitals, or eliminate the enemy. Otherwise the side with more captured Victory Points wins on turn {Campaign.CampaignSim.MaxTurns}.\n" +
                 $"• Field Actions: While in friendly territory, armies can Reinforce Damaged Regiments (up to 1/{Campaign.CampaignSim.TurnsToRebuildRegiment} of full strength per turn) and resupply Carried Munitions. Nearby friendly armies can Merge."),
-            ("Pre-Battle Engagement Modal",
-                "• Fight Real-Time: Launches the 3D tactical trench battle with your carried Munitions.\n" +
+            ("Before a Battle",
+                "• Take Command: Launches the 3D tactical trench battle with your carried Munitions.\n" +
                 "• Auto-Resolve: Resolves the clash immediately based on force strength.\n" +
-                "• Retreat: Pulls the attacking army back to its pre-march position.")
+                "• Call Off the Attack: Pulls the attacking army back to its pre-march position.")
         }),
         ("4. Battles & Artillery", new[]
         {

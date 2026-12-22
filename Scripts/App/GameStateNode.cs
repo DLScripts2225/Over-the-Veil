@@ -86,6 +86,8 @@ public partial class GameStateNode : Node
             _ = CaptureFullGameShowcaseAsync();
         else if (TrailerShotRunner.RequestedShot() is { } trailerShot)
             _ = TrailerShotRunner.RunAsync(this, trailerShot);
+        else if (PortraitStudio.Requested())
+            _ = PortraitStudio.RunAsync(this);
         else if (MotionProbe.Requested() is { } motionProbe)
             _ = MotionProbe.RunAsync(this, motionProbe);
         else if (SoldierModelImporter.Requested() is { } soldierModel)

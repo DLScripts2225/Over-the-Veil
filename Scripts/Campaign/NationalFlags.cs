@@ -8,6 +8,7 @@ public static class NationalFlags
 {
     private const int Width = 144, Height = 96, Samples = 3;
     private static readonly Dictionary<CampaignFaction, ShaderMaterial> Materials = new();
+    private static readonly Dictionary<CampaignFaction, ImageTexture> Pictures = new();
     private static readonly Color Black = new(0.07f, 0.07f, 0.08f), White = new(0.93f, 0.92f, 0.88f), Red = new(0.74f, 0.10f, 0.13f);
     private static readonly Color FrenchBlue = new(0.08f, 0.20f, 0.56f), NavyBlue = new(0.05f, 0.12f, 0.36f), Gold = new(0.96f, 0.73f, 0.12f);
     private static PlaneMesh? _cloth;
@@ -29,6 +30,15 @@ public static class NationalFlags
     private static ShaderMaterial MaterialOf(CampaignFaction faction)
     {
         if (Materials.TryGetValue(faction, out var known)) return known;
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Assets/Shaders/map_flag.gdshader") };
+        material.SetShaderParameter("design", Picture(faction));
+        return Materials[faction] = material;
+    }
+
+    /// <summary>The flag laid flat, for the panels.</summary>
+    public static ImageTexture Picture(CampaignFaction faction)
+    {
+        if (Pictures.TryGetValue(faction, out var known)) return known;
         var image = Image.CreateEmpty(Width, Height, false, Image.Format.Rgb8);
         for (int y = 0; y < Height; y++)
             for (int x = 0; x < Width; x++)
@@ -39,9 +49,7 @@ public static class NationalFlags
                 image.SetPixel(x, y, sum / (Samples * Samples));
             }
         image.GenerateMipmaps();
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Assets/Shaders/map_flag.gdshader") };
-        material.SetShaderParameter("design", ImageTexture.CreateFromImage(image));
-        return Materials[faction] = material;
+        return Pictures[faction] = ImageTexture.CreateFromImage(image);
     }
 
     /// <summary>Colour at a point of the flag: u from the pole outwards, v from the top down, both 0 to 1.</summary>

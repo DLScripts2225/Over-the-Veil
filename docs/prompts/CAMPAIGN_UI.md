@@ -1,6 +1,6 @@
 # Campaign map: clearer screen and army markers
 
-Status: steps 1 and 2 are done, and step 3 except the city badges (findings 1-12); the badges, 4 and 5 wait for the user's go-ahead. Written 2026-12-22 from the code and from `--trailer-shot=review-campaign-ui`,
+Status: steps 1 to 4 are done (findings 1-12, 15, 16); 5 waits for the user's go-ahead. Written 2026-12-22 from the code and from `--trailer-shot=review-campaign-ui`,
 which films every state of the screen (start, army, odds, army sizes, shelled city, capital, battle). Film it again after each step.
 Do one step per conversation.
 
@@ -54,12 +54,12 @@ Size comes from regiments, strength from the rating the odds already use (`Army.
 - Stronger side colours on base and banner, and a light on the figures so they are not black.
 - New: `Campaign/ArmySize.cs` (pure, tested), `ArmyPlate.cs`, `ArmyHeavyPiece.cs`; change `ArmyMarker`, `MapLabels`, `CampaignMinimap` (dot size).
 
-### 3. A map that shows who holds what (medium) - done except the city badges
+### 3. A map that shows who holds what (medium) - done
 Right flags (Union Jack, sideways German stripes); tint the ground faintly in the owner's colour at close zoom with a stronger
 line at the front; softer mountain shadows; the movement area as one line laid on the ground with a light fill, the enemy ring
 likewise; small city badges for fort level and damage, unrest, building and recruiting.
 
-### 4. Panels (medium)
+### 4. Panels (medium) - done
 Army panel: regiment cards with portrait, name and men bar; strength and size; icons for movement and shells; recruiting behind
 one button. City panel: header split into owner, order bar, garrison and fort; real icons for costs; use the empty third for
 queues with turns left. Battle window: both armies side by side with portraits, one odds bar, terrain and fort as icons.

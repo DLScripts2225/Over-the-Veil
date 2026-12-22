@@ -385,7 +385,7 @@ public sealed partial class CampaignSim
         var army = ArmyById(armyId);
         if (army is null || army.IsEntrenched || !army.CanMove) return false;
         army.Entrench();
-        LastLog = $"{army.Name} dug in and fortified its position (+1 Fort bonus).";
+        LastLog = $"{army.Name} dug in and fortified its position.";
         return true;
     }
 

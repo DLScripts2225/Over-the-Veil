@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cwh7ytd7sx0s4"
-path="res://.godot/imported/portrait_ironhex.png-3837454be08d80762e424f8c46255bcb.ctex"
+uid="uid://doglii5olqc60"
+path="res://.godot/imported/portrait_fr_templars.png-9dc73317b0395093fd553e284c48e697.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/textures/portrait_ironhex.png"
-dest_files=["res://.godot/imported/portrait_ironhex.png-3837454be08d80762e424f8c46255bcb.ctex"]
+source_file="res://ui/textures/portrait_fr_templars.png"
+dest_files=["res://.godot/imported/portrait_fr_templars.png-9dc73317b0395093fd553e284c48e697.ctex"]
 
 [params]
 

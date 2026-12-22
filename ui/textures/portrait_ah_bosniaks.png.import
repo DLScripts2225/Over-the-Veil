@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bmh1oqw3fhjgm"
-path="res://.godot/imported/portrait_poilu.png-28be87ae45fc7ebcc567feecb7f38c95.ctex"
+uid="uid://cpdrh8ltfnns8"
+path="res://.godot/imported/portrait_ah_bosniaks.png-7ef06843191cae3959b1eb19f9bffa9e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/textures/portrait_poilu.png"
-dest_files=["res://.godot/imported/portrait_poilu.png-28be87ae45fc7ebcc567feecb7f38c95.ctex"]
+source_file="res://ui/textures/portrait_ah_bosniaks.png"
+dest_files=["res://.godot/imported/portrait_ah_bosniaks.png-7ef06843191cae3959b1eb19f9bffa9e.ctex"]
 
 [params]
 

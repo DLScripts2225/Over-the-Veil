@@ -6,8 +6,8 @@ Known gaps: none against the battle brief. At equal strength (`--match-power=1 -
 
 ## Log
 <!-- Newest first. Keep 5 entries, max 300 characters each: what changed, what's next. -->
+- 2026-12-22: City signs (fort, unrest, queues) and new army, city and battle panels in words and icons (`ArmyPanelHud`, `ProvincePanelHud.Cards`, `BattleWindow`, `UiParts`). Portraits of all 20 units come from the models (`--bake-portraits`). Rules unchanged. Next: CAMPAIGN_UI step 5.
 - 2026-12-22: Map shows who holds what: real 1914 flags, ground tinted blue or red by side, a front line, exact movement area and enemy reach painted on the ground, softer shadows (`MapTerritory`, `MapReachOverlay`). Rules unchanged. Next: city badges, then CAMPAIGN_UI step 4.
 - 2026-12-22: Campaign screen shows real odds, prices, edicts and what is missing (`CampaignSim.Advice`, `EdictCatalog`). Army markers grow with regiments, with a strength plate (`ArmySize`, `ArmyPlate`). Rules same, 62/58. Tests 269/269. Next: CAMPAIGN_UI step 3.
 - 2026-12-22: Shelled forts stay weaker on the campaign map (`FortWorks`): lower level, ruined city model, 10% a turn free or 50% paid repair, saved. 120 AI campaigns still end 62/58. Tests 255/255. Check: `--trailer-shot=review-campaign-ui`. Next: approve `docs/prompts/CAMPAIGN_UI.md`.
 - 2026-12-22: Each spell has its own look (`SpellEffect`, `SpellLook`), stronger warm sun. A collapsing pillbox buries 70%, survivors dig out for 5 s. Attackers win 34.6/38.9%. Check: `--trailer-shot=review-spells`. Tests 244/244, 73/63 fps. Next: film battles again, then damage carry-over.
-- 2026-12-22: Pillboxes hold garrisons and collapse under heavy guns; farms, churches and walls fall too; new shell bursts (`BlastVfx`). Attackers win 34.6/39.3% (was 37.1/43.6, within noise; watch it). Tests 244/244, 65/61 fps. Trailer reshot (90 s). Next: step 6, spells first.

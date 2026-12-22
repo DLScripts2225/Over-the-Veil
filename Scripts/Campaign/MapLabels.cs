@@ -16,6 +16,7 @@ public sealed class MapLabels
     {
         public required string Id;
         public Label3D? Label; // of a town
+        public CityBadges? Badges; // under a town's name
         public ArmyMarker? Army;
         public bool IsArmy => Army is not null;
         public required int Rank; // 0 is placed first
@@ -29,12 +30,12 @@ public sealed class MapLabels
 
     public void Clear() => _entries.Clear();
 
-    public void AddCity(string id, Label3D label, int rank)
+    public void AddCity(string id, Label3D label, CityBadges badges, int rank)
     {
         label.NoDepthTest = true; // readable in front of a mountain
         label.RenderPriority = 11;
         label.OutlineRenderPriority = 10;
-        Insert(new Entry { Id = id, Label = label, Rank = rank });
+        Insert(new Entry { Id = id, Label = label, Badges = badges.IsEmpty ? null : badges, Rank = rank });
     }
 
     public void AddArmy(ArmyMarker marker, int rank) => Insert(new Entry { Id = marker.ArmyId, Army = marker, Rank = rank });
@@ -56,6 +57,7 @@ public sealed class MapLabels
             float depth = (at - cam.GlobalPosition).Dot(forward);
             e.OnScreen = default;
             if (e.Army is not null) e.Army.Plate.Visible = depth >= 0.5f;
+            if (e.Badges is not null) e.Badges.Visible = false;
             if (depth < 0.5f) continue;
             if (e.Army is not null)
             {
@@ -73,6 +75,13 @@ public sealed class MapLabels
             e.Label.Visible = IsFree(rect);
             if (!e.Label.Visible) continue;
             e.OnScreen = rect;
+            if (e.Badges is { IsLeftOut: false } badges)
+            {
+                var row = new Rect2(new Vector2(rect.GetCenter().X - badges.Size.X * 0.5f, rect.End.Y).Round(), badges.Size);
+                badges.Visible = IsFree(row);
+                badges.Position = row.Position;
+                if (badges.Visible) _taken.Add(row.Grow(Gap));
+            }
             _taken.Add(rect.Grow(Gap));
         }
     }

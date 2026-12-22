@@ -7,12 +7,12 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Task | Simulation (pure C#) | Presentation (Godot) |
 |---|---|---|
 | Unit stats | Core/UnitRoster, UnitDefinition, Enums | |
-| Economy, cities, recruiting | Campaign/EconomyManager, ProvinceManager (`BuildCost`), EdictCatalog, ProvinceModels, Core/Resources (`Shortfall`) | Campaign/ProvincePanelHud |
-| Campaign turns, victory, armies | Campaign/**CampaignSim**, CampaignSim.Advice (odds and obstacles shown to the player), Army, ArmySize | Campaign/**CampaignScreen** |
+| Economy, cities, recruiting | Campaign/EconomyManager, ProvinceManager (`BuildCost`), EdictCatalog, ProvinceModels, Core/Resources (`Shortfall`) | Campaign/ProvincePanelHud (header), ProvincePanelHud.Cards (columns), CityBadges (signs on the map) |
+| Campaign turns, victory, armies | Campaign/**CampaignSim**, CampaignSim.Advice (odds and obstacles shown to the player), Army, ArmySize, UnitText | Campaign/**CampaignScreen** (CampaignScreen.Hud builds it), ArmyPanelHud, BattleWindow, AttackOddsCard, CampaignEndModal |
 | War dates, year, phase | Core/WarCalendar | Campaign/CampaignScreen (badge), Battle/BattleScreen.HudBuild |
 | Campaign AI | Campaign/CampaignAIManager, CampaignAiOdds (attack and defence judgement) | |
 | Auto-resolve and odds | Campaign/AutoResolve | |
-| Fort damage carried over from battles, repair | Campaign/FortWorks, BattleSim.Objectives `DefenderWorksDamage` | Campaign/ProvincePanelHud `FortRepair`, CampaignView (ruined city) |
+| Fort damage carried over from battles, repair | Campaign/FortWorks, BattleSim.Objectives `DefenderWorksDamage` | Campaign/ProvincePanelHud.Cards `FortRepairCard`, CampaignView (ruined city) |
 | Save/load | Campaign/CampaignPersistence, Core/GameState | App/**GameStateNode** |
 | Campaign movement | Campaign/FreeRoamNav, FreeRoamStepper | Campaign/CampaignArmyController |
 | Map geography | Campaign/**EuropeMapData** | Campaign/**EuropeTerrainBuilder**, **CampaignView**, Campaign*Builder, CampaignCityClusters, MapRelief (drawn heights), MapModels, ArmyMarker, ArmyHeavyPiece, ArmyPlate (sign over an army), MapLabels, MapTerritory (owners and front, painted for the ground shader), MapReachOverlay (movement area, enemy reach), NationalFlags |
@@ -31,7 +31,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | UI, menus | | UI/WarRoomTheme, UiKit, IconFactory, MainMenu, GameOverlayModals, FieldManualModal, UnitBadgeOverlay |
 | Audio | Audio/AudioSettings | Audio/AudioManager, ProceduralAudioFactory |
 | Balance playtests | Battle/Playtest/PlaytestRunner, ArmyPresets, PlaytestCommander | Battle/Playtest/PlaytestScreen |
-| Trailer, capture | App/FrontAdvancePlan, SectorAssaultPlan | App/TrailerShotRunner, TrailerBattleShots, TrailerCamera, TrailerConquestShot, TrailerCampaignUiShot, VerifyShotsRunner, MotionProbe |
+| Trailer, capture | App/FrontAdvancePlan, SectorAssaultPlan | App/TrailerShotRunner, TrailerBattleShots, TrailerCamera, TrailerConquestShot, TrailerCampaignUiShot, VerifyShotsRunner, MotionProbe, PortraitStudio (`--bake-portraits`: unit portraits from the models) |
 
 ## Grep anchors in the big files
 - BattleSim is one partial class in small files; open only the part you need:
@@ -54,7 +54,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 - **AiSquadDirector**: `UpdateSide` `DetectUrgentEvents` `AssignInitialAttackerGroups` `StepAttacker` `StepDefender`
 - **BattleAi**: `UpdateDefenderAi` `UpdateAttackerAi` `UpdateArtillery` `SelectBestTarget` `CastBestSpell`
 - **RegimentView**: `Sync` `SyncAnimatedInfantry` `SyncRigged`
-- **CampaignScreen**: `BuildHud` `RefreshAll` `RefreshArmyPanel` `RefreshBattleModal` `RefreshEndCampaignModal` `OnEndTurn`
+- **CampaignScreen**: `BuildHud` `RefreshAll` `RefreshArmyPanel` `OnEndTurn`
 - **CampaignSim**: `EndTurn` `TryMoveFreeRoam` `TryRecruit` `TryReinforceRegiment` `BuildGarrisonArmy` `CreateBattleSetup` `ApplyBattleOutcome` `FinalizeClash` `CheckCampaignVictory`
 - **ArtillerySystem**: `TryOrderFire` `ExecuteOrderFire` `StepSupplyCrews` `ResolveShellImpact`
 - **EuropeMapData**: `MakeCity` (city table) `SampleHeight` `SampleTerrainKind` `IsLand`

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://s5hrcf1g242k"
-path="res://.godot/imported/portrait_markiv.png-d6530eb644d0d5ad7eda043661dbe4c2.ctex"
+uid="uid://cn7tljj4lqv34"
+path="res://.godot/imported/portrait_de_minenwerfer.png-005ae8a8efce6d4c98f6c7979cefbdc3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/textures/portrait_markiv.png"
-dest_files=["res://.godot/imported/portrait_markiv.png-d6530eb644d0d5ad7eda043661dbe4c2.ctex"]
+source_file="res://ui/textures/portrait_de_minenwerfer.png"
+dest_files=["res://.godot/imported/portrait_de_minenwerfer.png-005ae8a8efce6d4c98f6c7979cefbdc3.ctex"]
 
 [params]
 

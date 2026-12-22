@@ -39,6 +39,13 @@ public enum UiIconId
     MortarSmoke,
     PointFire,
     Creeping,
+    March,
+    Hammer,
+    Plains,
+    Forest,
+    Hills,
+    Mountain,
+    River,
 }
 
 /// <summary>
@@ -56,24 +63,11 @@ public static class IconFactory
             ? "res://ui/textures/crest_entente.png"
             : "res://ui/textures/crest_central.png", 44);
 
-    public static Texture2D GetUnitPortrait(UnitDefinition def)
-    {
-        string? resPath = def.Id switch
-        {
-            "fr_poilu" => "res://ui/textures/portrait_poilu.png",
-            "fr_templars" => "res://ui/textures/portrait_templars.png",
-            "gb_markiv" => "res://ui/textures/portrait_markiv.png",
-            "de_ironhex" => "res://ui/textures/portrait_ironhex.png",
-            "ah_muddead" => "res://ui/textures/portrait_muddead.png",
-            _ => null,
-        };
-        if (resPath is not null)
-        {
-            var tex = LoadScaled(resPath, 32);
-            if (tex is not null) return tex;
-        }
-        return Get(def.Has(UnitTrait.Artillery) ? UiIconId.Artillery : (def.IsSupernatural ? UiIconId.VeilUnit : UiIconId.Infantry));
-    }
+    /// <summary>The picture App/PortraitStudio takes of a unit's own model.</summary>
+    public static string PortraitPath(UnitDefinition def) => $"res://ui/textures/portrait_{def.Id}.png";
+
+    public static Texture2D GetUnitPortrait(UnitDefinition def, int size = 32) =>
+        LoadScaled(PortraitPath(def), size) ?? Get(def.Has(UnitTrait.Artillery) ? UiIconId.Artillery : (def.IsSupernatural ? UiIconId.VeilUnit : UiIconId.Infantry));
 
     private static Texture2D? LoadScaled(string resPath, int targetSize)
     {
@@ -288,6 +282,44 @@ public static class IconFactory
                 Disc(img, 6, 15, 3f, amber);
                 Disc(img, 12, 12, 3f, amber);
                 Disc(img, 18, 9, 3f, red);
+                break;
+            case UiIconId.March: // a boot
+                Rect(img, 7, 4, 7, 11, amber);
+                Rect(img, 7, 13, 13, 5, amber);
+                Rect(img, 6, 18, 15, 2, new Color(0.42f, 0.30f, 0.20f));
+                break;
+            case UiIconId.Hammer:
+                Line(img, 6, 20, 14, 9, amber);
+                Line(img, 7, 20, 15, 9, amber);
+                for (int i = 0; i < 4; i++) Line(img, 8 + i, 7 - i, 17 + i, 13 - i, steel);
+                break;
+            case UiIconId.Plains:
+                Rect(img, 3, 13, 18, 7, green.Darkened(0.25f));
+                Rect(img, 3, 13, 18, 2, green);
+                break;
+            case UiIconId.Forest:
+                TriUp(img, 8, 5, 6, green);
+                TriUp(img, 8, 10, 7, green.Darkened(0.2f));
+                TriUp(img, 16, 8, 5, green);
+                TriUp(img, 16, 12, 6, green.Darkened(0.2f));
+                Rect(img, 7, 17, 2, 4, amber.Darkened(0.4f));
+                Rect(img, 15, 18, 2, 3, amber.Darkened(0.4f));
+                break;
+            case UiIconId.Hills:
+                Disc(img, 8, 18, 6f, green.Darkened(0.35f));
+                Disc(img, 16, 19, 7f, green.Darkened(0.15f));
+                Rect(img, 0, 20, 24, 4, Colors.Transparent);
+                break;
+            case UiIconId.Mountain:
+                TriUp(img, 12, 4, 11, steel.Darkened(0.3f));
+                Rect(img, 0, 15, 24, 5, Colors.Transparent);
+                TriUp(img, 12, 4, 4, Colors.White);
+                Rect(img, 1, 15, 22, 4, steel.Darkened(0.45f));
+                break;
+            case UiIconId.River:
+                for (int x = 2; x < 22; x++)
+                    for (int wave = 0; wave < 3; wave++)
+                        Rect(img, x, 6 + wave * 5 + (int)MathF.Round(1.6f * MathF.Sin(x * 0.75f)), 1, 3, new Color(0.40f, 0.68f, 0.95f));
                 break;
         }
     }

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://u0qxotkcfa0q"
-path="res://.godot/imported/portrait_templars.png-4ffce898d6418007202519796409d473.ctex"
+uid="uid://wvt85vi7tkts"
+path="res://.godot/imported/portrait_fr_chasseurs.png-7bf1230e7f9bf628482adb25b7e8215b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/textures/portrait_templars.png"
-dest_files=["res://.godot/imported/portrait_templars.png-4ffce898d6418007202519796409d473.ctex"]
+source_file="res://ui/textures/portrait_fr_chasseurs.png"
+dest_files=["res://.godot/imported/portrait_fr_chasseurs.png-7bf1230e7f9bf628482adb25b7e8215b.ctex"]
 
 [params]
 

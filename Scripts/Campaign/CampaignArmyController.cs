@@ -84,7 +84,8 @@ public partial class CampaignArmyController : Node3D
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             Font = WarRoomTheme.Serif(bold: true),
             FontSize = 24,
-            PixelSize = 0.012f,
+            PixelSize = 0.009f,
+            NoDepthTest = true,
             Modulate = new Color(1.0f, 0.90f, 0.52f),
             OutlineModulate = new Color(0.06f, 0.05f, 0.04f, 0.95f),
             OutlineSize = 8,
@@ -153,8 +154,8 @@ public partial class CampaignArmyController : Node3D
             _costLabel.Position = new Vector3(worldPos.X, gy + 1.1f, worldPos.Z);
             _costLabel.Modulate = new Color(1.0f, 0.38f, 0.28f);
             _costLabel.Text = selectedArmy.IsEntrenched
-                ? "Entrenched (+1 Fort) — End Turn to Move"
-                : "Out of Movement — End Turn to Rest";
+                ? "Dug in until next turn"
+                : "Spent until next turn";
             _costLabel.Visible = true;
             return;
         }
@@ -226,10 +227,10 @@ public partial class CampaignArmyController : Node3D
         _costLabel.Modulate = entersHostile
             ? new Color(1.0f, 0.48f, 0.42f)
             : (withinTurn ? new Color(0.55f, 0.96f, 0.62f) : new Color(1.0f, 0.78f, 0.38f));
-        string attrTag = entersHostile ? " • Hostile Attrition" : "";
+        string attrTag = entersHostile ? ", in enemy land" : "";
         _costLabel.Text = withinTurn
-            ? $"1 Turn ({cost:0.0} / {selectedArmy.FreeMp:0.0} MP){attrTag}"
-            : $"Stops at limit • {turns} Turns ({cost:0.0} MP){attrTag}";
+            ? $"Arrives this turn{attrTag}"
+            : $"Arrives in {turns} turns{attrTag}";
         _costLabel.Visible = true;
     }
 

@@ -26,6 +26,16 @@ public static class TrailerCampaignUiShot
         await Show("start_close", "metz", 16f);
         screen.OnArmyClicked("ent_1");
         await Show("army", "verdun", 22f);
+        void PressRecruit()
+        {
+            var button = screen.FindChildren("*", nameof(Button), true, false).OfType<Button>().First(b => b.IsVisibleInTree() && b.Text is "Recruit" or "Close");
+            var at = button.GetGlobalRect().GetCenter();
+            foreach (bool down in new[] { true, false })
+                screen.GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at }, true);
+        }
+        PressRecruit();
+        await Show("recruit", "verdun", 22f);
+        PressRecruit();
         var metz = EuropeMapData.GetCity("metz");
         await TrailerShotRunner.Film(game, "odds", 40, _ =>
         {
@@ -60,10 +70,37 @@ public static class TrailerCampaignUiShot
         screen.OnCityClicked("paris");
         await Show("capital", "paris", 22f);
 
+        // Every badge a city can wear, and queues in its panel
+        var paris = sim.Provinces.GetCity("paris");
+        game.State.AddBundle(Alliance.Entente, new ResourceBundle(3000, 3000, 3000, 3000, 3000, 3000));
+        sim.TryQueueBuilding("paris", BuildingType.Barracks);
+        sim.TryQueueBuilding("paris", BuildingType.FieldHospital);
+        sim.TryQueueCityRecruit("paris", "fr_poilu");
+        sim.TryQueueCityRecruit("paris", "fr_canon75");
+        sim.TryRepairFort("verdun");
+        sim.Provinces.GetProvince(paris.Def.ProvinceId).PublicOrder = 34;
+        screen.RefreshAll();
+        await Show("queues", "paris", 22f);
+        screen.HideProvincePanel();
+        await Show("badges", "reims", 20f);
+
         screen.OnArmyClicked("ent_1");
         sim.TryMoveFreeRoam("ent_1", new SectorPoint(metz.X, metz.Z));
         screen.RefreshAll();
         await Show("battle", "metz", 22f);
+
+        // The fullest window there can be
+        if (sim.PendingClash is { } clash)
+        {
+            foreach (var (armyId, ids) in new[] { (clash.AttackerArmyId, french), (clash.DefenderArmyId, new[] { "de_infanterie", "de_sturm", "de_minenwerfer", "de_ironhex", "de_alchemists", "ah_golem", "ah_skoda", "ah_muddead" }) })
+            {
+                var army = sim.ArmyById(armyId)!;
+                army.Regiments.Clear();
+                foreach (var id in ids) army.Regiments.Add(new Regiment(id, Math.Max(1, UnitRoster.Get(id).ModelCount * (army.Regiments.Count + 2) / 9)));
+            }
+            screen.RefreshAll();
+            await Show("battle_full", "metz", 22f);
+        }
         GD.Print($"[Trailer] pending clash: {sim.PendingClash is not null}");
     }
 }

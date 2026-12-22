@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dklm8oxgfy60y"
-path="res://.godot/imported/portrait_muddead.png-e6c9fea942c87ba1345c9f709c5d0df8.ctex"
+uid="uid://deit8mtlym0h0"
+path="res://.godot/imported/portrait_de_infanterie.png-3ab8442a04c64e2c0f51defd2c38f9c0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/textures/portrait_muddead.png"
-dest_files=["res://.godot/imported/portrait_muddead.png-e6c9fea942c87ba1345c9f709c5d0df8.ctex"]
+source_file="res://ui/textures/portrait_de_infanterie.png"
+dest_files=["res://.godot/imported/portrait_de_infanterie.png-3ab8442a04c64e2c0f51defd2c38f9c0.ctex"]
 
 [params]
 
