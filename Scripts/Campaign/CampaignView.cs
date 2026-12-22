@@ -23,6 +23,7 @@ public partial class CampaignView : Node3D
     private readonly List<(string CityId, Node3D Root, Node3D Model, Label3D Label, SettlementTier Tier)> _cityVisuals = new();
     private readonly Dictionary<string, ArmyMarker> _armies = new();
     private readonly MapLabels _labels = new();
+    private readonly CanvasLayer _plates = new() { Name = "ArmyPlates", Layer = -1 }; // over the map, under every panel
     private readonly Dictionary<string, CampaignFaction> _lastOwners = new();
 
     public bool InputBlocked { get; set; }
@@ -40,6 +41,8 @@ public partial class CampaignView : Node3D
 
     public override void _Ready()
     {
+        ProcessPriority = 10; // plates follow the camera and marching armies, so they are placed after both have moved
+        AddChild(_plates);
         SetupLighting();
 
         Terrain = new EuropeTerrainBuilder { Name = "EuropeTerrain" };
@@ -92,6 +95,16 @@ public partial class CampaignView : Node3D
             ShadowEnabled = false,
         };
         AddChild(fill);
+
+        // The army figures get light of their own from the viewer's side, or dark uniforms read as black
+        AddChild(new DirectionalLight3D
+        {
+            RotationDegrees = new Vector3(-38f, 8f, 0f),
+            LightEnergy = 0.7f,
+            LightColor = new Color(1.0f, 0.96f, 0.88f),
+            LightCullMask = ArmyMarker.FigureLayer,
+            ShadowEnabled = false,
+        });
 
         // Atmospheric sky IBL so gold plinths, oceans, and rivers catch warm/cool reflections
         var skyMat = new ProceduralSkyMaterial
@@ -146,6 +159,7 @@ public partial class CampaignView : Node3D
             };
             label.FontSize = (int)MathF.Round(baseSize * labelBoost);
         }
+        foreach (var marker in _armies.Values) marker.Plate.SetCompact(blend > 0.45f);
     }
 
     public void SetArmyMarching(string armyId, bool marching)
@@ -165,6 +179,7 @@ public partial class CampaignView : Node3D
 
         foreach (Node c in _citiesRoot.GetChildren()) c.QueueFree();
         foreach (Node c in _armiesRoot.GetChildren()) c.QueueFree();
+        foreach (Node c in _plates.GetChildren()) c.QueueFree();
         _cityVisuals.Clear();
         _armies.Clear();
         _labels.Clear();
@@ -245,7 +260,7 @@ public partial class CampaignView : Node3D
             };
             root.AddChild(label);
             _cityVisuals.Add((city.Id, root, model, label, city.Tier));
-            _labels.Add(city.Id, label, isArmy: false, rank: city.Tier switch { SettlementTier.Capital => 0, SettlementTier.MajorCity => 2, _ => 3 });
+            _labels.AddCity(city.Id, label, rank: city.Tier switch { SettlementTier.Capital => 0, SettlementTier.MajorCity => 2, _ => 3 });
         }
 
         var selectedArmy = selectedArmyId is not null ? sim.ArmyById(selectedArmyId) : null;
@@ -263,11 +278,12 @@ public partial class CampaignView : Node3D
         {
             var (ax, az) = ResolveArmyCoords(sim, army);
             float y = Terrain.SampleMeshHeight(ax, az);
-            var marker = ArmyMarker.Create(army, army.Id == selectedArmyId);
+            var marker = ArmyMarker.Create(army, army.Id == selectedArmyId, army.Owner == sim.PlayerAlliance, sim.WarYear);
             marker.Position = new Vector3(ax, y + 0.035f, az);
             _armiesRoot.AddChild(marker);
             _armies[army.Id] = marker;
-            _labels.Add(army.Id, marker.Label, isArmy: true, rank: 1);
+            _plates.AddChild(marker.Plate);
+            _labels.AddArmy(marker, rank: army.Id == selectedArmyId ? 0 : 1);
 
             if (selectedArmy is not null && army.Owner != selectedArmy.Owner)
             {

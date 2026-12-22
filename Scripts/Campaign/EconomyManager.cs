@@ -128,24 +128,13 @@ public sealed class EconomyManager
 
             if (provinces.ControlsEntireProvince(prov.Def.Id, alliance))
             {
-                switch (prov.Edict)
-                {
-                    case ProvincialEdict.WarBonds:
-                        treasury += 45;
-                        break;
-                    case ProvincialEdict.TotalMobilization:
-                        manpower += 35;
-                        munitions += 15;
-                        treasury -= 30;
-                        break;
-                    case ProvincialEdict.RationingAndHarvest:
-                        food += 30;
-                        treasury -= 25;
-                        break;
-                    case ProvincialEdict.VeilSanction:
-                        aether += 8;
-                        break;
-                }
+                var edict = EdictCatalog.Get(prov.Edict).PerTurn;
+                treasury += edict.Treasury;
+                food += edict.Food;
+                coal += edict.CoalSteel;
+                munitions += edict.Munitions;
+                manpower += edict.Manpower;
+                aether += edict.Aether;
             }
         }
 

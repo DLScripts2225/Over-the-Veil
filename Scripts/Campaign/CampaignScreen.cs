@@ -42,6 +42,8 @@ public partial class CampaignScreen : Node3D
     private Label _oddsTitle = null!;
     private Label _oddsDetail = null!;
     private UiKit.HoverTooltipCard _hoverCard = null!;
+    private (string ArmyId, SectorPoint Target)? _forecastFor;
+    private AttackForecast? _forecast;
 
     private bool AnyModalOpen =>
         _quickStartModal.Visible ||
@@ -399,7 +401,7 @@ public partial class CampaignScreen : Node3D
         }
         else if (result == ArmyClickResult.InspectedEnemy)
         {
-            _logLabel.Text = $"{army.Name} ({army.Regiments.Count} reg, {army.TotalModels} men) — Right-click with a selected army to engage.";
+            _logLabel.Text = $"{army.Name}: {ArmySizes.Name(ArmySizes.Of(army))}, {army.Regiments.Count} regiments, {army.TotalModels} men — Right-click with a selected army to engage.";
         }
     }
 
@@ -455,7 +457,7 @@ public partial class CampaignScreen : Node3D
             .OrderBy(a => a.WorldPos.DistanceTo(pt))
             .FirstOrDefault();
 
-        string? hoveredCityId = null;
+        SectorPoint? target = enemyArmy?.WorldPos;
         if (enemyArmy is null)
         {
             var city = EuropeMapData.Cities
@@ -464,19 +466,26 @@ public partial class CampaignScreen : Node3D
                 .FirstOrDefault();
             if (city is not null && _sim.Provinces.GetCity(city.Id).OwnerAlliance != player)
             {
-                hoveredCityId = city.Id;
-                var cityPt = new SectorPoint(city.X, city.Z);
-                enemyArmy = _sim.Armies
-                    .Where(a => a.Owner != player && (a.GarrisonedCityId == city.Id || a.WorldPos.DistanceTo(cityPt) <= CampaignSim.ZoneOfControlRadius))
-                    .OrderBy(a => a.WorldPos.DistanceTo(cityPt))
-                    .FirstOrDefault();
+                target = new SectorPoint(city.X, city.Z);
             }
         }
 
-        if (enemyArmy is not null)
+        if (target is null)
         {
-            var odds = _sim.EstimateCombatOdds(sel, enemyArmy, hoveredCityId ?? enemyArmy.GarrisonedCityId);
-            _oddsTitle.Text = $"Est. Win Chance: {odds.WinChancePercent}% ({odds.Rating})";
+            _oddsCard.Visible = false;
+            return;
+        }
+        // Working out the march is slow, and the answer only changes with the target.
+        if (_forecastFor != (sel.Id, target.Value))
+        {
+            _forecastFor = (sel.Id, target.Value);
+            _forecast = _sim.ForecastAttack(sel, target.Value);
+        }
+
+        if (_forecast is { } attack)
+        {
+            var odds = attack.Odds;
+            _oddsTitle.Text = $"Win Chance: {odds.WinChancePercent}% ({odds.Rating})";
             _oddsTitle.AddThemeColorOverride("font_color",
                 odds.WinChancePercent >= 58 ? new Color(0.55f, 0.94f, 0.62f)
                 : odds.WinChancePercent >= 43 ? new Color(0.98f, 0.80f, 0.40f)
@@ -486,23 +495,17 @@ public partial class CampaignScreen : Node3D
                 ? $"\nDefender Bonus: Fort Lv{odds.FortLevel}, {odds.TerrainName}"
                 : $"\nTerrain: {odds.TerrainName}";
             _oddsDetail.Text =
-                $"Your Force: {odds.AttackerSquads} sqd ({odds.AttackerModels} men, {sel.CarriedMunitions} Mun)\n" +
-                $"Enemy Force: {odds.DefenderSquads} sqd ({odds.DefenderModels} men, {enemyArmy.CarriedMunitions} Mun){bonus}";
+                $"{sel.Name}: {odds.AttackerSquads} regiments, {odds.AttackerModels} men\n" +
+                $"{attack.Defender.Name}: {odds.DefenderSquads} regiments, {odds.DefenderModels} men{bonus}" +
+                (attack.ArrivesThisTurn ? "" : "\nToo far to attack this turn.");
             PositionOddsCard();
             return;
         }
 
-        if (hoveredCityId is not null)
-        {
-            var city = EuropeMapData.GetCity(hoveredCityId);
-            _oddsTitle.Text = $"Capture {city.Name}: 100% (Undefended)";
-            _oddsTitle.AddThemeColorOverride("font_color", new Color(0.55f, 0.94f, 0.62f));
-            _oddsDetail.Text = $"Your Force: {sel.Regiments.Count} sqd ({sel.TotalModels} men)\nNo enemy garrison present.";
-            PositionOddsCard();
-            return;
-        }
-
-        _oddsCard.Visible = false;
+        _oddsTitle.Text = "Nobody defends this place";
+        _oddsTitle.AddThemeColorOverride("font_color", new Color(0.55f, 0.94f, 0.62f));
+        _oddsDetail.Text = "Marching in takes it without a battle.";
+        PositionOddsCard();
     }
 
     private void PositionOddsCard()
@@ -586,6 +589,8 @@ public partial class CampaignScreen : Node3D
 
     internal void RefreshAll()
     {
+        _forecastFor = null;
+        _oddsCard.Visible = false; // back with the next hover over the map
         var state = GameStateNode.Instance.State;
         var a = state.PlayerAlliance;
         var res = state.GetResources(a);
@@ -626,10 +631,15 @@ public partial class CampaignScreen : Node3D
         _armyPanel.Visible = army is not null;
         if (army is null) return;
 
-        string fatigueTag = army.CanMove ? $"{army.Fatigue}" : "EXHAUSTED";
+        string fatigueTag = army.CanMove ? $"{army.Fatigue}" : "Exhausted";
+        _armyBox.AddChild(UiKit.MakeLabel(army.Name, 17, UiKit.Parchment, HorizontalAlignment.Left));
+        int year = WarCalendar.FromTurn(GameStateNode.Instance.State.Turn).WarYear;
         _armyBox.AddChild(UiKit.MakeLabel(
-            $"{army.Name} (MP {army.FreeMp:0}/{army.MaxFreeMp:0} • {fatigueTag} | Mun {army.CarriedMunitions})",
-            15, army.CanMove ? UiKit.Parchment : new Color(1.0f, 0.55f, 0.42f), HorizontalAlignment.Left));
+            $"{ArmySizes.Name(ArmySizes.Of(army))} • Strength {ArmySizes.StrengthShown(army, year)} • Men {ArmySizes.Health(army) * 100f:0}%",
+            14, WarRoomTheme.BrassBright, HorizontalAlignment.Left));
+        _armyBox.AddChild(UiKit.MakeLabel(
+            $"Movement {army.FreeMp:0}/{army.MaxFreeMp:0} ({fatigueTag}) • Shells {army.CarriedMunitions}",
+            13, army.CanMove ? UiKit.Parchment : new Color(1.0f, 0.55f, 0.42f), HorizontalAlignment.Left));
 
         if (_armyCtrl.IsAnimating && _armyCtrl.MovingArmy?.Id == army.Id)
         {
@@ -695,7 +705,8 @@ public partial class CampaignScreen : Node3D
         _armyBox.AddChild(UiKit.MakeLabel(inFriendly ? "Field Recruit:" : "Field Recruit (Friendly Territory Only):", 15, UiKit.Veil.Lightened(0.3f), HorizontalAlignment.Left));
         foreach (var u in UnitRoster.ForNation(army.PrimaryNation))
         {
-            var cost = ProvinceManager.UnitCostBundle(u);
+            var cost = _sim.RecruitCost(army, u);
+            string? obstacle = _sim.RecruitObstacle(army, u);
             var btn = UiKit.MakeButton($"+ {u.Name} ({cost.Treasury}T {cost.Manpower}M)", () =>
             {
                 _sim.TryRecruit(army.Id, u.Id);
@@ -703,7 +714,8 @@ public partial class CampaignScreen : Node3D
             }, 270);
             btn.CustomMinimumSize = new Vector2(270, 30);
             btn.AddThemeFontSizeOverride("font_size", 13);
-            btn.Disabled = !inFriendly || army.Regiments.Count >= 8;
+            btn.Disabled = obstacle is not null;
+            UiKit.BindHoverTip(btn, _hoverCard, $"Costs {cost.InWords()}. {obstacle}");
             _armyBox.AddChild(btn);
         }
     }
@@ -717,7 +729,7 @@ public partial class CampaignScreen : Node3D
         var atk = _sim.ArmyById(clash.AttackerArmyId)!;
         var def = _sim.ArmyById(clash.DefenderArmyId)!;
         var city = EuropeMapData.GetCity(clash.SectorId);
-        var odds = _sim.EstimateCombatOdds(atk, def, clash.SectorId);
+        var odds = _sim.EstimatePendingOdds();
         var player = GameStateNode.Instance.State.PlayerAlliance;
         bool playerAttacking = atk.Owner == player;
         string rolePrefix = playerAttacking ? "ATTACKING" : "DEFENDING";
@@ -726,7 +738,7 @@ public partial class CampaignScreen : Node3D
         string fortTag = odds.FortLevel > 0 ? $" • Fort Lv{odds.FortLevel}" : "";
         _battleTitle.Text = $"{rolePrefix}: {city.Name}{clashType}";
         _battleInfo.Text =
-            $"Your Win Chance: {playerWinChance}% ({odds.Rating})  •  Terrain: {odds.TerrainName}{fortTag}\n\n" +
+            $"Your Win Chance: {playerWinChance}% ({AutoResolve.RatingOf(playerWinChance)})  •  Terrain: {odds.TerrainName}{fortTag}\n\n" +
             $"Attacker: {atk.Name} ({atk.Regiments.Count} sqd, {atk.TotalModels} men, {atk.CarriedMunitions} Munitions)\n" +
             $"vs\n" +
             $"Defender: {def.Name} ({def.Regiments.Count} sqd, {def.TotalModels} men, {def.CarriedMunitions} Munitions)";

@@ -15,8 +15,9 @@ public sealed class MapLabels
     private sealed class Entry
     {
         public required string Id;
-        public required Label3D Label;
-        public required bool IsArmy;
+        public Label3D? Label; // of a town
+        public ArmyMarker? Army;
+        public bool IsArmy => Army is not null;
         public required int Rank; // 0 is placed first
         public Vector2 TextSize; // in font pixels, for FontSize
         public int FontSize;
@@ -28,13 +29,20 @@ public sealed class MapLabels
 
     public void Clear() => _entries.Clear();
 
-    public void Add(string id, Label3D label, bool isArmy, int rank)
+    public void AddCity(string id, Label3D label, int rank)
     {
         label.NoDepthTest = true; // readable in front of a mountain
         label.RenderPriority = 11;
         label.OutlineRenderPriority = 10;
-        int at = _entries.FindIndex(e => e.Rank > rank);
-        _entries.Insert(at < 0 ? _entries.Count : at, new Entry { Id = id, Label = label, IsArmy = isArmy, Rank = rank });
+        Insert(new Entry { Id = id, Label = label, Rank = rank });
+    }
+
+    public void AddArmy(ArmyMarker marker, int rank) => Insert(new Entry { Id = marker.ArmyId, Army = marker, Rank = rank });
+
+    private void Insert(Entry entry)
+    {
+        int at = _entries.FindIndex(e => e.Rank > entry.Rank);
+        _entries.Insert(at < 0 ? _entries.Count : at, entry);
     }
 
     public void Arrange(Camera3D cam)
@@ -44,11 +52,17 @@ public sealed class MapLabels
         var forward = -cam.GlobalBasis.Z;
         foreach (var e in _entries)
         {
-            var at = e.Label.GlobalPosition;
+            var at = e.Army?.PlatePoint ?? e.Label!.GlobalPosition;
             float depth = (at - cam.GlobalPosition).Dot(forward);
             e.OnScreen = default;
+            if (e.Army is not null) e.Army.Plate.Visible = depth >= 0.5f;
             if (depth < 0.5f) continue;
-            if (e.FontSize != e.Label.FontSize)
+            if (e.Army is not null)
+            {
+                PlaceArmy(e, cam.UnprojectPosition(at));
+                continue;
+            }
+            if (e.FontSize != e.Label!.FontSize)
             {
                 e.FontSize = e.Label.FontSize;
                 e.TextSize = e.Label.Font.GetMultilineStringSize(e.Label.Text, HorizontalAlignment.Center, -1f, e.FontSize);
@@ -56,23 +70,27 @@ public sealed class MapLabels
             float scale = e.Label.PixelSize * screenHeight / (2f * depth * MathF.Tan(Mathf.DegToRad(cam.Fov) * 0.5f));
             var size = e.TextSize * scale;
             var rect = new Rect2(cam.UnprojectPosition(at) - size * 0.5f, size);
-            float moved = 0f; // upwards
-            bool free = IsFree(rect);
-            for (int i = 2; i < 2 + 2 * MaxSteps && !free && e.IsArmy; i++)
-            {
-                float shift = size.Y * StepSize * (i / 2) * (i % 2 == 0 ? 1f : -1f); // a little up, a little down, further up...
-                if (!IsFree(new Rect2(rect.Position - new Vector2(0f, shift), size))) continue;
-                free = true;
-                moved = shift;
-                rect.Position -= new Vector2(0f, shift);
-            }
-            e.Label.Visible = free || e.IsArmy;
+            e.Label.Visible = IsFree(rect);
             if (!e.Label.Visible) continue;
-            var offset = new Vector2(0f, MathF.Round(moved / scale));
-            if (e.Label.Offset != offset) e.Label.Offset = offset;
             e.OnScreen = rect;
             _taken.Add(rect.Grow(Gap));
         }
+    }
+
+    /// <summary>Stands an army's plate on the top of its flag, or a little higher or lower if another name is there.</summary>
+    private void PlaceArmy(Entry e, Vector2 foot)
+    {
+        var plate = e.Army!.Plate;
+        var rect = new Rect2((foot - new Vector2(plate.Size.X * 0.5f, plate.Size.Y)).Round(), plate.Size);
+        for (int i = 2; i < 2 + 2 * MaxSteps && !IsFree(rect); i++)
+        {
+            float shift = MathF.Round(plate.Size.Y * StepSize * (i / 2) * (i % 2 == 0 ? 1f : -1f)); // a little up, a little down, further up...
+            var moved = new Rect2(rect.Position - new Vector2(0f, shift), rect.Size);
+            if (IsFree(moved)) rect = moved;
+        }
+        plate.Position = rect.Position;
+        e.OnScreen = rect;
+        _taken.Add(rect.Grow(Gap));
     }
 
     private bool IsFree(Rect2 rect)

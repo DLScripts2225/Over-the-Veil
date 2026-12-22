@@ -1,4 +1,5 @@
 using Godot;
+using OverTheVeil.App;
 using OverTheVeil.Core;
 using OverTheVeil.UI;
 
@@ -60,6 +61,7 @@ public partial class ProvincePanelHud : PanelContainer
         var header = new HBoxContainer();
         header.AddThemeConstantOverride("separation", 8);
         _root.AddChild(header);
+        var purse = GameStateNode.Instance.State.GetResources(_playerAlliance);
 
         string tierTag = cs.Def.Tier switch
         {
@@ -104,16 +106,14 @@ public partial class ProvincePanelHud : PanelContainer
             }
 
             string edictTip = fullProvince
-                ? $"{DescribeEdict(prov.Edict)} (Click to cycle)"
+                ? $"{EdictCatalog.Get(prov.Edict).Describe()} Click for {EdictCatalog.Get(NextEdict(prov.Edict)).Describe()}"
                 : "Provincial Edict: Control every city in this province to enact an edict.";
             var edictBtn = UiKit.MakeButton(
-                fullProvince ? $"Edict: {prov.Edict}" : "Edict (Hold Prov)",
+                fullProvince ? $"Edict: {EdictCatalog.Get(prov.Edict).Name}" : "Edict (Hold Prov)",
                 () =>
                 {
                     if (!fullProvince) return;
-                    var vals = Enum.GetValues<ProvincialEdict>();
-                    var next = vals[((int)prov.Edict + 1) % vals.Length];
-                    _sim.Provinces.TrySetEdict(prov.Def.Id, next, _playerAlliance);
+                    _sim.Provinces.TrySetEdict(prov.Def.Id, NextEdict(prov.Edict), _playerAlliance);
                     _onChanged?.Invoke();
                 }, 150);
             edictBtn.CustomMinimumSize = new Vector2(150, 28);
@@ -158,15 +158,17 @@ public partial class ProvincePanelHud : PanelContainer
             var spec = BuildingCatalog.Get(b.Type);
             bool canUp = ownedByPlayer && b.Level < spec.MaxLevel;
             string effect = DescribeBuilding(spec);
-            string tip = canUp
-                ? $"{effect} | Upgrade Lv{b.Level + 1}: {spec.Cost.Treasury}T, {spec.Cost.CoalSteel}C&S ({spec.BuildTurns}t)"
-                : $"{effect} (Max Lv{spec.MaxLevel})";
+            string? short_ = canUp ? purse.Shortfall(ProvinceManager.BuildCost(cs, b.Type)) : null;
+            bool queued = cs.BuildQueue.Any(q => q.Type == b.Type);
+            string tip = !canUp ? b.Level >= spec.MaxLevel ? $"{effect} Highest level." : effect
+                : queued ? $"{effect} Level {b.Level + 1} is being built."
+                : $"{effect} Level {b.Level + 1} costs {ProvinceManager.BuildCost(cs, b.Type).InWords()} and takes {Turns(spec.BuildTurns)}. {short_}";
             var btn = UiKit.MakeIconButton(IconForBuilding(b.Type), $"{spec.Name} Lv{b.Level}", () =>
             {
                 if (_sim.TryQueueBuilding(cs.Def.Id, b.Type))
                     _onChanged?.Invoke();
             }, 130, 30, 11, false, tip);
-            btn.Disabled = !canUp;
+            btn.Disabled = !canUp || queued || short_ is not null;
             BindTip(btn, tip);
             slotGrid.AddChild(btn);
         }
@@ -199,7 +201,8 @@ public partial class ProvincePanelHud : PanelContainer
             foreach (var spec in candidates)
             {
                 var bt = spec.Type;
-                string tip = $"{DescribeBuilding(spec)} | Cost: {spec.Cost.Treasury}T, {spec.Cost.CoalSteel}C&S ({spec.BuildTurns}t)";
+                string? short_ = purse.Shortfall(spec.Cost);
+                string tip = $"{DescribeBuilding(spec)} Costs {spec.Cost.InWords()} and takes {Turns(spec.BuildTurns)}. {short_}";
                 var btn = UiKit.MakeIconButton(IconForBuilding(bt), $"{spec.Name} ({spec.Cost.Treasury}T)", () =>
                 {
                     if (_sim.TryQueueBuilding(cs.Def.Id, bt))
@@ -207,6 +210,7 @@ public partial class ProvincePanelHud : PanelContainer
                 }, 130, 30, 11, false, tip);
                 if (bt == BuildingType.AetherSanctum)
                     UiKit.StyleAetherButton(btn);
+                btn.Disabled = short_ is not null;
                 BindTip(btn, tip);
                 bGrid.AddChild(btn);
             }
@@ -231,7 +235,8 @@ public partial class ProvincePanelHud : PanelContainer
                 var uid = u.Id;
                 var cost = ProvinceManager.UnitCostBundle(u);
                 bool canRecruit = _sim.Provinces.CanRecruitAt(cs, u);
-                string tip = canRecruit ? DescribeUnit(u, cost) : $"{u.Name}: Requires Barracks{(u.IsSupernatural ? " & province Aether Sanctum" : "")} in {cs.Def.Name}.";
+                string? short_ = purse.Shortfall(cost);
+                string tip = canRecruit ? $"{DescribeUnit(u, cost)} {short_}" : $"{u.Name}: Requires Barracks{(u.IsSupernatural ? " & province Aether Sanctum" : "")} in {cs.Def.Name}.";
                 var btn = new Button
                 {
                     Text = $"{u.Name} ({cost.Treasury}T)",
@@ -241,7 +246,7 @@ public partial class ProvincePanelHud : PanelContainer
                     TooltipText = tip,
                     ExpandIcon = true,
                     Alignment = HorizontalAlignment.Left,
-                    Disabled = !canRecruit,
+                    Disabled = !canRecruit || short_ is not null,
                 };
                 btn.AddThemeFontSizeOverride("font_size", 11);
                 btn.AddThemeConstantOverride("icon_max_width", 26);
@@ -267,14 +272,15 @@ public partial class ProvincePanelHud : PanelContainer
         var cost = FortWorks.RepairCost(cs);
         string state = $"Fort {cs.FortDamage * 100f:0}% shelled: fights at Lv{cs.FortLevel} of {cs.BuiltFortLevel}.";
         string text = cs.IsRepairingFort ? "Fort under repair" : ownedByPlayer ? $"Repair Fort ({cost.Treasury}T)" : $"Fort {cs.FortDamage * 100f:0}% shelled";
+        string? short_ = GameStateNode.Instance.State.GetResources(_playerAlliance).Shortfall(cost);
         string tip = cs.IsRepairingFort ? $"{state} Crews rebuild {FortWorks.PaidRepairPerTurn * 100f:0}% of it each turn."
-            : ownedByPlayer ? $"{state} Pay {cost.Treasury}T, {cost.CoalSteel}C&S to rebuild {FortWorks.PaidRepairPerTurn * 100f:0}% a turn. Unpaid, it mends {FortWorks.FreeRepairPerTurn * 100f:0}% a turn."
+            : ownedByPlayer ? $"{state} Pay {cost.InWords()} to rebuild {FortWorks.PaidRepairPerTurn * 100f:0}% a turn. Unpaid, it mends {FortWorks.FreeRepairPerTurn * 100f:0}% a turn. {short_}"
             : state;
         var btn = UiKit.MakeIconButton(UiIconId.Fort, text, () =>
         {
             if (_sim.TryRepairFort(cs.Def.Id)) _onChanged?.Invoke();
         }, 130, 30, 11, true, tip);
-        btn.Disabled = !ownedByPlayer || cs.IsRepairingFort;
+        btn.Disabled = !ownedByPlayer || cs.IsRepairingFort || short_ is not null;
         BindTip(btn, tip);
         return btn;
     }
@@ -302,14 +308,9 @@ public partial class ProvincePanelHud : PanelContainer
         return $"{s.Name}: {string.Join(", ", parts)}/turn.";
     }
 
-    private static string DescribeEdict(ProvincialEdict e) => e switch
-    {
-        ProvincialEdict.WarBonds => "War Bonds: +90 Treasury/turn.",
-        ProvincialEdict.TotalMobilization => "Total Mobilization: +60 Manpower, +25 Munitions/turn.",
-        ProvincialEdict.RationingAndHarvest => "Rationing & Harvest: +75 Food/turn, +4 Public Order/turn.",
-        ProvincialEdict.VeilSanction => "Veil Sanction: +15 Aether/turn.",
-        _ => "No Edict: Standard provincial administration.",
-    };
+    private static ProvincialEdict NextEdict(ProvincialEdict e) => (ProvincialEdict)(((int)e + 1) % Enum.GetValues<ProvincialEdict>().Length);
+
+    private static string Turns(int n) => n == 1 ? "1 turn" : $"{n} turns";
 
     private static string DescribeUnit(UnitDefinition u, ResourceBundle cost)
     {
@@ -320,7 +321,7 @@ public partial class ProvincePanelHud : PanelContainer
             : u.Has(UnitTrait.Cavalry) ? "Fast flankers (wide maneuvers)"
             : u.IsSupernatural ? "Veil specialist (arcane abilities & high morale)"
             : "Line infantry (steady trench defense & frontline fire)";
-        return $"{u.Name}: {role}. ({cost.Treasury}T, {cost.Manpower}M{(cost.Aether > 0 ? $", {cost.Aether}Ae" : "")})";
+        return $"{u.Name}: {role}. Costs {cost.InWords()}.";
     }
 
     private static UiIconId IconForBuilding(BuildingType t) => t switch

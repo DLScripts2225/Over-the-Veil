@@ -25,7 +25,7 @@ public partial class FieldManualModal : Control
                 "• Zoom: Scroll Wheel smoothly transitions between the high-altitude Strategic Political Map (zoom 72) and the sculpted 3D Terrain View (zoom 12).\n" +
                 "• Minimap: Left-click or drag on the top-right minimap to jump the camera."),
             ("Campaign Mouse Controls (Total War Style)",
-                "• Left-Click Friendly Army: Selects that army and displays its Movement Points (MP) ring.\n" +
+                "• Left-Click Friendly Army: Selects that army and displays its Movement Points (MP) ring. Marks on its plate show size (1 Detachment, 2 Division, 3 Corps, 4 Field Army); the number is its strength and the bar its men left.\n" +
                 "• Left-Click City (Model or Label): Deselects the active army and opens the bottom Province & City panel. City labels stay clickable even when an army is garrisoned inside.\n" +
                 "• Left-Click Enemy Army: Inspects only — Left-Click NEVER moves your army.\n" +
                 "• Left-Click Empty Ground: Deselects the active army and closes the Province panel.\n" +
@@ -38,21 +38,23 @@ public partial class FieldManualModal : Control
         ("2. Economy & Cities", new[]
         {
             ("Resources (5-Resource + Aether)",
-                "• Treasury: Pays for buildings, recruitment, and army upkeep (-14 Treasury per regiment/turn).\n" +
-                "• Food: Feeds armies (-12 Food per regiment/turn). A Food deficit inflicts 8% model attrition per turn across your armies.\n" +
+                "• Treasury: Pays for buildings, recruitment, and army upkeep (12% of each regiment's price a turn, at least 10).\n" +
+                "• Food: Feeds armies (6 to 10 a turn for each living regiment). A Food deficit inflicts 8% model attrition per turn across your armies.\n" +
                 "• Coal & Steel: Raw industrial material for construction and Munitions conversion.\n" +
-                "• Munitions: Converted from Coal & Steel by Munitions Plants; resupplies armies in friendly territory (+45/turn up to 120) for battle artillery.\n" +
-                "• Manpower: Required to recruit regiments. Dropping below 100 Manpower reduces industrial Coal/Munitions output to 75%.\n" +
+                $"• Munitions: Converted from Coal & Steel by Munitions Plants; resupplies armies in friendly territory (+45/turn up to {Campaign.Army.MaxCarriedMunitions}) for battle artillery.\n" +
+                $"• Manpower: Required to recruit regiments. Dropping below {Campaign.EconomyManager.ManpowerOverdraftThreshold} Manpower reduces industrial Coal/Munitions output to 75%.\n" +
                 "• Aether: Arcane Veil energy harvested by Aether Sanctums and Veil Sanction edicts."),
             ("Capitals vs. Minor Settlements",
-                "• Provincial Capitals (6 building slots): Barracks, Munitions Plant (35 Coal → 55 Munitions), Rail Hub, Field Hospital, Civic Ministry (+8 Public Order), Fortifications, Aether Sanctum (+12 Aether).\n" +
-                "• Minor Settlements (2 building slots): Farmstead (+70 Food), Coal & Iron Mine (+65 Coal/Steel), Steel Foundry (+85 Coal/Steel), Trade Port (coastal cities only).\n" +
+                $"• Provincial Capitals (6 building slots): Barracks, Munitions Plant ({Spec(Campaign.BuildingType.MunitionsPlant).CoalToMunitionsInput} Coal → {Spec(Campaign.BuildingType.MunitionsPlant).MunitionsOutput} Munitions), Rail Hub, Field Hospital, Civic Ministry (+{Spec(Campaign.BuildingType.CivicPropaganda).PublicOrderBonus} Public Order), Fortifications, Aether Sanctum (+{Spec(Campaign.BuildingType.AetherSanctum).PerTurnYield.Aether} Aether).\n" +
+                "• Major Cities (4 building slots): as towns, plus Fortifications and Field Hospital.\n" +
+                $"• Towns (2 building slots): Barracks, Farmstead (+{Spec(Campaign.BuildingType.Farmstead).PerTurnYield.Food} Food), Coal & Iron Mine (+{Spec(Campaign.BuildingType.CoalIronMine).PerTurnYield.CoalSteel} Coal & Steel), Steel Foundry (+{Spec(Campaign.BuildingType.SteelMill).PerTurnYield.CoalSteel} Coal & Steel), Trade Port (coastal cities only).\n" +
                 "• Queues: Click a city to queue buildings (up to Lv3) or recruit regiments into the garrison / nearest friendly army.\n" +
                 "• Shelled Forts: Guns that assault a city knock down part of its fort, which then fights at a lower level, whoever holds it. It mends 10% a turn, or 50% a turn if you pay for repairs in the city panel."),
             ("Tax Rates, Public Order & Edicts",
                 "• Tax Rates: Low (0.75x Treasury, +Public Order), Normal (1.0x), High (1.30x Treasury, lowers Public Order).\n" +
                 "• Public Order (0–100): Stabilized by Civic Ministries, Field Hospitals, and Fortifications.\n" +
-                "• Provincial Edicts (require controlling every city in the province): War Bonds (+90T), Total Mobilization (+60 Manpower, +25 Munitions), Rationing & Harvest (+75 Food), Veil Sanction (+15 Aether).")
+                "• Provincial Edicts (require controlling every city in the province):\n" +
+                string.Join("\n", Enum.GetValues<Campaign.ProvincialEdict>().Skip(1).Select(e => "   " + Campaign.EdictCatalog.Get(e).Describe())))
         }),
         ("3. Armies & Campaign", new[]
         {
@@ -63,7 +65,7 @@ public partial class FieldManualModal : Control
                 "• Resting: End Turn restores full MP (80% in hostile territory with 4% attrition; 85% during a Food deficit)."),
             ("Zone of Control, Capture & Resupply",
                 "• Zone of Control (ZoC): Moving within 2.6 units of an enemy army triggers an immediate Battle Clash.\n" +
-                "• City Capture: Marching onto an undefended enemy city snaps into it and flips ownership.\n" +
+                "• City Capture: Every enemy city has a garrison of 3 to 5 regiments, even with no army in it. Beat it to take the city.\n" +
                 $"• Victory: Capture {Campaign.CampaignSim.VictoryPointsRequired} Victory Points of enemy cities, take {Campaign.CampaignSim.EnemyCapitalsRequired} enemy capitals, or eliminate the enemy. Otherwise the side with more captured Victory Points wins on turn {Campaign.CampaignSim.MaxTurns}.\n" +
                 $"• Field Actions: While in friendly territory, armies can Reinforce Damaged Regiments (up to 1/{Campaign.CampaignSim.TurnsToRebuildRegiment} of full strength per turn) and resupply Carried Munitions. Nearby friendly armies can Merge."),
             ("Pre-Battle Engagement Modal",
@@ -101,6 +103,8 @@ public partial class FieldManualModal : Control
                 "• Casting: Click a spell button, then Left-Click the target area (Right-Click or Esc cancels).")
         }),
     };
+
+    private static Campaign.BuildingSpec Spec(Campaign.BuildingType type) => Campaign.BuildingCatalog.Get(type);
 
     public override void _Ready()
     {

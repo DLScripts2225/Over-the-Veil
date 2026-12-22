@@ -97,9 +97,10 @@ public partial class CampaignMinimap : Control
             Color c = army.Owner == Alliance.Entente
                 ? new Color(0.32f, 0.66f, 1.0f)
                 : new Color(0.95f, 0.34f, 0.30f);
+            float r = 1.9f + 0.75f * (int)ArmySizes.Of(army);
             if (army.Id == selId)
-                DrawCircle(p, 5.2f, WarRoomTheme.BrassBright);
-            DrawCircle(p, 3.4f, c);
+                DrawCircle(p, r + 2f, WarRoomTheme.BrassBright);
+            DrawCircle(p, r, c);
         }
 
         var camP = ToMap(_cam.Focus.X, _cam.Focus.Z);

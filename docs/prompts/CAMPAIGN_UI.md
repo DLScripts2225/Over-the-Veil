@@ -1,6 +1,6 @@
 # Campaign map: clearer screen and army markers
 
-Status: plan, waiting for the user's approval. Written 2026-12-22 from the code and from `--trailer-shot=review-campaign-ui`,
+Status: steps 1 and 2 are done (findings 1-8); 3, 4 and 5 wait for the user's go-ahead. Written 2026-12-22 from the code and from `--trailer-shot=review-campaign-ui`,
 which films every state of the screen (start, army, odds, army sizes, shelled city, capital, battle). Film it again after each step.
 Do one step per conversation.
 
@@ -30,12 +30,12 @@ Do one step per conversation.
 16. Unrest, queues, garrison strength and fort damage are invisible until a city is clicked.
 
 ## Steps
-### 1. True information (small)
+### 1. True information (small) - done
 Fix 1-5. Take texts from the same constants as the rules: move edict yields into a table used by `EconomyManager`,
 `ProvincePanelHud` and `FieldManualModal`. The odds card uses the real garrison. Unaffordable buttons grey out and say what is missing.
 Tests: edict text matches income; odds for an empty enemy city equal the odds of the battle that follows.
 
-### 2. Army markers that grow (the user's idea)
+### 2. Army markers that grow (the user's idea) - done
 Size comes from regiments, strength from the rating the odds already use (`Army.StrengthIn`), so the marker never contradicts them.
 
 | Regiments | Name | On the map |
@@ -52,7 +52,7 @@ Size comes from regiments, strength from the rating the odds already use (`Army.
   for dug in, exhausted and low shells. Enemy armies show size and strength, not movement.
 - Zoomed out, figures give way to the plate alone at a fixed screen size.
 - Stronger side colours on base and banner, and a light on the figures so they are not black.
-- New: `Core/ArmySize.cs` (pure, tested), `Campaign/ArmyPlate.cs`; change `ArmyMarker`, `MapLabels`, `CampaignMinimap` (dot size).
+- New: `Campaign/ArmySize.cs` (pure, tested), `ArmyPlate.cs`, `ArmyHeavyPiece.cs`; change `ArmyMarker`, `MapLabels`, `CampaignMinimap` (dot size).
 
 ### 3. A map that shows who holds what (medium)
 Right flags (Union Jack, sideways German stripes); tint the ground faintly in the owner's colour at close zoom with a stronger

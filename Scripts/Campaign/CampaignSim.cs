@@ -12,7 +12,7 @@ public sealed record PendingClash(
     bool IsCityAssault = false);
 
 /// <summary>Pure C# turn-based campaign simulation over 1914 Europe.</summary>
-public sealed class CampaignSim
+public sealed partial class CampaignSim
 {
     public const int VictoryPointsRequired = 60;
     public const int EnemyCapitalsRequired = 4;
@@ -132,41 +132,27 @@ public sealed class CampaignSim
         var origin = originBeforeMove ?? army.WorldPos;
         army.WorldPos = dest;
 
-        // Check enemy army Zone of Control interception
-        var enemyArmy = Armies
-            .Where(e => e.Owner != army.Owner)
-            .OrderBy(e => e.WorldPos.DistanceTo(dest))
-            .FirstOrDefault(e => e.WorldPos.DistanceTo(dest) <= ZoneOfControlRadius);
-
-        if (enemyArmy is not null)
+        if (FindClash(army, dest, snappedCityId) is { } clash)
         {
-            // An army stopped on the way out of its own city fights at the enemy's position, not at its own city.
-            if (snappedCityId is not null && Provinces.GetCity(snappedCityId).OwnerAlliance == army.Owner)
-                snappedCityId = null;
-            string clashCity = snappedCityId ?? enemyArmy.SectorId;
-            var cityDef = EuropeMapData.GetCity(clashCity);
-            bool isCityAssault = Provinces.GetCity(clashCity).OwnerAlliance != army.Owner
-                && (snappedCityId is not null
-                    || enemyArmy.WorldPos.DistanceTo(new SectorPoint(cityDef.X, cityDef.Z)) <= CitySnapRadius);
-            PendingClash = new PendingClash(clashCity, army.Id, enemyArmy.Id, origin, isCityAssault);
-            LastLog = $"{army.Name} intercepts {enemyArmy.Name} near {cityDef.Name}!";
+            var defender = clash.Defender;
+            string place = EuropeMapData.GetCity(clash.CityId).Name;
+            if (defender.IsGarrison)
+            {
+                Armies.RemoveAll(a => a.IsGarrison && a.Id == defender.Id);
+                Armies.Add(defender);
+                LastLog = $"{army.Name} besieges {place} (defended by {defender.Regiments.Count}-regiment garrison)!";
+            }
+            else
+            {
+                LastLog = $"{army.Name} intercepts {defender.Name} near {place}!";
+            }
+            PendingClash = new PendingClash(clash.CityId, army.Id, defender.Id, origin, clash.IsCityAssault);
             return MoveOutcome.BattlePending;
         }
 
         if (snappedCityId is not null)
         {
             var city = Provinces.GetCity(snappedCityId);
-            if (city.OwnerAlliance != army.Owner && city.OwnerAlliance.HasValue)
-            {
-                // Spawn automatic tier-based city garrison defender -> standard Fight / Auto-Resolve / Cancel modal
-                var garrison = BuildGarrisonArmy(city);
-                Armies.RemoveAll(a => a.IsGarrison && a.Id == garrison.Id);
-                Armies.Add(garrison);
-                PendingClash = new PendingClash(snappedCityId, army.Id, garrison.Id, origin, IsCityAssault: true);
-                LastLog = $"{army.Name} besieges {city.Def.Name} (defended by {garrison.Regiments.Count}-regiment garrison)!";
-                return MoveOutcome.BattlePending;
-            }
-
             army.SectorId = snappedCityId;
             army.GarrisonedCityId = snappedCityId;
             LastLog = $"{army.Name} arrived at {city.Def.Name}.";
@@ -211,7 +197,8 @@ public sealed class CampaignSim
         _state.Aether(side) == 0 &&
         Economy.CalculateNetIncome(side, Provinces, Armies, _state.GetResources(side).Manpower, _state.GetResources(side).CoalSteel, _state.Turn).Aether < 0;
 
-    private int WarYear => WarCalendar.FromTurn(_state.Turn).WarYear;
+    public int WarYear => WarCalendar.FromTurn(_state.Turn).WarYear;
+    public Alliance PlayerAlliance => _state.PlayerAlliance;
 
     public CombatOddsEstimate EstimateCombatOdds(Army attacker, Army defender, string? cityId = null)
     {
@@ -405,7 +392,7 @@ public sealed class CampaignSim
     public bool TryRecruit(string armyId, string unitId, bool allowFieldOutsideFriendly = false)
     {
         var army = ArmyById(armyId);
-        if (army is null || army.Regiments.Count >= 8) return false;
+        if (army is null || army.Regiments.Count >= Army.MaxRegiments) return false;
         if (_recruitedThisTurn.Contains(army.Id))
         {
             LastLog = $"{army.Name} has already recruited this turn.";
@@ -425,10 +412,7 @@ public sealed class CampaignSim
             LastLog = $"{nearestCity.Def.Name} lacks the buildings required to recruit {def.Name}.";
             return false;
         }
-        var cost = ProvinceManager.UnitCostBundle(def);
-        if (!string.Equals(army.GarrisonedCityId, nearestCity.Def.Id, StringComparison.Ordinal))
-            cost = cost with { Treasury = (int)MathF.Round(cost.Treasury * 1.25f) };
-        if (!_state.TrySpendBundle(army.Owner, cost)) return false;
+        if (!_state.TrySpendBundle(army.Owner, RecruitCost(army, def))) return false;
 
         army.Regiments.Add(new Regiment(unitId));
         _recruitedThisTurn.Add(army.Id);

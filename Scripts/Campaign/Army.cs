@@ -70,6 +70,7 @@ public sealed class Army
     public const float DefaultFreeMp = 14f;
     public const float MinMoveThreshold = 0.5f;
     public const int MaxCarriedMunitions = 200;
+    public const int MaxRegiments = 8;
 
     public string Id { get; }
     public string Name { get; }

@@ -35,16 +35,24 @@ public static class TrailerCampaignUiShot
 
         // Armies of every size, side by side
         int n = 0;
-        foreach (var (size, x) in new[] { (1, -9f), (3, -5f), (5, -1f), (8, 3f) })
+        var tours = EuropeMapData.GetCity("tours");
+        string[] french = { "fr_poilu", "fr_canon75", "fr_chasseurs", "fr_poilu", "fr_cuirassiers", "fr_templars", "fr_poilu", "fr_canon75" };
+        string[] british = { "gb_tommy", "gb_markiv", "gb_sappers", "gb_vickers", "gb_mistwalkers", "gb_tommy", "gb_tommy", "gb_tommy" };
+        string[] austrian = { "ah_landwehr", "ah_golem", "ah_bosniaks", "ah_skoda", "ah_muddead", "ah_landwehr" };
+        foreach (var (size, x, nation, ids) in new[]
+                 { (1, -6f, Nation.France, french), (3, -3f, Nation.France, french), (5, 0f, Nation.France, french), (8, 3.2f, Nation.Britain, british), (6, 6.6f, Nation.AustriaHungary, austrian) })
         {
-            var army = new Army($"size_{n++}", $"{size} regiments", Alliance.Entente, Nation.France, "paris") { WorldPos = new SectorPoint(x + metz.X, metz.Z + 7f), GarrisonedCityId = null };
-            string[] ids = { "fr_poilu", "fr_canon75", "fr_chasseurs", "fr_poilu", "fr_cuirassiers", "fr_templars", "fr_poilu", "fr_canon75" };
-            for (int i = 0; i < size; i++) army.Regiments.Add(new Regiment(ids[i]));
+            var army = new Army($"size_{n++}", $"{size} regiments", nation == Nation.AustriaHungary ? Alliance.CentralPowers : Alliance.Entente, nation, "paris")
+            {
+                WorldPos = new SectorPoint(tours.X + x, tours.Z + 2.6f), GarrisonedCityId = null,
+            };
+            for (int i = 0; i < size; i++) army.Regiments.Add(new Regiment(ids[i], n == 2 ? 3 : null));
+            if (n == 3) (army.IsEntrenched, army.CarriedMunitions) = (true, 10);
             sim.Armies.Add(army);
         }
         screen.RefreshAll();
-        await TrailerShotRunner.Film(game, "sizes", 40, _ => view.SetCameraView(new Vector3(metz.X - 3f, 0f, metz.Z + 6f), 20f));
-        await TrailerShotRunner.Film(game, "sizes_far", 40, _ => view.SetCameraView(new Vector3(metz.X - 3f, 0f, metz.Z + 3f), 44f));
+        await TrailerShotRunner.Film(game, "sizes", 40, _ => view.SetCameraView(new Vector3(tours.X + 0.5f, 0f, tours.Z + 1.8f), 18f));
+        await TrailerShotRunner.Film(game, "sizes_far", 40, _ => view.SetCameraView(new Vector3(metz.X - 3f, 0f, metz.Z + 3f), 74f));
 
         FortWorks.Shell(sim.Provinces.GetCity("verdun"), 0.65f);
         screen.OnCityClicked("verdun");

@@ -68,6 +68,16 @@ public static class AutoResolve
         return Math.Clamp(pow / (1f + pow), 0.05f, 0.95f);
     }
 
+    /// <summary>A win chance in one word, for whichever side it belongs to.</summary>
+    public static string RatingOf(int winChancePercent) => winChancePercent switch
+    {
+        >= 70 => "Decisive",
+        >= 58 => "Favorable",
+        >= 43 => "Even",
+        >= 30 => "Risky",
+        _ => "Desperate",
+    };
+
     public static CombatOddsEstimate EstimateOdds(
         Army attacker,
         Army defender,
@@ -81,14 +91,9 @@ public static class AutoResolve
         var (atkPower, defPower) = ComputePowers(attacker, defender, defenderFortLevel, terrain, defenderEntrenched, attackerAetherStarved, defenderAetherStarved, warYear);
         float prob = WinProbability(atkPower, defPower);
         int pct = Math.Clamp((int)MathF.Round(prob * 100f), 5, 95);
-        string rating = pct >= 70 ? "Decisive"
-            : pct >= 58 ? "Favorable"
-            : pct >= 43 ? "Even"
-            : pct >= 30 ? "Risky"
-            : "Desperate";
 
         return new CombatOddsEstimate(
-            pct, rating, atkPower, defPower,
+            pct, RatingOf(pct), atkPower, defPower,
             attacker.TotalModels, defender.TotalModels,
             attacker.Regiments.Count, defender.Regiments.Count,
             defenderFortLevel + (defenderEntrenched ? 1 : 0), terrain.ToString());

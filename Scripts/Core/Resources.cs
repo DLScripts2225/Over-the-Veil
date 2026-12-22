@@ -35,6 +35,22 @@ public readonly record struct ResourceBundle(
         Manpower >= cost.Manpower &&
         Aether >= cost.Aether;
 
+    /// <summary>Everything in the bundle that is not zero, by the name the player knows it by.</summary>
+    public IEnumerable<(string Name, int Amount)> Parts() => new[]
+    {
+        ("Treasury", Treasury), ("Food", Food), ("Coal & Steel", CoalSteel), ("Munitions", Munitions), ("Manpower", Manpower), ("Aether", Aether),
+    }.Where(p => p.Item2 != 0);
+
+    /// <summary>What is missing to pay a price, or null if it can be paid.</summary>
+    public string? Shortfall(ResourceBundle cost)
+    {
+        var missing = (cost - this).Parts().Where(p => p.Amount > 0).Select(p => $"{p.Amount} {p.Name}").ToList();
+        return missing.Count == 0 ? null : $"You are {string.Join(" and ", missing)} short.";
+    }
+
+    /// <summary>A price in words.</summary>
+    public string InWords() => string.Join(", ", Parts().Select(p => $"{p.Amount} {p.Name}"));
+
     public ResourceBundle ClampNonNegative() => new(
         Math.Max(0, Treasury),
         Math.Max(0, Food),

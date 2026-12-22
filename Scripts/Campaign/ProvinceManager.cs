@@ -119,6 +119,15 @@ public sealed class ProvinceManager
         return true;
     }
 
+    /// <summary>Price of the next level of a building here; each level costs half the base price more than the one before.</summary>
+    public static ResourceBundle BuildCost(CityState cs, BuildingType type)
+    {
+        var cost = BuildingCatalog.Get(type).Cost;
+        float mult = 1f + (cs.Buildings.FirstOrDefault(b => b.Type == type)?.Level ?? 0) * 0.5f;
+        int Scaled(int amount) => (int)MathF.Round(amount * mult);
+        return new(Scaled(cost.Treasury), Scaled(cost.Food), Scaled(cost.CoalSteel), Scaled(cost.Munitions), Scaled(cost.Manpower), Scaled(cost.Aether));
+    }
+
     public bool TryQueueBuilding(string cityId, BuildingType type, GameState state, Alliance actor)
     {
         var cs = GetCity(cityId);
@@ -126,12 +135,10 @@ public sealed class ProvinceManager
         var spec = BuildingCatalog.Get(type);
         if (!CanConstructAt(cs, type)) return false;
 
-        float costMult = 1f;
         var existing = cs.Buildings.FirstOrDefault(b => b.Type == type);
         if (existing is not null)
         {
             if (existing.Level >= spec.MaxLevel) return false;
-            costMult = 1f + existing.Level * 0.5f;
         }
         else if (cs.Buildings.Count + cs.BuildQueue.Count >= cs.MaxSlots)
         {
@@ -139,14 +146,7 @@ public sealed class ProvinceManager
         }
 
         if (cs.BuildQueue.Any(q => q.Type == type)) return false;
-        var scaledCost = new ResourceBundle(
-            (int)MathF.Round(spec.Cost.Treasury * costMult),
-            (int)MathF.Round(spec.Cost.Food * costMult),
-            (int)MathF.Round(spec.Cost.CoalSteel * costMult),
-            (int)MathF.Round(spec.Cost.Munitions * costMult),
-            (int)MathF.Round(spec.Cost.Manpower * costMult),
-            (int)MathF.Round(spec.Cost.Aether * costMult));
-        if (!state.TrySpendBundle(actor, scaledCost)) return false;
+        if (!state.TrySpendBundle(actor, BuildCost(cs, type))) return false;
 
         cs.BuildQueue.Add(new BuildQueueItem(type, spec.BuildTurns));
         return true;
@@ -271,14 +271,7 @@ public sealed class ProvinceManager
             }
             if (mainOwner.HasValue && ControlsEntireProvince(prov.Def.Id, mainOwner.Value))
             {
-                delta += prov.Edict switch
-                {
-                    ProvincialEdict.RationingAndHarvest => 4,
-                    ProvincialEdict.WarBonds => -2,
-                    ProvincialEdict.TotalMobilization => -3,
-                    ProvincialEdict.VeilSanction => -3,
-                    _ => 0,
-                };
+                delta += EdictCatalog.Get(prov.Edict).PublicOrder;
             }
             if (mainOwner.HasValue && hasFoodDeficit(prov.Def.Id, mainOwner.Value)) delta -= 10;
 
