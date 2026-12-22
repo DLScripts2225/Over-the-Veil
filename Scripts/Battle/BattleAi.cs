@@ -374,6 +374,9 @@ public static class BattleAi
         var spec = ArtillerySystem.SpecFor(s.Def);
         if (sim.Artillery.GetBatteryState(s.Id) != ArtilleryBatteryState.Ready) return;
 
+        // An attacker's guns support the infantry: shell the sectors it is moving on.
+        var assaultSectors = prioritizeThreatenedObjectives ? new List<Vec2>() : AssaultSectors(sim, aiSide);
+
         var artTarget = sim.Squads
             .Where(e => e.Side != aiSide && e.IsCombatEffective)
             .Where(e =>
@@ -392,6 +395,7 @@ public static class BattleAi
                 else
                 {
                     if (e.IsInTrench) bonus += 20f;
+                    if (assaultSectors.Any(p => p.DistanceTo(e.Position) <= 14f)) bonus += 60f; // outweighs a juicier target elsewhere
                 }
                 if (sim.Artillery.SalvosOnTarget(s, e.Position) > 0) bonus += 15f; // keep zeroing in on a ranged target
                 return bonus;
@@ -413,6 +417,18 @@ public static class BattleAi
             : artTarget.Position;
         if (sim.Artillery.TryOrderFire(sim, s.Id, mode, artTarget.Position, endPos))
             sim.AiMemory.MarkPrepFired(aiSide, sim.ElapsedTime);
+    }
+
+    /// <summary>Positions of the sectors this side's infantry is assigned to attack; squads held in reserve do not count.</summary>
+    private static List<Vec2> AssaultSectors(BattleSim sim, Alliance aiSide)
+    {
+        var sectorIds = new HashSet<string>();
+        foreach (var a in sim.AiMemory.GetPlan(aiSide).Assignments.Values)
+        {
+            if (a.SectorId is null || a.Role is AiSquadRole.Reserve or AiSquadRole.Artillery) continue;
+            if (sim.GetSquad(a.SquadId) is { IsCombatEffective: true }) sectorIds.Add(a.SectorId);
+        }
+        return sim.Objectives.Where(o => sectorIds.Contains(o.Id)).Select(o => o.Position).ToList();
     }
 
     public static SquadState? SelectBestTarget(BattleSim sim, SquadState attacker)

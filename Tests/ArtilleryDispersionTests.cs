@@ -212,6 +212,35 @@ public sealed class ArtilleryDispersionTests
     }
 
     [Fact]
+    public void AttackingAi_ShellsTheSectorItsInfantryIsAttacking()
+    {
+        var sim = new BattleSim(new BattleSetup(
+            "verdun", "Verdun", Alliance.CentralPowers, Alliance.Entente,
+            new BattleRegimentSpec[] { new("de_infanterie", 28), new("ah_skoda", 4) },
+            new BattleRegimentSpec[] { new("fr_poilu", 28), new("fr_poilu", 28) },
+            null, WarYear: 1914));
+        sim.AiOverride = (_, _) => { };
+        var gun = Battery(sim);
+        var infantry = sim.Squads.First(s => s.Side == Alliance.CentralPowers && s.Id != gun.Id);
+        var fronts = sim.Objectives.Where(o => o.Kind == ObjectiveKind.FrontSector).OrderBy(o => o.Position.X).ToList();
+        var defenders = sim.Squads.Where(s => s.Side == Alliance.Entente).ToList();
+
+        // The guns must follow the infantry to either flank, even when the other target is much stronger.
+        foreach (var (attacked, quiet) in new[] { (fronts[0], fronts[^1]), (fronts[^1], fronts[0]) })
+        {
+            defenders[0].Position = quiet.Position;
+            defenders[1].Position = attacked.Position;
+            sim.AiMemory.GetPlan(Alliance.CentralPowers).Assignments[infantry.Id] =
+                new AiSquadAssignment(infantry.Id) { Role = AiSquadRole.Assault, SectorId = attacked.Id };
+
+            BattleAi.UpdateArtillery(sim, gun, Alliance.CentralPowers, prioritizeThreatenedObjectives: false);
+            Assert.True(sim.Artillery.SalvosOnTarget(gun, attacked.Position) > 0, $"Expected shells on {attacked.Id}");
+            WaitUntilReady(sim, gun);
+            defenders[1].ApplyDamage(defenders[1].Def.HpPerModel * 6f);
+        }
+    }
+
+    [Fact]
     public void Ai1914_StillFires_AndStaysOnItsRangedTarget()
     {
         var sim = new BattleSim(new BattleSetup(
