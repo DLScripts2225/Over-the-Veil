@@ -201,6 +201,7 @@ public sealed class ProvinceManager
         foreach (var cs in _cities.Values)
         {
             cs.GarrisonHealthRatio = Math.Min(1.0f, cs.GarrisonHealthRatio + 0.25f);
+            FortWorks.AdvanceTurn(cs);
 
             if (cs.BuildQueue.Count > 0)
             {
@@ -212,6 +213,7 @@ public sealed class ProvinceManager
                     var existing = cs.Buildings.FirstOrDefault(b => b.Type == item.Type);
                     if (existing is not null) existing.Level++;
                     else cs.Buildings.Add(new BuildingInstance(item.Type, 1));
+                    if (item.Type == BuildingType.Fortifications) FortWorks.MakeSound(cs);
                 }
             }
 

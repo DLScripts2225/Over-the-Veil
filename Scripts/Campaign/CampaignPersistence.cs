@@ -27,7 +27,9 @@ public static class CampaignPersistence
         List<BuildQueueDto>? BuildQueue = null,
         List<RecruitQueueDto>? RecruitQueue = null,
         int RecentConquestUnrest = 0,
-        float GarrisonHealthRatio = 1.0f);
+        float GarrisonHealthRatio = 1.0f,
+        float FortDamage = 0f,
+        bool IsRepairingFort = false);
 
     public sealed record ProvinceDto(string Id, TaxRate Tax, ProvincialEdict Edict, int PublicOrder);
 
@@ -72,7 +74,9 @@ public static class CampaignPersistence
                 c.BuildQueue.Select(q => new BuildQueueDto(q.Type, q.TurnsRemaining)).ToList(),
                 c.RecruitQueue.Select(q => new RecruitQueueDto(q.UnitId, q.TurnsRemaining)).ToList(),
                 c.RecentConquestUnrest,
-                c.GarrisonHealthRatio)).ToList(),
+                c.GarrisonHealthRatio,
+                c.FortDamage,
+                c.IsRepairingFort)).ToList(),
             Provinces: sim.Provinces.Provinces.Select(p => new ProvinceDto(
                 p.Def.Id, p.Tax, p.Edict, p.PublicOrder)).ToList(),
             Armies: sim.Armies.Where(a => !a.IsGarrison).Select(a => new ArmyDto(
@@ -100,6 +104,8 @@ public static class CampaignPersistence
             cs.OwnerFaction = c.OwnerFaction;
             cs.RecentConquestUnrest = Math.Max(0, c.RecentConquestUnrest);
             cs.GarrisonHealthRatio = Math.Clamp(c.GarrisonHealthRatio <= 0f ? 1.0f : c.GarrisonHealthRatio, 0.25f, 1.0f);
+            cs.FortDamage = Math.Clamp(c.FortDamage, 0f, 1f);
+            cs.IsRepairingFort = c.IsRepairingFort && cs.FortDamage > 0f;
             cs.Buildings.Clear();
             if (c.Buildings is not null)
             {

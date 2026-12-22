@@ -303,6 +303,9 @@ public sealed class CampaignSim
     public bool TryQueueBuilding(string cityId, BuildingType type) =>
         Provinces.TryQueueBuilding(cityId, type, _state, _state.PlayerAlliance);
 
+    public bool TryRepairFort(string cityId) =>
+        FortWorks.TryRepair(Provinces.GetCity(cityId), _state, _state.PlayerAlliance);
+
     public bool TryQueueCityRecruit(string cityId, string unitId) =>
         Provinces.TryQueueRecruit(cityId, unitId, _state, _state.PlayerAlliance);
 
@@ -489,6 +492,7 @@ public sealed class CampaignSim
         var def = ArmyById(clash.DefenderArmyId)!;
         int fortLevel = clash.IsCityAssault ? Provinces.GetCity(clash.SectorId).FortLevel : 0;
         var terrain = EuropeMapData.SampleTerrainKind(def.WorldPos.X, def.WorldPos.Z);
+        float worksLost = FortWorks.FromAssault(atk, WarYear);
         var res = AutoResolve.Resolve(
             atk, def, _rng, fortLevel, terrain, def.IsEntrenched,
             IsAetherStarved(atk.Owner), IsAetherStarved(def.Owner), WarYear);
@@ -499,7 +503,8 @@ public sealed class CampaignSim
             if (!def.IsGarrison) _state.AddResources(def.Owner, 0, harvest);
         }
         FinalizeClash(atk, def, clash.SectorId, res.AttackerWon, clash.IsCityAssault);
-        LastLog = $"{EuropeMapData.GetCity(clash.SectorId).Name}: {(res.AttackerWon ? atk.Name : def.Name)} victorious (losses: {res.AttackerLosses} / {res.DefenderLosses}).";
+        string fortNews = ShellFort(clash, worksLost);
+        LastLog = $"{EuropeMapData.GetCity(clash.SectorId).Name}: {(res.AttackerWon ? atk.Name : def.Name)} victorious (losses: {res.AttackerLosses} / {res.DefenderLosses}).{fortNews}";
         return res;
     }
 
@@ -521,7 +526,18 @@ public sealed class CampaignSim
         if (!def.IsGarrison && outcome.DefenderAetherHarvest > 0)
             _state.AddResources(def.Owner, 0, outcome.DefenderAetherHarvest);
         FinalizeClash(atk, def, clash.SectorId, outcome.AttackerWon, clash.IsCityAssault);
-        LastLog = $"{EuropeMapData.GetCity(clash.SectorId).Name}: Tactical battle {(outcome.AttackerWon ? "won by attacker" : "held by defender")} ({outcome.WinReason}).";
+        string fortNews = ShellFort(clash, FortWorks.FromBattle(outcome.DefenderWorksDamage));
+        LastLog = $"{EuropeMapData.GetCity(clash.SectorId).Name}: Tactical battle {(outcome.AttackerWon ? "won by attacker" : "held by defender")} ({outcome.WinReason}).{fortNews}";
+    }
+
+    /// <summary>Leaves the damage of an assault on the city's fort, and says so when its level drops.</summary>
+    private string ShellFort(PendingClash clash, float share)
+    {
+        if (!clash.IsCityAssault) return "";
+        var city = Provinces.GetCity(clash.SectorId);
+        int before = city.FortLevel;
+        FortWorks.Shell(city, share);
+        return city.FortLevel < before ? $" Its fort is shelled down to level {city.FortLevel}." : "";
     }
 
     private static void SyncModels(Army army, IReadOnlyList<int> surviving)
@@ -554,6 +570,7 @@ public sealed class CampaignSim
                         cs.OwnerFaction = atk.Faction;
                         cs.RecentConquestUnrest = 18;
                         cs.GarrisonHealthRatio = 0.50f;
+                        cs.IsRepairingFort = false;
                         var prov = Provinces.GetProvince(c.ProvinceId);
                         prov.PublicOrder = Math.Max(0, prov.PublicOrder - 18);
                         prov.Edict = ProvincialEdict.None;

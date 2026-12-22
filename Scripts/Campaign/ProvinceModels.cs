@@ -86,7 +86,13 @@ public sealed class CityState
     public List<BuildingInstance> Buildings { get; } = new();
     public List<BuildQueueItem> BuildQueue { get; } = new();
     public List<RecruitQueueItem> RecruitQueue { get; } = new();
-    public int FortLevel => Buildings.FirstOrDefault(b => b.Type == BuildingType.Fortifications)?.Level ?? (Def.IsFortified ? 1 : 0);
+    /// <summary>The fort as built, ignoring what shells have done to it.</summary>
+    public int BuiltFortLevel => Buildings.FirstOrDefault(b => b.Type == BuildingType.Fortifications)?.Level ?? (Def.IsFortified ? 1 : 0);
+    /// <summary>The level the fort fights at now.</summary>
+    public int FortLevel => FortWorks.LevelLeft(BuiltFortLevel, FortDamage);
+    /// <summary>Share of the fort that battles have knocked down: 0 = sound, 1 = rubble.</summary>
+    public float FortDamage { get; internal set; }
+    public bool IsRepairingFort { get; internal set; }
     public bool HasBarracks => Buildings.Any(b => b.Type == BuildingType.Barracks);
     public int EstimatedGarrisonRegiments => Def.Tier switch
     {

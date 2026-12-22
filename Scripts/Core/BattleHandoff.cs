@@ -97,4 +97,5 @@ public sealed record BattleOutcome(
     int DefenderMunitionsRemaining = 0,
     string WinReason = "Elimination",
     int AttackerAetherHarvest = 0,
-    int DefenderAetherHarvest = 0);
+    int DefenderAetherHarvest = 0,
+    float DefenderWorksDamage = 0f); // share of the defender's trenches and pillboxes that was knocked down

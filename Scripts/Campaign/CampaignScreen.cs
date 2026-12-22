@@ -403,7 +403,7 @@ public partial class CampaignScreen : Node3D
         }
     }
 
-    private void OnCityClicked(string cityId)
+    internal void OnCityClicked(string cityId)
     {
         if (AnyModalOpen || _sim.PendingClash is not null) return;
         var city = EuropeMapData.GetCity(cityId);

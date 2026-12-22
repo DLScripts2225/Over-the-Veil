@@ -12,6 +12,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | War dates, year, phase | Core/WarCalendar | Campaign/CampaignScreen (badge), Battle/BattleScreen.HudBuild |
 | Campaign AI | Campaign/CampaignAIManager, CampaignAiOdds (attack and defence judgement) | |
 | Auto-resolve and odds | Campaign/AutoResolve | |
+| Fort damage carried over from battles, repair | Campaign/FortWorks, BattleSim.Objectives `DefenderWorksDamage` | Campaign/ProvincePanelHud `FortRepair`, CampaignView (ruined city) |
 | Save/load | Campaign/CampaignPersistence, Core/GameState | App/**GameStateNode** |
 | Campaign movement | Campaign/FreeRoamNav, FreeRoamStepper | Campaign/CampaignArmyController |
 | Map geography | Campaign/**EuropeMapData** | Campaign/**EuropeTerrainBuilder**, **CampaignView**, Campaign*Builder, CampaignCityClusters, MapRelief (drawn heights), MapModels, ArmyMarker, MapLabels |
@@ -30,7 +31,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | UI, menus | | UI/WarRoomTheme, UiKit, IconFactory, MainMenu, GameOverlayModals, FieldManualModal, UnitBadgeOverlay |
 | Audio | Audio/AudioSettings | Audio/AudioManager, ProceduralAudioFactory |
 | Balance playtests | Battle/Playtest/PlaytestRunner, ArmyPresets, PlaytestCommander | Battle/Playtest/PlaytestScreen |
-| Trailer, capture | App/FrontAdvancePlan, SectorAssaultPlan | App/TrailerShotRunner, TrailerBattleShots, TrailerCamera, TrailerConquestShot, VerifyShotsRunner, MotionProbe |
+| Trailer, capture | App/FrontAdvancePlan, SectorAssaultPlan | App/TrailerShotRunner, TrailerBattleShots, TrailerCamera, TrailerConquestShot, TrailerCampaignUiShot, VerifyShotsRunner, MotionProbe |
 
 ## Grep anchors in the big files
 - BattleSim is one partial class in small files; open only the part you need:

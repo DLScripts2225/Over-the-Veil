@@ -47,7 +47,8 @@ public partial class FieldManualModal : Control
             ("Capitals vs. Minor Settlements",
                 "• Provincial Capitals (6 building slots): Barracks, Munitions Plant (35 Coal → 55 Munitions), Rail Hub, Field Hospital, Civic Ministry (+8 Public Order), Fortifications, Aether Sanctum (+12 Aether).\n" +
                 "• Minor Settlements (2 building slots): Farmstead (+70 Food), Coal & Iron Mine (+65 Coal/Steel), Steel Foundry (+85 Coal/Steel), Trade Port (coastal cities only).\n" +
-                "• Queues: Click a city to queue buildings (up to Lv3) or recruit regiments into the garrison / nearest friendly army."),
+                "• Queues: Click a city to queue buildings (up to Lv3) or recruit regiments into the garrison / nearest friendly army.\n" +
+                "• Shelled Forts: Guns that assault a city knock down part of its fort, which then fights at a lower level, whoever holds it. It mends 10% a turn, or 50% a turn if you pay for repairs in the city panel."),
             ("Tax Rates, Public Order & Edicts",
                 "• Tax Rates: Low (0.75x Treasury, +Public Order), Normal (1.0x), High (1.30x Treasury, lowers Public Order).\n" +
                 "• Public Order (0–100): Stabilized by Civic Ministries, Field Hospitals, and Fortifications.\n" +

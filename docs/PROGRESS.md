@@ -6,8 +6,8 @@ Known gaps: none against the battle brief. At equal strength (`--match-power=1 -
 
 ## Log
 <!-- Newest first. Keep 5 entries, max 300 characters each: what changed, what's next. -->
+- 2026-12-22: Shelled forts stay weaker on the campaign map (`FortWorks`): lower level, ruined city model, 10% a turn free or 50% paid repair, saved. 120 AI campaigns still end 62/58. Tests 255/255. Check: `--trailer-shot=review-campaign-ui`. Next: approve `docs/prompts/CAMPAIGN_UI.md`.
 - 2026-12-22: Each spell has its own look (`SpellEffect`, `SpellLook`), stronger warm sun. A collapsing pillbox buries 70%, survivors dig out for 5 s. Attackers win 34.6/38.9%. Check: `--trailer-shot=review-spells`. Tests 244/244, 73/63 fps. Next: film battles again, then damage carry-over.
 - 2026-12-22: Pillboxes hold garrisons and collapse under heavy guns; farms, churches and walls fall too; new shell bursts (`BlastVfx`). Attackers win 34.6/39.3% (was 37.1/43.6, within noise; watch it). Tests 244/244, 65/61 fps. Trailer reshot (90 s). Next: step 6, spells first.
 - 2026-12-22: Campaign map rebuilt with Blender: eroded relief, 50 cities with landmarks (ruined versions baked, unused), baked woods, armies as their own soldiers, names that keep apart. Rules unchanged. Check: `--trailer-shot=review-map`. Tests 237/237, 74 fps. Next: buildings (step 5).
 - 2026-12-22: Wire is thin, barbed and cuttable: two shells, or the tank or Golem, open a gap and squads nearby re-route; attacking AI shells wire first (`BattleSim.Wire`, `WireView`). Balance 37/44%. Check: `--trailer-shot=review-wire`. Tests 237/237, 69 fps. Next: campaign map.
-- 2026-12-22: The AI now takes cover in woods and shells enemies there; the tank and Golem push over trees they drive into (`NearestWoods`, `PushOverTrees`). Balance unchanged: forest 36%, plains 43%. Next: wire (step 4).

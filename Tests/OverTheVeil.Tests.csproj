@@ -21,6 +21,7 @@
     <Compile Include="..\Scripts\Campaign\CampaignAIManager.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\CampaignAiOdds.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\ProvinceModels.cs" LinkBase="Campaign" />
+    <Compile Include="..\Scripts\Campaign\FortWorks.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\ProvinceManager.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\EconomyManager.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\Army.cs" LinkBase="Campaign" />

@@ -188,6 +188,21 @@ public sealed partial class BattleSim
             Artillery.GetMunitions(Setup.DefenderAlliance),
             WinReason,
             AttackerAetherHarvest: atkWon ? winHarvest : loseHarvest,
-            DefenderAetherHarvest: atkWon ? loseHarvest : winHarvest);
+            DefenderAetherHarvest: atkWon ? loseHarvest : winHarvest,
+            DefenderWorksDamage: DefenderWorksDamage());
+    }
+
+    /// <summary>How much of the defender's prepared line is gone, 0 to 1. Trenches dug during the battle do not count.</summary>
+    private float DefenderWorksDamage()
+    {
+        float lost = 0f;
+        int count = 0;
+        foreach (var t in Trenches)
+        {
+            if (t.Side != Setup.DefenderAlliance || t.IsHasty) continue;
+            count++;
+            lost += t.IsDestroyed ? 1f : 1f - Math.Clamp(t.Pillbox?.Integrity ?? t.Integrity, 0f, 1f);
+        }
+        return count == 0 ? 0f : lost / count;
     }
 }

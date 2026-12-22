@@ -32,6 +32,7 @@ public static class TrailerShotRunner
                 case "destruction": await TrailerDestructionShot.RunAsync(game); break;
                 case "review-trees": await TrailerBattleShots.ReviewTreesAsync(game); break;
                 case "review-map": await TrailerMapShot.RunAsync(game); break;
+                case "review-campaign-ui": await TrailerCampaignUiShot.RunAsync(game); break;
                 case "review-wire": await TrailerBattleShots.ReviewWireAsync(game); break;
                 case "review-spells": await TrailerBattleShots.ReviewSpellsAsync(game); break;
                 case "review-structures": await TrailerBattleShots.ReviewStructuresAsync(game); break;

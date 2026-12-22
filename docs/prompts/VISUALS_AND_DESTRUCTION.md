@@ -1,6 +1,6 @@
 # Better visuals and destruction: plan
 
-Status: approved; steps 1 (ground), 2 (trench kit, visible trench damage) 3 (trees, woods cover) and 4 (cuttable wire) done 2026-12-22, plus the campaign map (ruined city models are baked as NAME_ruined, not shown yet), and 5 (buildings and pillboxes), and 6 (light, smoke and spells); next is the campaign carry-over below, then step 7. Written 2026-12-22 after all units got human or baked models.
+Status: approved; steps 1 (ground), 2 (trench kit, visible trench damage) 3 (trees, woods cover) and 4 (cuttable wire) done 2026-12-22, plus the campaign map (ruined city models are baked as NAME_ruined, not shown yet), and 5 (buildings and pillboxes), and 6 (light, smoke and spells); and the campaign carry-over below (`FortWorks`); only step 7 is left. Written 2026-12-22 after all units got human or baked models.
 Do one numbered step per conversation, in the order at the bottom.
 
 ## Can Blender and Mixamo make ground and building textures?
@@ -64,5 +64,4 @@ Risks:
 
 ## Decided by the user (2026-12-22)
 - Woods give light cover, and lose it when the trees are shelled.
-- Battle damage carries over to the campaign map: a shelled city keeps a weaker fort. Do this after step 5 (needs a
-  save field with a safe default, a repair cost or time, and a campaign balance run).
+- Battle damage carries over to the campaign map: a shelled city keeps a weaker fort. Done.

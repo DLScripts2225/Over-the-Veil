@@ -170,8 +170,9 @@ public partial class ProvincePanelHud : PanelContainer
             BindTip(btn, tip);
             slotGrid.AddChild(btn);
         }
+        if (cs.BuiltFortLevel > 0 && cs.FortDamage >= FortWorks.WorthRepairing) slotGrid.AddChild(FortRepair(cs, ownedByPlayer));
 
-        if (cs.BuildQueue.Count > 0 || cs.RecruitQueue.Count > 0)
+        if (cs.BuildQueue.Count > 0|| cs.RecruitQueue.Count > 0)
         {
             string bq = string.Join(", ", cs.BuildQueue.Select(q => $"{BuildingCatalog.Get(q.Type).Name} ({q.TurnsRemaining}t)"));
             string rq = string.Join(", ", cs.RecruitQueue.Select(q => $"{UnitRoster.Get(q.UnitId).Name} ({q.TurnsRemaining}t)"));
@@ -258,6 +259,24 @@ public partial class ProvincePanelHud : PanelContainer
                 rGrid.AddChild(btn);
             }
         }
+    }
+
+    /// <summary>Says what shells have done to the fort, and rebuilds it for a price.</summary>
+    private Button FortRepair(CityState cs, bool ownedByPlayer)
+    {
+        var cost = FortWorks.RepairCost(cs);
+        string state = $"Fort {cs.FortDamage * 100f:0}% shelled: fights at Lv{cs.FortLevel} of {cs.BuiltFortLevel}.";
+        string text = cs.IsRepairingFort ? "Fort under repair" : ownedByPlayer ? $"Repair Fort ({cost.Treasury}T)" : $"Fort {cs.FortDamage * 100f:0}% shelled";
+        string tip = cs.IsRepairingFort ? $"{state} Crews rebuild {FortWorks.PaidRepairPerTurn * 100f:0}% of it each turn."
+            : ownedByPlayer ? $"{state} Pay {cost.Treasury}T, {cost.CoalSteel}C&S to rebuild {FortWorks.PaidRepairPerTurn * 100f:0}% a turn. Unpaid, it mends {FortWorks.FreeRepairPerTurn * 100f:0}% a turn."
+            : state;
+        var btn = UiKit.MakeIconButton(UiIconId.Fort, text, () =>
+        {
+            if (_sim.TryRepairFort(cs.Def.Id)) _onChanged?.Invoke();
+        }, 130, 30, 11, true, tip);
+        btn.Disabled = !ownedByPlayer || cs.IsRepairingFort;
+        BindTip(btn, tip);
+        return btn;
     }
 
     private void BindTip(Control ctrl, string text)

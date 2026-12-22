@@ -142,6 +142,8 @@ public sealed class CampaignAIManager
 
     private void RunAiEconomy(GameState state, ProvinceManager provinces, List<Army> armies, Alliance ai)
     {
+        RepairWorstFort(state, provinces, ai);
+
         var candidates = provinces.Cities
             .Where(c => c.OwnerAlliance == ai &&
                 c.Def.Tier is SettlementTier.Capital or SettlementTier.MajorCity &&
@@ -183,6 +185,15 @@ public sealed class CampaignAIManager
                 }
             }
         }
+    }
+
+    /// <summary>One fort a turn, and only one that fights below its built level: lesser damage mends by itself.</summary>
+    private static void RepairWorstFort(GameState state, ProvinceManager provinces, Alliance ai)
+    {
+        var worst = provinces.Cities
+            .Where(c => c.OwnerAlliance == ai && c.FortLevel < c.BuiltFortLevel && FortWorks.NeedsRepair(c))
+            .MaxBy(c => c.BuiltFortLevel * c.FortDamage);
+        if (worst is not null && state.GetResources(ai).Treasury >= 280) FortWorks.TryRepair(worst, state, ai);
     }
 
     private void TrySpawnAdditionalArmy(GameState state, ProvinceManager provinces, List<Army> armies, Alliance ai)

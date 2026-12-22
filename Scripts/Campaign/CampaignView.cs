@@ -212,7 +212,8 @@ public partial class CampaignView : Node3D
             _citiesRoot.AddChild(root);
 
             var faction = cityOwners[city.Id];
-            var model = CampaignCityClusters.BuildCity(city, faction, skirtDepth);
+            var fort = sim.Provinces.GetCity(city.Id);
+            var model = CampaignCityClusters.BuildCity(city, faction, skirtDepth, ruined: fort.FortLevel < fort.BuiltFortLevel);
             root.AddChild(model);
 
             var label = new Label3D
