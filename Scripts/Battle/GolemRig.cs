@@ -18,19 +18,20 @@ public readonly record struct GolemPose(
 /// </summary>
 public partial class GolemRig : Node3D
 {
-    private static ArrayMesh? _body;
-    private static ArrayMesh?[] _parts = new ArrayMesh?[8];
+    private static Mesh? _body;
+    private static readonly Mesh?[] _parts = new Mesh?[8];
+    private static readonly string[] Names = { "thigh", "shin", "upperarm", "forearm" };
     private readonly MeshInstance3D[] _pieces = new MeshInstance3D[8]; // thigh, shin, upper arm, forearm ×(L, R)
 
     /// <summary>Pelvis, torso, head and core without limbs.</summary>
-    public static ArrayMesh BodyMesh => _body ??= Commit(PragueGolemBuilder.BuildBody);
+    public static Mesh BodyMesh => _body ??= MachineModels.Piece("golem", "body") ?? Commit(PragueGolemBuilder.BuildBody);
 
     public override void _Ready()
     {
         for (int i = 0; i < 8; i++)
         {
             float sx = i < 4 ? -1f : 1f;
-            _parts[i] ??= (i % 4) switch
+            _parts[i] ??= MachineModels.Piece("golem", $"{Names[i % 4]}_{(i < 4 ? "l" : "r")}") ?? (i % 4) switch
             {
                 0 => Commit(b => PragueGolemBuilder.BuildThigh(b, sx)),
                 1 => Commit(b => PragueGolemBuilder.BuildShin(b, sx)),

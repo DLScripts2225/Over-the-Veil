@@ -10,6 +10,7 @@ public sealed class SoldierMotionFeedback
     private readonly float[] _flinch;
     private readonly float[] _recoilMax;
     private readonly float[] _flinchMax;
+    private readonly float[] _stab;
     private readonly Random _rng;
     private int _fireCursor;
     private float _meleeTimer;
@@ -23,6 +24,7 @@ public sealed class SoldierMotionFeedback
         _flinch = new float[n];
         _recoilMax = new float[n];
         _flinchMax = new float[n];
+        _stab = new float[n];
         unchecked
         {
             _rng = new Random((int)FormationLayout.Seed(squadId));
@@ -96,6 +98,20 @@ public sealed class SoldierMotionFeedback
             TriggerFlinch(idx, duration);
         }
     }
+
+    /// <summary>Sends men in close combat into a full bayonet thrust, a few at a time; each finishes his before the next.</summary>
+    public void UpdateStabs(float simDt, bool isMeleeFiring, float duration = 1.5f)
+    {
+        if (simDt <= 0f) return;
+        for (int i = 0; i < _stab.Length; i++)
+        {
+            if (_stab[i] > 0f) _stab[i] = Math.Max(0f, _stab[i] - simDt / duration);
+            else if (isMeleeFiring && _rng.NextDouble() < simDt * 1.1) _stab[i] = 1f;
+        }
+    }
+
+    /// <summary>How far through his thrust a man is, 0..1; 0 when he is not thrusting.</summary>
+    public float GetStab01(int i) => i < 0 || i >= _stab.Length || _stab[i] <= 0f ? 0f : 1f - _stab[i];
 
     /// <summary>Staggers melee swing/recoil pulses across 1-2 soldiers during close combat.</summary>
     public void UpdateMeleeCadence(float simDt, bool isMeleeFiring, int aliveCount)

@@ -152,11 +152,47 @@ def add_rifle(skel, clips):
             turn["Rifle"], place["Rifle"] = free, grip
 
 
-def build(rig, folder):
-    """Returns (skeleton, {name: frames}, {name: metres per cycle})."""
+def add_shield(skel, clips):
+    """Adds a "Shield" bone: upright in front of the left forearm, whatever the arm does; a dying man drags it down."""
+    for name, clip in clips.items():
+        in_hand = None
+        for turn, place in clip:
+            hand, chest = place["LeftHand"], place["Spine2"]
+            lean = turn["Spine2"] @ Vector((0, 0, 1))
+            upright = Quaternion((0, 0, 1), 0.16) @ Vector((0, 0, 1)).rotation_difference(Vector((lean.x * 0.3, lean.y * 0.3, 1)).normalized())
+            if name.startswith("death"):
+                in_hand = in_hand or turn["LeftForeArm"].inverted() @ upright
+                upright = turn["LeftForeArm"] @ in_hand
+            turn["Shield"], place["Shield"] = upright, Vector((0.45 * hand.x + 0.55 * chest.x + 0.10, min(hand.y - 0.045, chest.y - 0.30), hand.z - 0.05))
+            if name.startswith("death"):
+                place["Shield"] = hand + upright @ Vector((0, -0.05, -0.05))
+
+
+def make_undead(skel, clips):
+    """The Mud-Dead sway where they stand, arms hanging forward, and club with both fists."""
+    from ground_poses import assemble, is_arm, pitch
+    lurch = clips["walk"][0]
+
+    def sway(k, count, lift):
+        turn, place = blend(clips["idle"][k % len(clips["idle"])], lurch, 0.45)
+        lean = Quaternion((0, 1, 0), 0.05 * math.sin(math.tau * k / count)) @ pitch(6)
+        turn = {n: (lean @ q if n not in ("Hips",) and "Leg" not in n and "Foot" not in n and "Toe" not in n else q) for n, q in turn.items() if n in skel.head}
+        for n in turn:
+            if is_arm(n):
+                turn[n] = pitch(-lift) @ turn[n]
+        return assemble(skel, turn, place["Hips"])
+    count = len(clips["idle"])
+    idle = [sway(k, count, 12) for k in range(count)]
+    swing = [pitch_up for pitch_up in (12 + 95 * math.sin(math.pi * min(1.0, k / 16)) ** 2 for k in range(26))]
+    clips["idle"], clips["aim"], clips["stab"] = idle, [sway(k, count, 40) for k in range(count)], [sway(k, 26, lift) for k, lift in enumerate(swing)]
+
+
+def build(rig, folder, moves="rifle"):
+    """Returns (skeleton, {name: frames}, {name: metres per cycle}). `moves` is "rifle", "shield" or "undead"."""
     skel = Skeleton(rig)
     clips, stride = {}, {}
-    for name, (file, kind) in CLIPS.items():
+    files = {**CLIPS, **({"walk": ("Zombie Walk", "gait"), "run": ("Zombie Walk", "gait")} if moves == "undead" else {})}
+    for name, (file, kind) in files.items():
         rest, tails, frames = load_clip(os.path.join(folder, file + ".fbx"))
         clip = retarget(skel, rest, tails, frames)
         hips = [place["Hips"].copy() for _, place in clip]
@@ -167,7 +203,9 @@ def build(rig, folder):
             hips = [place["Hips"].copy() for _, place in clip]
             travel = hips[-1] - hips[0]
             travel.z = 0
-            stride[name] = travel.length
+            feet = [place["RightFoot"].y for _, place in clip]
+            stride[name] = travel.length if travel.length > 0.1 else 2 * (max(feet) - min(feet))
+            print(f"INFO {name}: {len(clip)} frames, {stride[name]:.2f} m a cycle")
             count = len(clip) - 1
             mean = sum((h - travel * (i / count) for i, h in enumerate(hips[:-1])), Vector()) / count
             clip = shift(clip, lambda i: Vector((-mean.x, -mean.y, 0)) - travel * (i / count))
@@ -192,6 +230,11 @@ def build(rig, folder):
     made = ground_poses.build(skel, clips)
     add_rifle(skel, {"aim": [(dict(t), dict(p)) for t, p in clips["aim"]], **made})
     clips.update(made)
+    if moves == "undead":
+        make_undead(skel, clips)
+        add_rifle(skel, clips)
+    if moves == "shield":
+        add_shield(skel, clips)
     return skel, clips, stride
 
 
@@ -205,10 +248,10 @@ def ground(skel, clip, falling):
             place[n] = place[n] - Vector((0, 0, low))
 
 
-def skin(points, weights, skel, rifle_rest, pose):
+def skin(points, weights, skel, props, pose):
     """Poses rest points on the CPU, for previews. `weights` is a list of {bone: weight}."""
     turn, place = pose
-    heads = {**skel.head, "Rifle": rifle_rest}
+    heads = {**skel.head, **props}
     out = np.empty_like(points)
     for i, (p, w) in enumerate(zip(points, weights)):
         v = Vector(p)

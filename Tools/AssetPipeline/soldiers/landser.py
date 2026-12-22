@@ -4,9 +4,11 @@ import bpy
 from mathutils import Matrix, Vector
 import body
 import common as C
+import headgear as H
 import materials as M
 import parts as P
 import rifles
+import tailor as T
 from common import BELT_Z, share
 
 FIELD_GREY = (0.112, 0.122, 0.092)
@@ -29,53 +31,16 @@ def build(face=0):
     cloth = M.wool("tunic", FIELD_GREY, mud_line=0.72)
     made = clothing(human, cloth)
     surface = P.Surface(made["coat"], made["skirt"], reach=0.23)
-    result = list(made.values()) + C.flesh(human, whiskers, hair) + webbing(surface, cloth) + pack(surface, cloth) + helmet(human) + rifles.gewehr98()
+    result = list(made.values()) + C.flesh(human, whiskers, hair) + webbing(surface, cloth) + pack(surface, cloth) + H.stahlhelm(human, C.steel_paint((0.098, 0.106, 0.080))) + rifles.gewehr98()
     bpy.data.objects.remove(human)
     return rig, result
 
 
 def clothing(human, cloth):
-    tights = ["helper-tights"]
-    tunic = P.cut(human, "coat", tights, lambda c: 1.0 < c.z < 1.50 or abs(c.x) > 0.24, cloth)
-    P.displace(tunic, lambda p, n: 0.010 + 0.008 * P.smooth(1.30, 1.10, p.z) * (abs(p.x) < 0.24) + 0.004 * P.smooth(0.24, 0.40, abs(p.x)))
-    P.subdivide(tunic, 2)
-
-    def folds(p, n):
-        arm = P.smooth(0.21, 0.27, abs(p.x))
-        elbow = math.exp(-((abs(p.x) - 0.36) / 0.055) ** 2)
-        waist = math.exp(-((p.z - 1.10) / 0.06) ** 2) * (1 - arm)
-        armpit = math.exp(-(math.dist((abs(p.x), p.z), (0.17, 1.33)) / 0.07) ** 2)
-        creases = P.ridge(p, 14, (0.45, 1, 1.5)) ** 2
-        fly = 0.004 * P.smooth(0.024, 0.018, abs(p.x)) * (p.y < 0) * (1 - arm)
-        cuff = 0.008 * P.smooth(0.425, 0.432, abs(p.x)) * P.smooth(0.500, 0.490, abs(p.x))
-        return 0.004 * P.fbm(p, 6) + creases * (0.003 + 0.012 * elbow * arm + 0.009 * waist + 0.008 * armpit) + fly + cuff
-    P.displace(tunic, folds)
-
-    # The tunic's skirt ends at mid-thigh.
-    skirt = P.cut(human, "skirt", ["helper-skirt"], lambda c: c.z > 0.80, cloth)
-    P.displace(skirt, lambda p, n: 0.016 + 0.012 * P.smooth(1.0, 0.8, p.z))
-    P.subdivide(skirt, 2)
-
-    def skirt_folds(p, n):
-        angle, hang = math.atan2(p.x, -p.y), P.smooth(1.06, 0.86, p.z)
-        opening = math.exp(-(angle / 0.05) ** 2)
-        return hang * (0.012 * (0.5 + 0.5 * math.sin(angle * 9 + 2.2 * P.fbm(p, 3))) ** 1.6 + 0.007 * P.fbm(p, 8)) + 0.004 * P.ridge(p, 11, (1, 1, 0.5)) - 0.010 * opening * hang
-    P.displace(skirt, skirt_folds)
-    P.apply_modifier(skirt, "SOLIDIFY", thickness=0.007, offset=-1)
-
-    trousers = P.cut(human, "trousers", tights, lambda c: 0.36 < c.z < 0.90 and abs(c.x) < 0.27, M.wool("trousers", STONE_GREY, mud_line=0.62))
-    P.displace(trousers, lambda p, n: 0.012 + 0.008 * P.smooth(0.42, 0.50, p.z))
-    P.subdivide(trousers, 2)
-    knee = lambda p: math.exp(-((p.z - 0.50) / 0.07) ** 2)
-    P.displace(trousers, lambda p, n: (0.005 + 0.012 * knee(p)) * P.ridge(p, 12, (0.6, 0.6, 1.6)) + 0.005 * P.fbm(p, 7))
-
     hide = M.leather("boots", (0.038, 0.026, 0.018), mud_line=0.24)
-    feet = C.ankle_boots(human, hide)
-    shafts = P.cut(human, "shafts", tights, lambda c: 0.115 < c.z < 0.42 and abs(c.x) < 0.33, hide)
-    P.subdivide(shafts, 2)
-    P.displace(shafts, lambda p, n: 0.015 + 0.012 * P.smooth(0.16, 0.38, p.z) + 0.009 * P.ridge(p, 15, (0.5, 0.5, 1.7)) * P.smooth(0.30, 0.16, p.z))
-    P.apply_modifier(shafts, "SOLIDIFY", thickness=0.005, offset=-1)
-    return {"coat": share(tunic, 1050), "skirt": share(skirt, 420), "trousers": share(trousers, 460), "boots": share(feet, 420), "shafts": share(shafts, 300)}
+    coat, skirt = T.tunic(human, cloth)
+    return {"coat": coat, "skirt": skirt, "trousers": T.trousers(human, M.wool("trousers", STONE_GREY, mud_line=0.62)),
+            "boots": share(C.ankle_boots(human, hide), 420), "shafts": T.boot_shafts(human, hide)}
 
 
 def webbing(surface, cloth):
@@ -132,36 +97,4 @@ def pack(surface, cloth):
         out.append(share(P.box("rollstrap", (0.116, 0.116, 0.018), Matrix.Translation(c) @ Matrix.Rotation(math.pi / 2 - a, 4, "Y") @ Matrix.Rotation(math.pi / 2, 4, "Y"), hide, 0.006, 1), 24))
     for o in out:
         P.bind_to(o, {"Spine2": 0.8, "Spine1": 0.2})
-    return out
-
-
-def helmet(human):
-    """M1916 steel helmet: deep bowl, visor in front, stepped down over ears and neck, two vent lugs."""
-    paint = M.steel("helmet", (0.10, 0.10, 0.10), 0.7, 0.62, paint=(0.098, 0.106, 0.080))
-    skull = C.Skull(human, 0.023)
-    cy, rx, ry, segments = skull.cy, skull.rx, skull.ry, 56
-    crown = skull.top + 0.030
-
-    def ring(scale, up, flare=0.0):
-        """`up` runs from 0 at the lower edge to 1 at the crown."""
-        pts = []
-        for k in range(segments):
-            a = k * math.tau / segments
-            s, c = math.sin(a), -math.cos(a)  # c = -1 at the front
-            behind = P.smooth(-0.62, -0.22, c)  # 0 over the visor, 1 over ears and neck
-            edge = 1.676 - 0.052 * behind
-            out = flare * (0.044 * P.smooth(-0.35, -0.9, c) + behind * (0.016 + 0.026 * P.smooth(0.2, 0.95, c)))
-            pts.append(Vector((s * (rx * scale + out), cy + c * (ry * scale + out), edge + (crown - edge) * up)))
-        return pts
-    shell = [ring(0.985, 0.0, 0.95), ring(1.0, 0.0, 1.0), ring(1.0, 0.035, 0.90), ring(1.0, 0.13, 0.35), ring(1.0, 0.24, 0.05)]
-    shell += [ring(math.cos(a) * 0.995, 0.26 + 0.74 * math.sin(a)) for a in (k * math.pi / 2 / 9 for k in range(9))]
-    out = [share(P.loft("helmet", shell, paint, cap=True), 640),
-           share(P.loft("lining", [ring(0.985, 0.0, 0.93), ring(0.95, 0.14, 0.2), ring(0.90, 0.30)], M.leather("lining", (0.03, 0.018, 0.012))), 110),
-           C.chinstrap(human)]
-    for side in (-1, 1):
-        base = Vector((side * rx * 0.70, cy - ry * 0.50, 1.735))
-        lug = P.tube("lug", [base, base + Vector((side * 0.028, -0.012, 0.0))], [0.0125, 0.0105], paint, 10)
-        out.append(share(lug, 36))
-    for o in out:
-        P.bind_to(o, {"Head": 1.0})
     return out

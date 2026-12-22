@@ -50,5 +50,7 @@ Needs Blender 5.3 with the MPFB add-on, and the Mixamo clips named in `animate.p
 3. `<godot> --headless --path . -- --import-soldier=artifacts/soldiers/poilu.soldier`
 4. Look it over: `--fixed-fps 30 --write-movie out.avi -- --trailer-shot=review-fr_poilu`
 
-Each unit has three faces: repeat steps 1-3 for `poilu_b` and `poilu_c` (they reuse `poilu`'s movements).
-A new unit needs its own `soldiers/<name>.py` with `FACES` and `build(face)`, built from `common.py` and `rifles.py`, and a line in `SkinnedSoldiers.ModelFor`.
+Line infantry and cavalry have three faces: repeat steps 1-3 for `poilu_b` and `poilu_c`. Movements are shared by all units of a kind (`rifle_poses.res`, `shield`, `undead`, `mounted`).
+A new unit needs its own `soldiers/<name>.py` with `FACES` and `build(face)`, built from `tailor.py`, `headgear.py`, `outfit.py`, `parts.py` and `rifles.py`, and a line in `SkinnedSoldiers.LookOf`. Horses and riders come from `horse.py` and `mounted.py` (no Mixamo).
+
+Guns, the tank hull and the Golem: `blender -b --python Tools/AssetPipeline/soldiers/props.py -- <machine> <repo>/artifacts/soldiers`, copy the textures to `Assets/Models/Machines`, import, then `<godot> --headless --path . -- --import-machine=artifacts/soldiers/<machine>.prop`.

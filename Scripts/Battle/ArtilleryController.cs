@@ -32,7 +32,7 @@ public partial class ArtilleryController : Node3D
     private Node3D _supplyRoot = null!;
     private readonly List<(Node3D Group, StandardMaterial3D Mat, float BaseAlpha, Vec2 Center, float Remaining, float Max)> _smokeVisuals = new();
     private readonly List<(Decal Ring, float Remaining, float Max)> _telegraphRings = new();
-    private readonly Dictionary<string, Node3D> _crewVisuals = new();
+    private readonly Dictionary<string, SupplyCartView> _crewVisuals = new();
     private float _battleTime;
 
     public void Initialize(BattleSim sim, CombatVfx vfx, Alliance playerSide)
@@ -319,7 +319,9 @@ public partial class ArtilleryController : Node3D
 
     private void OnShellFired(Vec2 origin, Vec2 impact, float craterRadius, bool isSmoke)
     {
-        var muzzle = new Vector3(origin.X, TerrainTextures.SampleHeight(origin.X, origin.Z) + 1.15f, origin.Z);
+        var battery = _sim.Squads.FirstOrDefault(s => s.IsAlive && s.Def.Has(UnitTrait.Artillery) && s.Position.DistanceTo(origin) < 0.01f);
+        var muzzle = (battery is null ? null : _vfx.FireOneGun(battery.Id))
+            ?? new Vector3(origin.X, TerrainTextures.SampleHeight(origin.X, origin.Z) + 1.15f, origin.Z);
         var end = new Vector3(impact.X, TerrainTextures.SampleHeight(impact.X, impact.Z) + 0.15f, impact.Z);
         _vfx.SpawnManualArtilleryShell(muzzle, end, craterRadius, isSmoke);
     }
@@ -482,47 +484,16 @@ public partial class ArtilleryController : Node3D
             _crewVisuals.Remove(stale);
         }
 
-        float t = _battleTime;
         foreach (var crew in _sim.Artillery.SupplyCrews)
         {
             if (!_crewVisuals.TryGetValue(crew.Id, out var node))
             {
-                node = CreateSupplyCrewMesh(crew.Side);
+                node = new SupplyCartView(crew.Side);
                 _supplyRoot.AddChild(node);
                 _crewVisuals[crew.Id] = node;
             }
             float gy = TerrainTextures.SampleHeight(crew.Position.X, crew.Position.Z);
-            float bob = crew.Phase == SupplyCrewPhase.Unloading ? 0f : MathF.Abs(MathF.Sin(t * 9f)) * 0.08f;
-            node.Position = new Vector3(crew.Position.X, gy + bob, crew.Position.Z);
-            node.Rotation = new Vector3(0f, Mathf.Atan2(crew.Facing.X, crew.Facing.Z), 0f);
+            node.MoveTo(new Vector3(crew.Position.X, gy, crew.Position.Z), Mathf.Atan2(crew.Facing.X, crew.Facing.Z));
         }
-    }
-
-    private static Node3D CreateSupplyCrewMesh(Alliance side)
-    {
-        var root = new Node3D();
-        var unitId = side == Alliance.Entente ? "fr_poilu" : "de_infanterie";
-        var soldierDef = UnitRoster.Get(unitId);
-        var soldierMesh = UnitMeshBuilder.GetMesh(soldierDef);
-        var crateMat = new StandardMaterial3D { AlbedoColor = new Color(0.42f, 0.32f, 0.20f), Roughness = 0.85f };
-
-        // Two proportioned WWI carrier soldiers (Layer 2) + ammo crate handcart
-        foreach (float xOff in new[] { -0.45f, 0.45f })
-        {
-            root.AddChild(new MeshInstance3D
-            {
-                Mesh = soldierMesh,
-                Layers = 2,
-                Position = new Vector3(xOff, 0f, -0.35f),
-            });
-        }
-        root.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.75f, 0.45f, 0.95f) },
-            MaterialOverride = crateMat,
-            Layers = 2,
-            Position = new Vector3(0f, 0.36f, 0.35f),
-        });
-        return root;
     }
 }

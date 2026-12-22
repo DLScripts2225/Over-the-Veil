@@ -39,7 +39,7 @@ public static class TrailerConquestShot
         await TrailerShotRunner.Film(game, "metz_after", 105, t => MetzCamera(view, t));
 
         var plan = new FrontAdvancePlan(game.State, campaign);
-        for (int turn = 0; turn < 20 && !campaign.IsCampaignOver; turn++)
+        for (int turn = 0; turn < 45 && !campaign.IsCampaignOver; turn++)
         {
             plan.PlayTurn();
             screen.RefreshAll();

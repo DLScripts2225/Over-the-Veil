@@ -8,7 +8,7 @@ namespace OverTheVeil.App;
 /// <summary>
 /// Turns a soldier written by Tools/AssetPipeline/soldiers/make.py into game resources:
 /// `--headless --path . -- --import-soldier=path/to/poilu.soldier`. Saves NAME_mesh.res (with lighter versions for
-/// distance) and NAME_poses.res in Assets/Models/Soldiers; the textures are ordinary PNG files next to them.
+/// distance) and MOVES_poses.res, shared by every unit that moves alike, in Assets/Models/Soldiers; the textures are ordinary PNG files next to them.
 /// </summary>
 public static class SoldierModelImporter
 {
@@ -16,7 +16,7 @@ public static class SoldierModelImporter
     private const int FloatsPerVertex = 20, FloatsPerBone = 8;
 
     private sealed record Clip(int start, int frames, bool loop, float stride);
-    private sealed record Header(int vertices, int indices, string[] bones, int rows, Dictionary<string, Clip> clips, float[][] rest);
+    private sealed record Header(int vertices, int indices, string[] bones, string moves, int rows, Dictionary<string, Clip> clips, float[][] rest);
 
     public static string? Requested() =>
         OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(ArgPrefix))?[ArgPrefix.Length..];
@@ -51,14 +51,16 @@ public static class SoldierModelImporter
 
         string name = Path.GetFileNameWithoutExtension(path);
         DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(SkinnedSoldiers.Folder));
-        var mesh = BuildMesh(vertices, indices);
+        var mesh = BuildMesh(vertices, indices, mounted: header.bones[0].StartsWith("H") && header.bones[0] != "Hips");
         var clips = new Godot.Collections.Dictionary<string, Vector3>();
         foreach (var (clip, c) in header.clips) clips[clip] = new Vector3(c.start, c.frames, c.stride);
         mesh.SetMeta("clips", clips);
         mesh.SetMeta("upper_body_from", UpperBodyFrom(header.bones));
+        mesh.SetMeta("moves", header.moves);
+        mesh.SetMeta("weapon_bone", Array.IndexOf(header.bones, "Rifle"));
         Save(mesh, $"{SkinnedSoldiers.Folder}{name}_mesh.res");
-        if (!name.Contains('_')) // poilu_b and poilu_c move like poilu
-            Save(BuildPoses(header, poses), $"{SkinnedSoldiers.Folder}{name}_poses.res");
+        string shared = $"{SkinnedSoldiers.Folder}{header.moves}_poses.res";
+        if (!name.Contains('_') || !ResourceLoader.Exists(shared)) Save(BuildPoses(header, poses), shared);
         GD.Print($"[Soldier] imported {name}: {header.vertices} vertices, {header.indices / 3} triangles, {header.rows} frames");
     }
 
@@ -77,7 +79,7 @@ public static class SoldierModelImporter
         return first;
     }
 
-    private static ArrayMesh BuildMesh(float[] data, int[] indices)
+    private static ArrayMesh BuildMesh(float[] data, int[] indices, bool mounted)
     {
         int count = data.Length / FloatsPerVertex;
         var points = new Vector3[count];
@@ -112,7 +114,8 @@ public static class SoldierModelImporter
         importer.AddSurface(Mesh.PrimitiveType.Triangles, arrays, flags: (ulong)format);
         importer.GenerateLods(60f, 25f, new Godot.Collections.Array());
         var mesh = importer.GetMesh();
-        mesh.CustomAabb = new Aabb(new Vector3(-1.6f, -0.4f, -1.8f), new Vector3(3.2f, 2.6f, 3.6f)); // room for the rifle and for falling
+        mesh.CustomAabb = mounted ? new Aabb(new Vector3(-3.2f, -0.4f, -2.6f), new Vector3(6.4f, 3.6f, 5.2f))
+            : new Aabb(new Vector3(-1.6f, -0.4f, -1.8f), new Vector3(3.2f, 2.6f, 3.6f)); // room for the rifle and for falling
         GD.Print($"[Soldier] {importer.GetSurfaceLodCount(0)} lighter versions: " +
             string.Join(", ", Enumerable.Range(0, importer.GetSurfaceLodCount(0)).Select(l => importer.GetSurfaceLodIndices(0, l).Length / 3)));
         return mesh;

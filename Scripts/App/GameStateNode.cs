@@ -90,6 +90,8 @@ public partial class GameStateNode : Node
             _ = MotionProbe.RunAsync(this, motionProbe);
         else if (SoldierModelImporter.Requested() is { } soldierModel)
             SoldierModelImporter.Run(this, soldierModel);
+        else if (MachineModelImporter.Requested() is { } machineModel)
+            MachineModelImporter.Run(this, machineModel);
     }
 
     private async Task CaptureScreenshotsAsync()

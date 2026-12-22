@@ -4,9 +4,11 @@ import bpy
 from mathutils import Matrix, Vector
 import body
 import common as C
+import headgear as H
 import materials as M
 import parts as P
 import rifles
+import tailor as T
 from common import BELT_Z, share
 
 HORIZON = (0.128, 0.168, 0.205)
@@ -30,56 +32,21 @@ def build(face=0):
     coat_cloth = M.wool("coat", HORIZON, mud_line=0.70)
     made = clothing(human, coat_cloth)
     surface = P.Surface(made["coat"], made["skirt"], reach=0.23)
-    result = list(made.values()) + C.flesh(human, whiskers, hair) + webbing(surface, coat_cloth) + pack(surface) + helmet(human) + rifles.lebel()
+    result = list(made.values()) + C.flesh(human, whiskers, hair) + webbing(surface, coat_cloth) + pack(surface) + H.adrian(human, C.steel_paint((0.120, 0.160, 0.205), 0.55)) + rifles.lebel()
     bpy.data.objects.remove(human)
     return rig, result
 
 
 def clothing(human, cloth):
-    tights = ["helper-tights"]
-    coat = P.cut(human, "coat", tights, lambda c: 1.0 < c.z < 1.50 or abs(c.x) > 0.24, cloth)
-    P.displace(coat, lambda p, n: 0.012 + 0.010 * P.smooth(1.30, 1.10, p.z) * (abs(p.x) < 0.24) + 0.007 * P.smooth(0.24, 0.40, abs(p.x)))
-    P.subdivide(coat, 2)
-
-    def coat_folds(p, n):
-        arm = P.smooth(0.21, 0.27, abs(p.x))
-        elbow = math.exp(-((abs(p.x) - 0.36) / 0.055) ** 2)
-        waist = math.exp(-((p.z - 1.10) / 0.07) ** 2) * (1 - arm)
-        armpit = math.exp(-(math.dist((abs(p.x), p.z), (0.17, 1.33)) / 0.07) ** 2)
-        folds = P.ridge(p, 13, (0.45, 1, 1.5)) ** 2
-        return 0.0045 * P.fbm(p, 6) + folds * (0.004 + 0.012 * elbow * arm + 0.010 * waist + 0.008 * armpit) + 0.014 * P.smooth(0.40, 0.46, abs(p.x)) * P.smooth(0.500, 0.488, abs(p.x))
-    P.displace(coat, coat_folds)
-
-    skirt = P.cut(human, "skirt", ["helper-skirt"], lambda c: c.z > 0.56, cloth)
-    P.displace(skirt, lambda p, n: 0.020 + 0.03 * P.smooth(1.0, 0.6, p.z))
-    P.subdivide(skirt, 2)
-
-    def skirt_folds(p, n):
-        angle = math.atan2(p.x, -p.y)
-        hang = P.smooth(1.06, 0.80, p.z)
-        pleats = 0.5 + 0.5 * math.sin(angle * 11 + 2.2 * P.fbm(p, 3))
-        opening = math.exp(-(angle / 0.055) ** 2)  # the front edges meet a little left of centre
-        return hang * (0.020 * pleats ** 1.6 + 0.010 * P.fbm(p, 7)) + 0.005 * P.ridge(p, 11, (1, 1, 0.5)) - 0.014 * opening * hang + 0.008 * P.smooth(0.585, 0.565, p.z)
-    P.displace(skirt, skirt_folds)
-    P.apply_modifier(skirt, "SOLIDIFY", thickness=0.008, offset=-1)
-
-    trousers = P.cut(human, "trousers", tights, lambda c: 0.40 < c.z < 0.72 and abs(c.x) < 0.24, M.wool("trousers", (0.145, 0.19, 0.24), mud_line=0.62))
+    coat, skirt = T.greatcoat(human, cloth)
+    trousers = P.cut(human, "trousers", T.TIGHTS, lambda c: 0.40 < c.z < 0.72 and abs(c.x) < 0.24, M.wool("trousers", (0.145, 0.19, 0.24), mud_line=0.62))
     P.displace(trousers, lambda p, n: 0.012)
     P.subdivide(trousers, 1)
     P.displace(trousers, lambda p, n: 0.012 * P.ridge(p, 11, (0.6, 0.6, 1.6)) * P.smooth(0.64, 0.46, p.z))
 
-    puttees = P.cut(human, "puttees", tights, lambda c: 0.115 < c.z < 0.445 and abs(c.x) < 0.3, M.wool("puttees", (0.12, 0.155, 0.19), mud_line=0.40, mud_strength=0.85))
-    P.subdivide(puttees, 3)
-
-    def wraps(p, n):
-        side = 1 if p.x > 0 else -1
-        turn = math.atan2(p.x - side * 0.17, -(p.y + 0.01)) * side / math.tau
-        step = (p.z / 0.036 + turn) % 1.0
-        return 0.011 + 0.0055 * step + 0.002 * P.fbm(p, 20)  # each turn overlaps the one below it
-    P.displace(puttees, wraps)
-
     boots = C.ankle_boots(human, M.leather("boots", (0.055, 0.032, 0.018), mud_line=0.13))
-    return {"coat": share(coat, 1050), "skirt": share(skirt, 620), "trousers": share(trousers, 180), "puttees": share(puttees, 330), "boots": share(boots, 420)}
+    return {"coat": coat, "skirt": skirt, "trousers": share(trousers, 180), "boots": share(boots, 420),
+            "puttees": T.puttees(human, M.wool("puttees", (0.12, 0.155, 0.19), mud_line=0.40, mud_strength=0.85))}
 
 
 def webbing(surface, cloth):
@@ -132,35 +99,4 @@ def pack(surface):
         out.append(share(P.box("rollstrap", (0.020, 0.112, 0.112), Matrix.Translation((x * 1.05, mid, 1.468)), hide, 0.012, 2), 40))
     for o in out:
         P.bind_to(o, {"Spine2": 0.8, "Spine1": 0.2})
-    return out
-
-
-def helmet(human):
-    """Adrian helmet: shallow bowl, sloping brim longer at front and back, crest along the top, grenade badge."""
-    paint = M.steel("helmet", (0.10, 0.10, 0.10), 0.7, 0.55, paint=(0.120, 0.160, 0.205))
-    skull = C.Skull(human)
-    cy, top, rx, ry = skull.cy, skull.top, skull.rx, skull.ry
-    rim = 1.676
-    height = top + 0.026 - rim
-    segments = 48
-    profile = [(math.cos(a), math.sin(a)) for a in (k * math.pi / 2 / 9 for k in range(9))]
-
-    def ring(scale, z, brim=0.0, drop=0.0):
-        pts = []
-        for k in range(segments):
-            a = k * math.tau / segments
-            s, c = math.sin(a), -math.cos(a)  # c = -1 at the front
-            reach = brim * (0.45 + 0.55 * abs(c) ** 1.5)
-            pts.append(Vector((s * (rx * scale + reach), cy + c * (ry * scale + reach), z - drop * (0.6 + 0.4 * abs(c)))))
-        return pts
-    shell = [ring(0.985, rim - 0.004, 0.036, 0.021), ring(1.0, rim, 0.040, 0.018), ring(1.0, rim + 0.002, 0.018, 0.006), ring(1.0, rim + 0.004)]
-    shell += [ring(c * 0.985, rim + 0.006 + height * s) for c, s in profile]
-    bowl = P.loft("helmet", shell, paint, cap=True)
-    lining = P.loft("lining", [ring(0.985, rim - 0.004, 0.034, 0.020), ring(0.95, rim + 0.004), ring(0.90, rim + 0.03)], M.leather("lining", (0.03, 0.018, 0.012)))
-    crest_path = [Vector((0, cy + ry * math.cos(a), rim + 0.010 + (height + 0.004) * math.sin(a))) for a in (0.55 + k * (math.pi - 1.30) / 14 for k in range(15))]
-    crest = P.tube("crest", crest_path, [0.005 + 0.006 * math.sin(math.pi * k / 14) for k in range(15)], paint, 8, flat=1.35)
-    badge = P.disc("badge", 0.013, 0.007, Matrix.Translation((0, cy - ry * 0.965, rim + 0.036)) @ Matrix.Rotation(-0.30, 4, "X"), paint, 10, 1.45)
-    out = [share(bowl, 520), share(lining, 90), share(crest, 110), share(badge, 20), C.chinstrap(human)]
-    for o in out:
-        P.bind_to(o, {"Head": 1.0})
     return out

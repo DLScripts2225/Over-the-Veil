@@ -22,8 +22,9 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Routes and spacing | Battle/BattlePathfinder, RouteBarriers, SquadMarch, SquadSlotPlanner, SquadSpacing, SectorSpots | |
 | Individual soldiers | Battle/SquadSoldiers, **SoldierLocomotion**, SoldierGround, FormationLayout | Battle/**RegimentView** |
 | Human soldiers (motion capture) | Battle/BattleSim.GoToGround (prone and kneeling rule) | Battle/**SkinnedSoldiers**, Assets/Shaders/soldier_skinned.gdshader, App/SoldierModelImporter, Tools/AssetPipeline/soldiers (Blender) |
+| Guns, crews, machines | | Battle/RegimentView.Guns, GunBatteryView, MachineGunView, SupplyCartView, MachineModels, Assets/Shaders/machine.gdshader, App/MachineModelImporter |
 | Unit models | Battle/SoldierGear | Battle/UnitMeshBuilder, SoldierMeshBuilder, AetherUnitBuilder, MarkIvTankVisuals, MarkIvTrack, GolemRig, HeavyUnitMotion, UnitMaterials |
-| Battlefield | Battle/BattlefieldLayout, TrenchLines, TrenchCrossings, TerrainField, TerrainMovement | Battle/BattlefieldGenerator, TerrainMeshBuilder, TrenchBuilder, ScatterBuilder, BattleAtmosphere |
+| Battlefield | Battle/BattlefieldLayout, TrenchLines, TrenchCrossings, TerrainField, TerrainMovement | Battle/BattlefieldGenerator, TerrainMeshBuilder, TrenchBuilder, ScatterBuilder, RuinMeshes, BattleAtmosphere |
 | Combat effects | | Battle/**CombatVfx**, CombatLightPool, BattleParticles, DynamicCraterPool |
 | Magic | Magic/AetherPool, SpellBook (casting is in Battle/BattleSim.MortarsAndSpells) | Magic/SpellVfx, AetherRiftSceneBuilder |
 | UI, menus | | UI/WarRoomTheme, UiKit, IconFactory, MainMenu, GameOverlayModals, FieldManualModal, UnitBadgeOverlay |

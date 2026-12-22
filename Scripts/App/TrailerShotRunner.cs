@@ -43,7 +43,7 @@ public static class TrailerShotRunner
 
     internal static readonly BattleSetup EntenteAttack = new(
         "trailer_entente", "Vimy Ridge", Alliance.Entente, Alliance.CentralPowers,
-        Specs("fr_poilu", "gb_tommy", "fr_templars", "gb_markiv", "fr_canon75", "fr_chasseurs"),
+        Specs("fr_poilu", "gb_tommy", "fr_templars", "gb_markiv", "fr_canon75", "fr_cuirassiers"),
         Specs("de_infanterie", "de_sturm", "de_minenwerfer", "ah_landwehr", "ah_bosniaks"),
         null, PlayerSide: Alliance.Entente, AttackerMunitions: 140, BattleSeed: 100);
 
@@ -53,7 +53,7 @@ public static class TrailerShotRunner
         Specs("fr_poilu", "gb_tommy", "fr_canon75", "fr_chasseurs", "gb_vickers"),
         null, PlayerSide: Alliance.CentralPowers, AttackerMunitions: 140, BattleSeed: 103);
 
-    private static BattleRegimentSpec[] Specs(params string[] ids) =>
+    internal static BattleRegimentSpec[] Specs(params string[] ids) =>
         ids.Select(id => new BattleRegimentSpec(id, UnitRoster.Get(id).ModelCount)).ToArray();
 
     internal static void Mark(string name) => GD.Print($"[Trailer] MARK {name} {Engine.GetProcessFrames()}");

@@ -86,29 +86,49 @@ public static class TrailerBattleShots
 
     public static async Task EntenteAsync(GameStateNode game)
     {
+        // The charge has a battle of its own: the infantry soon halts to shoot, while the landship is being filmed.
         var s = await OpenAsync(game, TrailerShotRunner.EntenteAttack);
+        await s.RunUntilAsync(() => s.Mine("fr_poilu") is not { } men || men.CurrentSpeed > 1.2f && !TerrainMovement.IsCrossingTrench(men.Position.X, men.Position.Z), 12f);
+        await s.FollowAsync("charge", s.Mine("fr_poilu"), 90, t => new(Mix(15f, 12.5f, t), 3.6f, 0.9f, Mix(34f, 22f, t), 36f));
+        await s.FollowAsync("behind", s.Mine("fr_poilu"), 120, t => new(Mix(17f, 13f, t), 3f, 1.4f, Mix(172f, 185f, t), 38f));
+
+        s = await OpenAsync(game, TrailerShotRunner.EntenteAttack);
         // The landship goes first: it reaches its own front trench within seconds and halts to fire once it is across.
         await s.RunUntilAsync(() => s.Mine("gb_markiv") is { } tank && TerrainMovement.IsCrossingTrench(tank.Position.X, tank.Position.Z), 10f);
         await s.FollowAsync("landship", s.Mine("gb_markiv"), 210, t => new(Mix(12.5f, 10f, t), 4.4f, 1f, Mix(66f, 44f, t), 36f));
         await s.FollowAsync("templars", s.Mine("fr_templars"), 130, t => new(Mix(12f, 9f, t), 1.7f, 1.2f, Mix(38f, 20f, t), 30f));
-        await s.FollowAsync("charge", s.Mine("fr_poilu"), 90, t => new(Mix(15f, 12.5f, t), 3.6f, 0.9f, Mix(34f, 22f, t), 36f));
-        await s.FollowAsync("behind", s.Mine("fr_poilu"), 120, t => new(Mix(17f, 13f, t), 3f, 1.4f, Mix(172f, 185f, t), 38f));
+        // A real order through the normal rules, so the salvo is on film: it needs a loaded battery and shells in store.
+        await s.RunUntilAsync(() => s.Mine("fr_canon75") is not { } guns || s.Sim.Artillery.GetBatteryState(guns.Id) == ArtilleryBatteryState.Ready, 25f);
+        if (s.Mine("fr_canon75") is { } battery && s.NearestEnemy() is { } mark)
+            GD.Print($"[Trailer] salvo: {s.Sim.Artillery.TryOrderFire(s.Sim, battery.Id, ArtilleryFireMode.CreepingBarrage, mark.Position, mark.Position)}");
+        await s.FollowAsync("guns", s.Mine("fr_canon75"), 100, t => new(Mix(9f, 7.5f, t), 2.2f, 1.0f, Mix(74f, 60f, t), 38f));
+        await s.RunUntilAsync(() => s.Mine("fr_cuirassiers") is not { } riders || riders.CurrentSpeed > 4f && !TerrainMovement.IsCrossingTrench(riders.Position.X, riders.Position.Z), 25f);
+        await s.FollowAsync("cavalry", s.Mine("fr_cuirassiers"), 130, t => new(Mix(17f, 12f, t), 2.6f, 1.6f, Mix(48f, 26f, t), 36f));
         await s.SpellAsync("gb_arc_tempest", s.NearestEnemy(), t => new(Mix(24f, 19f, t), 11f, 1f, Mix(30f, 12f, t), 38f));
         await s.SpellAsync("fr_solar_flare", s.NearestEnemy(), t => new(Mix(24f, 19f, t), 11f, 1f, Mix(200f, 185f, t), 38f));
     }
 
     private static float PlayerDistance(float t) => Mix(52f, 20f, t);
 
-    /// <summary>Not in the trailer: looks a regiment over from close by and from the player's camera, to judge a new model.</summary>
-    public static async Task ReviewAsync(GameStateNode game, string unitId)
+    /// <summary>Not in the trailer: looks regiments ("fr_poilu,gb_tommy") over from close by and from the player's camera, to judge new models.</summary>
+    public static async Task ReviewAsync(GameStateNode game, string units)
     {
-        bool central = NationInfo.AllianceOf(UnitRoster.Get(unitId).Nation) == Alliance.CentralPowers;
-        var s = await OpenAsync(game, central ? TrailerShotRunner.CentralAttack : TrailerShotRunner.EntenteAttack);
-        await s.FollowAsync("review_front", s.Mine(unitId), 120, t => new(Mix(9f, 7f, t), 1.9f, 1.0f, Mix(30f, 12f, t), 32f));
-        await s.FollowAsync("review_side", s.Mine(unitId), 120, t => new(8f, 2.8f, 0.9f, Mix(100f, 75f, t), 34f));
-        await s.FollowAsync("review_player", s.Mine(unitId), 180, t => new(PlayerDistance(t) * 0.695f, PlayerDistance(t) * 0.719f, 0f, 180f, 48f)); // 46 degrees down, like RtsCamera
-        await s.RunUntilAsync(() => s.Mine(unitId) is not { } u || u.AliveModels < u.Def.ModelCount - 2, 60f);
-        await s.FollowAsync("review_fight", s.Mine(unitId), 240, t => new(Mix(10f, 7.5f, t), 3f, 0.6f, Mix(60f, 35f, t), 36f));
+        var ids = units.Split(',');
+        bool central = NationInfo.AllianceOf(UnitRoster.Get(ids[0]).Nation) == Alliance.CentralPowers;
+        var s = await OpenAsync(game, (central ? TrailerShotRunner.CentralAttack : TrailerShotRunner.EntenteAttack) with { AttackerRegiments = TrailerShotRunner.Specs(ids) });
+        foreach (var unitId in ids) await LookOverAsync(s, unitId);
+        foreach (var unitId in ids)
+        {
+            await s.RunUntilAsync(() => s.Mine(unitId) is not { } u || u.AliveModels < u.Def.ModelCount || u.FireFlashTimer > 0f, 40f);
+            await s.FollowAsync("fight_" + unitId, s.Mine(unitId), 120, t => new(Mix(11f, 8f, t), 3f, 0.7f, Mix(60f, 35f, t), 36f));
+        }
+    }
+
+    private static async Task LookOverAsync(Stage s, string unitId)
+    {
+        await s.FollowAsync("front_" + unitId, s.Mine(unitId), 60, t => new(Mix(9f, 7f, t), 1.9f, 1.0f, Mix(30f, 12f, t), 32f));
+        await s.FollowAsync("side_" + unitId, s.Mine(unitId), 60, t => new(8f, 2.8f, 0.9f, Mix(100f, 75f, t), 34f));
+        await s.FollowAsync("player_" + unitId, s.Mine(unitId), 45, t => new(PlayerDistance(t) * 0.695f, PlayerDistance(t) * 0.719f, 0f, 180f, 48f)); // 46 degrees down, like RtsCamera
     }
 
     public static async Task CentralAsync(GameStateNode game)

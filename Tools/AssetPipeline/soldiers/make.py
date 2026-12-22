@@ -12,16 +12,17 @@ import importlib
 import json
 import math
 import os
+import pickle
 import struct
 import sys
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(__file__))
 import animate
 import lowpoly
-from common import RIFLE_REST
+from common import RIFLE_REST, SHIELD_REST
 
 FACE_ROOM = {"head": 2.2, "eyes": 2.2, "moustache": 1.8, "beard": 1.8, "helmet": 1.2, "hands": 1.2}
 TEXTURE = 1024
@@ -63,9 +64,29 @@ def to_game(v):
     return (v[0], v[2], -v[1])  # Blender faces -Y with Z up; the game faces +Z with Y up
 
 
-def write(unit, work, mesh, skel, clips, stride, rifle_rest):
-    bones = skel.names + ["Rifle"]
-    index = {n: i for i, n in enumerate(bones)}
+def movements(moves, rig, mocap, work):
+    if moves == "mounted":
+        import mounted
+        return mounted.build(rig, work)
+    """Every man has the same skeleton, so units share their movements. Fitted once and kept in <work>/moves_<name>.pickle."""
+    path = os.path.join(work, f"moves_{moves}.pickle")
+    if not os.path.exists(path):
+        skel, clips, stride = animate.build(rig, mocap, moves)
+        plain = {n: [({b: tuple(q) for b, q in t.items()}, {b: tuple(p) for b, p in pl.items()}) for t, pl in c] for n, c in clips.items()}
+        with open(path, "wb") as f:
+            pickle.dump((plain, stride), f)
+    with open(path, "rb") as f:
+        plain, stride = pickle.load(f)
+    clips = {n: [({b: Quaternion(q) for b, q in t.items()}, {b: Vector(p) for b, p in pl.items()}) for t, pl in c] for n, c in plain.items()}
+    return animate.Skeleton(rig), clips, stride
+
+
+def props_of(moves):
+    return {"Rifle": RIFLE_REST, **({"Shield": SHIELD_REST} if moves == "shield" else {})}
+
+
+def corners_of(mesh, index):
+    """The mesh as the game wants it: (20 numbers per vertex, triangle indices)."""
     weights = bone_weights(mesh)
     data = mesh.data
     data.calc_loop_triangles()
@@ -86,10 +107,17 @@ def write(unit, work, mesh, skel, clips, stride, rifle_rest):
         i = loop.vertex_index
         w = sorted(weights[i].items(), key=lambda kv: -kv[1])
         total = sum(k for _, k in w)
-        w += [("Hips", 0.0)] * (MAX_WEIGHTS - len(w))
+        w += [(next(iter(index)), 0.0)] * (MAX_WEIGHTS - len(w))
         verts.append([*to_game(data.vertices[i].co), *to_game(loop.normal), *to_game(loop.tangent), loop.bitangent_sign,
                       uv[l].uv[0], 1 - uv[l].uv[1], *(float(index[n]) for n, _ in w), *(k / total for _, k in w)])
-    heads = {**skel.head, "Rifle": rifle_rest}
+    return verts, triangles
+
+
+def write(unit, work, mesh, skel, clips, stride, moves):
+    """`moves` names the movement set; the game's importer saves it once, under that name."""
+    heads = {**skel.head, **props_of(moves)}
+    bones = skel.names + list(props_of(moves))
+    verts, triangles = corners_of(mesh, {n: i for i, n in enumerate(bones)})
     rows, layout = [], {}
     for name, clip in clips.items():
         looping = animate.CLIPS.get(name, ("", "once"))[1] in ("loop", "gait")
@@ -104,7 +132,7 @@ def write(unit, work, mesh, skel, clips, stride, rifle_rest):
                 last[b] = q
                 row += [*to_game((q.x, q.y, q.z)), q.w, *to_game(place[b]), 0.0]
             rows.append(row)
-    header = json.dumps({"vertices": len(verts), "indices": len(triangles), "bones": bones, "rows": len(rows), "clips": layout,
+    header = json.dumps({"vertices": len(verts), "indices": len(triangles), "bones": bones, "rows": len(rows), "clips": layout, "moves": moves,
                          "rest": [to_game(heads[b]) for b in bones]}).encode()
     path = os.path.join(work, unit + ".soldier")
     with open(path, "wb") as f:
@@ -115,7 +143,7 @@ def write(unit, work, mesh, skel, clips, stride, rifle_rest):
     print(f"INFO wrote {path}: {len(verts)} vertices, {len(triangles) // 3} triangles, {len(rows)} frames, {len(bones)} bones")
 
 
-def preview(unit, work, mesh, skel, clips, rifle_rest):
+def preview(unit, work, mesh, skel, clips, props):
     sys.argv = ["preview", "--", unit, work]
     import preview as studio
     out = os.path.join(work, "preview")
@@ -139,16 +167,17 @@ def preview(unit, work, mesh, skel, clips, rifle_rest):
         for k, (name, frame) in enumerate(poses):
             copy = mesh.copy()
             copy.data = mesh.data.copy()
-            posed = animate.skin(rest, weights, skel, rifle_rest, clips[name][min(frame, len(clips[name]) - 1)])
-            posed[:, 0] += (k % 4 - 1.5) * 1.9
-            posed[:, 1] += (k // 4) * 2.6
+            posed = animate.skin(rest, weights, skel, props, clips[name][min(frame, len(clips[name]) - 1)])
+            apart = 1.0 if len(skel.names) < 60 else 1.6
+            posed[:, 0] += (k % 4 - 1.5) * 1.9 * apart
+            posed[:, 1] += (k // 4) * 2.6 * apart
             copy.data.vertices.foreach_set("co", posed.astype(np.float32).ravel())
             copy.data.update()
             copy.hide_render = False
             bpy.context.collection.objects.link(copy)
             made.append(copy)
         mesh.hide_render = True
-        studio.shoot(os.path.join(out, f"{unit}_{sheet}.png"), (-3.4, -9.0, 4.4), (0, 1.0, 0.7), 42)
+        studio.shoot(os.path.join(out, f"{unit}_{sheet}.png"), (-3.4, -9.0, 4.4), (0, 1.0, 0.7), 42 if len(skel.names) < 60 else 28)
         for m in made:
             bpy.data.objects.remove(m)
 
@@ -160,10 +189,10 @@ if __name__ == "__main__":
         make_model(unit, work)
     if "clips" in steps or "preview" in steps:
         bpy.ops.wm.open_mainfile(filepath=os.path.join(work, unit + ".blend"))
-        rifle_rest = RIFLE_REST
         soldier = bpy.data.objects["soldier"]
-        skeleton, clips, stride = animate.build(bpy.data.objects["skeleton"], mocap)
+        moves = getattr(module_of(unit)[0], "MOVES", "rifle")
+        skeleton, clips, stride = movements(moves, bpy.data.objects["skeleton"], mocap, work)
         if "clips" in steps:
-            write(unit, work, soldier, skeleton, clips, stride, rifle_rest)
+            write(unit, work, soldier, skeleton, clips, stride, moves)
         if "preview" in steps:
-            preview(unit, work, soldier, skeleton, clips, rifle_rest)
+            preview(unit, work, soldier, skeleton, clips, props_of(moves))

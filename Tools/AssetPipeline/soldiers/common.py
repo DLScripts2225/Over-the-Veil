@@ -7,13 +7,19 @@ import parts as P
 
 MACRO = {"gender": 1.0, "age": 0.58, "muscle": 0.55, "weight": 0.42, "proportions": 0.6, "height": 0.52}  # one build, so all share a skeleton
 RIFLE_REST = Vector((2.0, 0.0, 1.0))  # the rifle is modelled off to one side, gripped at this point, muzzle towards -Y
+SHIELD_REST = Vector((-2.0, 0.0, 1.0))  # and so is the Templars' shield, on a bone of its own
 BELT_Z = 1.055
+BACK, CHEST = {"Spine2": 0.8, "Spine1": 0.2}, {"Spine2": 0.7, "Spine1": 0.3}  # what packs and plates move with
 BROWN, DARK, FAIR, GREY = (0.075, 0.045, 0.026), (0.030, 0.020, 0.013), (0.19, 0.125, 0.065), (0.15, 0.14, 0.125)
 
 
 def share(obj, triangles):
     obj["triangles"] = triangles
     return obj
+
+
+def steel_paint(colour, rough=0.62):
+    return M.steel("helmet", (0.10, 0.10, 0.10), 0.7, rough, paint=colour)
 
 
 def facing(at, n):
@@ -41,15 +47,21 @@ def paint_face(human, stubble=1.0):
             layers[n].data[v.index].value = value
 
 
-def flesh(human, whiskers="moustache", hair=BROWN):
+def flesh(human, whiskers="moustache", hair=BROWN, skin=None, eyes=None, bare_hands=True):
     """`whiskers`: "moustache", "beard" (with moustache) or None."""
-    skin = M.skin("skin")
+    skin = skin or M.skin("skin")
     head = P.cut(human, "head", ["body"], lambda c: c.z > 1.475 and abs(c.x) < 0.12, skin)
     P.subdivide(head, 1)
-    hands = P.cut(human, "hands", ["body"], lambda c: abs(c.x) > 0.478 and c.z < 1.2, skin)
-    P.subdivide(hands, 1)
-    out = [share(head, 1300), share(hands, 700),
-           share(P.cut(human, "eyes", ["helper-l-eye", "helper-r-eye"], lambda c: True, M.eye("eye", (0.0295, 1.642))), 60)]
+    out = [share(head, 1300), share(P.cut(human, "eyes", ["helper-l-eye", "helper-r-eye"], lambda c: True, eyes or M.eye("eye", (0.0295, 1.642))), 60)]
+    crop = lambda c: (c.y > -0.014 and c.z > 1.552 or c.y > -0.070 and c.z > 1.662) and abs(c.x) < 0.0775
+    cropped = P.cut(human, "hair", ["body"], crop, M.hair("hair", hair))
+    P.subdivide(cropped, 1)
+    P.displace(cropped, lambda p, n: 0.0035 + 0.0025 * P.fbm(p, 90, (1, 1, 0.3)))
+    out.append(share(cropped, 220))
+    if bare_hands:
+        hands = P.cut(human, "hands", ["body"], lambda c: abs(c.x) > 0.478 and c.z < 1.2, skin)
+        P.subdivide(hands, 1)
+        out.append(share(hands, 700))
     if whiskers:
         out.append(moustache(human, M.hair("moustache", hair)))
     if whiskers == "beard":
@@ -60,7 +72,7 @@ def flesh(human, whiskers="moustache", hair=BROWN):
     return out
 
 
-def moustache(human, material, reach=0.040, thick=0.010):
+def moustache(human, material, reach=0.038, thick=0.0075):
     low = lambda p: p.z - 0.12 * abs(p.x)
     hairs = P.cut(human, "moustache", ["body"], lambda c: 1.578 < low(c) < 1.597 and abs(c.x) < reach and c.y < -0.12, material)
     P.subdivide(hairs, 2)
@@ -153,3 +165,18 @@ def chinstrap(human, colour=(0.05, 0.026, 0.015)):
     path.sort(key=lambda p: p.x)
     bpy.data.objects.remove(bpy.data.objects["tmphead"])
     return share(P.tube("chinstrap", path, 0.0065, M.leather("chinstrap", colour), 6, flat=0.3, up=[Vector((p.x, p.y + 0.05, p.z - 1.62)).normalized() for p in path]), 90)
+
+
+def bag(surface, name, angle, z, size, material, lift=None, soft=True, triangles=120, bind=None):
+    """A box of kit hanging on the clothing at `angle` (0 front, positive to his left)."""
+    at, n = surface.around(angle, z, size[1] / 2 if lift is None else lift)
+    obj = P.box(name, size, facing(at, n), material, min(size) * 0.3, 3)
+    if soft:
+        P.subdivide(obj, 2)
+        P.displace(obj, lambda p, _: 0.010 * P.fbm(p, 9) + 0.005 * P.ridge(p, 14))
+    leg = "LeftUpLeg" if angle > 0 else "RightUpLeg"
+    return share(P.bind_to(obj, bind or ({"Hips": 0.85, leg: 0.15} if z < 1.02 else surface.weights_at(at))), triangles)
+
+
+def buttons(surface, metal, count=5, first=1.13, step=0.068):
+    return [button(surface, 0.0, first + k * step, metal) for k in range(count)]

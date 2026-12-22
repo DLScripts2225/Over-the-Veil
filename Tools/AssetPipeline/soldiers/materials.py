@@ -138,11 +138,11 @@ def wood(name, colour):
     return g.finish(base)
 
 
-def skin(name):
+def skin(name, light=(0.47, 0.285, 0.195), dark=(0.40, 0.225, 0.145), flush=0.30):
     """Weathered face and hands. Reads the painted masks lips, brow, stubble, flush and socket."""
     g = Graph(name, 0.55, 0.0)
-    base = g.mix(g.ramp(g.noise(14.0), 0.3, 0.7), (0.40, 0.225, 0.145), (0.47, 0.285, 0.195))
-    base = g.mix(g.math("MULTIPLY", g.attribute("flush"), 0.30), base, (0.42, 0.13, 0.085))
+    base = g.mix(g.ramp(g.noise(14.0), 0.3, 0.7), dark, light)
+    base = g.mix(g.math("MULTIPLY", g.attribute("flush"), flush), base, (0.42, 0.13, 0.085))
     base = g.mix(g.math("MULTIPLY", g.attribute("socket"), 0.6), base, (0.16, 0.075, 0.055))
     hair = g.ramp(g.noise(900.0, 1.0), 0.38, 0.6, 0.35, 1.0)
     base = g.mix(g.math("MULTIPLY", g.math("MULTIPLY", g.attribute("stubble"), hair), 0.62), base, (0.075, 0.05, 0.036))
@@ -170,3 +170,10 @@ def eye(name, centre):
     dist = g.math("SQRT", g.math("ADD", g.math("MULTIPLY", dx, dx), g.math("MULTIPLY", dz, dz)), 0.0)
     base = g.mix(g.ramp(dist, 0.0055, 0.0066), (0.10, 0.075, 0.045), (0.42, 0.36, 0.32))
     return g.finish(g.mix(g.ramp(dist, 0.0024, 0.0031), (0.004, 0.004, 0.004), base))
+
+
+def glow(name, colour, strength=1.0):
+    """Shines in the game: baked into a mask that soldier_skinned.gdshader lights with the unit's colour."""
+    g = Graph(name, 0.35, 0.0)
+    g.mat["glow"] = strength
+    return g.finish(g.mix(g.noise(40.0), tuple(c * 0.7 for c in colour), colour))

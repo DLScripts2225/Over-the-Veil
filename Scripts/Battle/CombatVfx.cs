@@ -52,7 +52,7 @@ public partial class CombatVfx : Node3D
     {
         // Directional muzzle flash cone/streak
         _flashMm = MakePool(FlashPoolSize,
-            new CylinderMesh { TopRadius = 0.02f, BottomRadius = 0.16f, Height = 0.72f, RadialSegments = 6 },
+            new CylinderMesh { TopRadius = 0.01f, BottomRadius = 0.085f, Height = 0.50f, RadialSegments = 10 },
             MakeHdrMat(new Color(1.0f, 0.86f, 0.42f), new Color(1.0f, 0.74f, 0.24f), 4.0f));
 
         // Hot white-orange explosion core sphere
@@ -62,7 +62,7 @@ public partial class CombatVfx : Node3D
 
         // Fast slender ballistic tracer streak
         _tracerMm = MakePool(TracerPoolSize,
-            new BoxMesh { Size = new Vector3(0.042f, 0.042f, 2.1f) },
+            new BoxMesh { Size = new Vector3(0.016f, 0.016f, 1.7f) },
             MakeHdrMat(new Color(1.0f, 0.94f, 0.65f), new Color(1.0f, 0.86f, 0.42f), 3.4f));
 
         _shellMm = MakePool(ShellPoolSize,
@@ -70,8 +70,8 @@ public partial class CombatVfx : Node3D
             MakeHdrMat(new Color(1.0f, 0.55f, 0.18f), new Color(1.0f, 0.45f, 0.12f), 3.0f));
 
         _mudMm = MakePool(MudPoolSize,
-            new BoxMesh { Size = new Vector3(0.24f, 0.20f, 0.24f) },
-            new StandardMaterial3D { AlbedoColor = new Color(0.14f, 0.10f, 0.07f), Roughness = 0.96f });
+            ShapeKit.Lump(new Vector3(0.055f, 0.038f, 0.047f), 17, 0.55f, 7, 4), // clods of earth
+            new StandardMaterial3D { AlbedoColor = new Color(0.20f, 0.15f, 0.11f), Roughness = 0.96f });
 
         _smokeMm = MakePool(SmokePoolSize,
             new QuadMesh { Size = new Vector2(1.0f, 1.0f) },
@@ -241,6 +241,10 @@ public partial class CombatVfx : Node3D
         float life = Math.Clamp(0.85f + dist * 0.015f, 0.9f, 1.5f);
         _shells[_shellCursor++ % ShellPoolSize] = new ShellItem { Start = muzzle, End = end, Age = 0f, Life = life, ArcHeight = arcH };
     }
+
+    /// <summary>Makes one gun of a battery recoil and returns its muzzle, or null when nothing can be shown.</summary>
+    public Vector3? FireOneGun(string batteryId) =>
+        _viewLookup?.Invoke(batteryId)?.PickFiringMuzzles(1, _muzzleBuf) > 0 ? _muzzleBuf[0] : null;
 
     public void SpawnManualArtilleryShell(Vector3 muzzle, Vector3 impact, float craterRadius, bool isSmoke)
     {

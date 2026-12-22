@@ -2,6 +2,7 @@
 
 Entries moved out of `docs/PROGRESS.md`. Newest first. Brief paths named here now live in `docs/archive/`.
 
+- 2026-12-22: Guns after the strongest count a tenth (`ExtraGunShare` 0.5 to 0.1); gun worths refitted. Tests 218/218. 120 AI-only campaigns: 62/58, median end turn 23. Next: decide whether the odds card should be steeper (real battles are more one-sided, but it shortens campaigns).
 - 2026-12-22: Ratings refitted to 7,000 random battles: half the men keep 3/4 of a regiment's rating, unit and gun worths recalibrated. Tests 218/218. 120 AI-only campaigns: 52/68, median end turn 23.
 - 2026-12-21: Guns after an army's strongest count half (`Army.CombinedStrength`). Tests 216/216. 120 AI-only campaigns: 52/68, median end turn 25. Next: `docs/archive/REGIMENT_COUNT_RATING.md` (more regiments win too often at equal rating).
 - 2026-12-21: Gun ratings rise from 1916 (`Regiment.StrengthIn(year)`) in odds card, auto-resolve, campaign AI and playtests. Tests 215/215. 120 AI-only campaigns: 55/65, median end turn 25.

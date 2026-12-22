@@ -2,7 +2,7 @@
 import math
 import bmesh
 import bpy
-from mathutils import Vector, noise
+from mathutils import Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
@@ -120,6 +120,7 @@ class Surface:
 def bind_to(obj, weights):
     """Rigid: every vertex gets the same weights ({bone: weight}, short bone names allowed)."""
     everyone = range(len(obj.data.vertices))
+    obj.vertex_groups.clear()
     for bone, w in weights.items():
         name = bone if bone.startswith(PREFIX) or bone == "Rifle" else PREFIX + bone
         obj.vertex_groups.new(name=name).add(list(everyone), w, "REPLACE")
@@ -177,12 +178,12 @@ def tube(name, path, radii, material, sides=10, closed=False, flat=1.0, up=None)
     return new_object(name, bm, material)
 
 
-def loft(name, rings, material, cap=False):
-    """Skins a list of equally long closed rings of points."""
+def loft(name, rings, material, cap=False, closed=True):
+    """Skins a list of equally long rings of points, or of open rows if not `closed`."""
     bm = bmesh.new()
     rows = [[bm.verts.new(p) for p in ring] for ring in rings]
     for a, b in zip(rows, rows[1:]):
-        for k in range(len(a)):
+        for k in range(len(a) if closed else len(a) - 1):
             bm.faces.new((a[k], a[(k + 1) % len(a)], b[(k + 1) % len(b)], b[k]))
     if cap:
         bm.faces.new(rows[-1])

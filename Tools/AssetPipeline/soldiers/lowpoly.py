@@ -52,15 +52,15 @@ def unwrap(lows, face_share):
 
 
 def emit(material, source):
-    """Points the material's emission at its colour ("colour") or at its metalness ("metal"), so either can be baked."""
+    """Points the material's emission at its colour, metalness or glow, so that it can be baked."""
     tree = material.node_tree
     bsdf = tree.nodes["Principled BSDF"]
     strength = bsdf.inputs["Emission Strength"]
     for link in list(bsdf.inputs["Emission Color"].links):
         tree.links.remove(link)
     strength.default_value = 1.0
-    if source == "metal":
-        bsdf.inputs["Emission Color"].default_value = (material["metal"],) * 3 + (1.0,)
+    if source in ("metal", "glow"):
+        bsdf.inputs["Emission Color"].default_value = (material.get(source, 0.0),) * 3 + (1.0,)
         return
     links = bsdf.inputs["Base Color"].links
     if links:
@@ -75,6 +75,7 @@ def bake(highs, lows, size, reach):
     settings = scene.render.bake
     settings.margin, settings.use_clear = 6, False
     images = {}
+    shines = any(m.get("glow", 0) for h in highs for m in h.data.materials)
     target = bpy.data.materials.new("target")
     target.use_nodes = True
     node = target.node_tree.nodes.new("ShaderNodeTexImage")
@@ -84,12 +85,12 @@ def bake(highs, lows, size, reach):
         low.data.materials.append(target)
     for o in highs + lows:
         o.hide_render = True
-    for name, kind in (("colour", "EMIT"), ("normal", "NORMAL"), ("rough", "ROUGHNESS"), ("metal", "EMIT")):
+    for name, kind in (("colour", "EMIT"), ("normal", "NORMAL"), ("rough", "ROUGHNESS"), ("metal", "EMIT"), *((("glow", "EMIT"),) if shines else ())):
         image = bpy.data.images.new(name, size, size, float_buffer=False, is_data=name != "colour")
-        image.generated_color = (0.5, 0.5, 1.0, 1.0) if name == "normal" else (0.1, 0.1, 0.1, 1.0)
+        image.generated_color = (0.5, 0.5, 1.0, 1.0) if name == "normal" else (0.0, 0.0, 0.0, 1.0) if name == "glow" else (0.1, 0.1, 0.1, 1.0)
         node.image, images[name] = image, image
         if kind == "EMIT":
-            for m in {h.data.materials[0] for h in highs}:
+            for m in {m for h in highs for m in h.data.materials}:
                 emit(m, name)
         for high, low in zip(highs, lows):  # one part at a time, so a strap never prints onto the coat under it
             high.hide_render = low.hide_render = False
@@ -117,16 +118,20 @@ def pixels(image):
 
 
 def save_maps(images, folder, unit):
-    """Writes <unit>_colour.png, <unit>_normal.png and <unit>_orm.png (occlusion, roughness, metal)."""
+    """Writes <unit>_colour.png, <unit>_normal.png and <unit>_orm.png (occlusion, roughness, metal; alpha falls to 0.2 where it glows)."""
     size = images["colour"].size[0]
     orm = np.ones((size * size, 4), dtype=np.float32)
     for channel, name in enumerate(("occlusion", "rough", "metal")):
         orm[:, channel] = pixels(images[name])[:, 0]
-    packed = bpy.data.images.new("orm", size, size, is_data=True)
+    if "glow" in images:
+        orm[:, 3] = 1.0 - 0.8 * pixels(images["glow"])[:, 0]
+    packed = bpy.data.images.new("orm", size, size, is_data=True, alpha="glow" in images)
     packed.pixels.foreach_set(orm.ravel())
     for name, image in (("colour", images["colour"]), ("normal", images["normal"]), ("orm", packed)):
         image.filepath_raw = os.path.join(folder, f"{unit}_{name}.png")
         image.file_format = "PNG"
+        if name == "orm":
+            image.scale(size // 2, size // 2)  # soft detail; saves a quarter of the space
         image.save()
 
 

@@ -20,7 +20,7 @@ public static class UnitAttachments
         root.AddChild(new OmniLight3D
         {
             LightColor = new Color(0.66f, 0.34f, 1f),
-            LightEnergy = 0.9f,
+            LightEnergy = 0.5f,
             OmniRange = 3.2f,
             OmniAttenuation = 1.6f,
             ShadowEnabled = false,
@@ -71,7 +71,7 @@ public static class UnitAttachments
             Preprocess = 1.8f,
             LocalCoords = false,
             ProcessMaterial = process,
-            DrawPass1 = new QuadMesh { Size = new Vector2(0.035f, 0.035f), Material = spark },
+            DrawPass1 = new QuadMesh { Size = new Vector2(0.018f, 0.018f), Material = spark },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             VisibilityAabb = new Aabb(new Vector3(-2f, -1f, -2f), new Vector3(4f, 4f, 4f)),
             Position = new Vector3(0f, 0f, 0.1f),

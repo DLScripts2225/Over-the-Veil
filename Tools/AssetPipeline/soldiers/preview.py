@@ -35,9 +35,8 @@ def shoot(path, position, target, lens):
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     rig, made = importlib.import_module(unit).build()
-    print("INFO parts", len(made), "budget", sum(p["triangles"] for p in made))
-    studio()
-    shoot(os.path.join(out, "front.png"), (1.3, -3.6, 1.35), (0, 0, 0.92), 55)
-    shoot(os.path.join(out, "back.png"), (-1.8, 3.3, 1.5), (0, 0, 0.92), 55)
-    shoot(os.path.join(out, "face.png"), (0.40, -1.05, 1.66), (0, -0.04, 1.60), 75)
-    shoot(os.path.join(out, "rifle.png"), (3.6, -0.6, 1.3), (2.0, -0.5, 1.0), 40)
+    print("INFO", unit, "parts", len(made), "budget", sum(p["triangles"] for p in made))
+    studio((560, 800), 24)
+    for view, position, target, lens in (("front", (1.3, -3.6, 1.35), (0, 0, 0.92), 55), ("back", (-1.8, 3.3, 1.5), (0, 0, 0.92), 55),
+                                         ("face", (0.40, -1.05, 1.66), (0, -0.04, 1.60), 75), ("weapon", (3.6, -0.6, 1.3), (2.0, -0.3, 1.0), 40)):
+        shoot(os.path.join(out, f"{unit}_{view}.png"), position, target, lens)

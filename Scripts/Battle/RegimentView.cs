@@ -99,6 +99,7 @@ public partial class RegimentView : Node3D
             _openSlots[0] = _openSlots[0] with { X = 0f, Z = 0f };
             if (_trenchSlots.Length > 0) _trenchSlots[0] = _trenchSlots[0] with { X = 0f, Z = 0f };
         }
+        SpaceOutGuns(def);
         _slots = _openSlots;
         if (def.VisualTag is "gb_tank" or "ah_golem")
         {
@@ -128,7 +129,7 @@ public partial class RegimentView : Node3D
         _prevAlive = Math.Min(Squad.AliveModels, _slots.Length);
 
         _isRigged = UnitAssetLoader.IsRiggedScene(def);
-        _isSkinned = !_isRigged && _isAnimatedInfantry && !_isMounted && SkinnedSoldiers.Has(def);
+        _isSkinned = !_isRigged && _isAnimatedInfantry && SkinnedSoldiers.Has(def);
         _slots = (Squad.CurrentCover == CoverState.Trench && !Squad.Def.Has(UnitTrait.Armored) && !Squad.Def.Has(UnitTrait.Artillery))
             ? _trenchSlots
             : _openSlots;
@@ -157,11 +158,11 @@ public partial class RegimentView : Node3D
         }
         else
         {
-            int models = _isSkinned ? SkinnedSoldiers.Faces : variantCount;
+            int models = _isSkinned ? SkinnedSoldiers.Faces + 1 : variantCount; // the last model has empty hands, for gunners
             var perVariant = new int[models];
             for (int i = 0; i < _slots.Length; i++)
             {
-                int v = _isSkinned ? SkinnedSoldiers.FaceOf(seed, i) : _openSlots[i].Variant;
+                int v = _isSkinned ? (IsGunner(i) ? SkinnedSoldiers.Faces : SkinnedSoldiers.FaceOf(seed, i)) : _openSlots[i].Variant;
                 _soldierVariant[i] = v;
                 _variantInstanceIdx[i] = perVariant[v]++;
             }
@@ -169,8 +170,9 @@ public partial class RegimentView : Node3D
             _variants = new MultiMesh[models];
             for (int v = 0; v < models; v++)
             {
+                if (perVariant[v] == 0 || _guns is not null) continue;
                 // The golem's limbs are separate hinged pieces (GolemRig); its MultiMesh draws only the body.
-                var baseMesh = _isSkinned ? SkinnedSoldiers.MeshFor(def, v)! : def.VisualTag == "ah_golem" ? GolemRig.BodyMesh : UnitAssetLoader.GetUnitMesh(def, v);
+                var baseMesh = _isSkinned ? (v == SkinnedSoldiers.Faces ? SkinnedSoldiers.CrewMeshFor(def, 0) : SkinnedSoldiers.MeshFor(def, v))! : def.VisualTag == "ah_golem" ? GolemRig.BodyMesh : def.VisualTag == "gb_tank" && MachineModels.Piece("markiv", "hull") is { } hull ? hull : UnitAssetLoader.GetUnitMesh(def, v);
                 var mesh = !_isSkinned && _isAnimatedInfantry && !_isMounted ? UnitMaterials.AnimatedInfantryMesh(baseMesh, def.Has(UnitTrait.Armored)) : baseMesh;
                 _variants[v] = new MultiMesh
                 {
@@ -234,8 +236,8 @@ public partial class RegimentView : Node3D
         int req = Math.Min(count, 8);
         Span<int> indices = stackalloc int[req];
         bool isArtillery = Squad.Def.Has(UnitTrait.Artillery) || Squad.Def.Has(UnitTrait.Indirect);
-        float muzzleY = isArtillery ? 1.15f : 1.28f;
-        float fwdOff = isArtillery ? 0.45f : _isSkinned ? 1.15f : 0.55f;
+        float muzzleY = _guns?.Muzzle.Y ?? (isArtillery ? 1.15f : 1.28f);
+        float fwdOff = _guns?.Muzzle.Z ?? (isArtillery ? 0.45f : _isSkinned ? 1.15f : 0.55f);
         float duration = isArtillery ? 0.30f : 0.19f;
 
         if (_isAnimatedInfantry && !_isRigged)
@@ -414,11 +416,16 @@ public partial class RegimentView : Node3D
         }
         _prevTotalHp = Squad.TotalHp;
         _feedback.UpdateMeleeCadence(dt, Squad.FireFlashTimer > 0f && Squad.LastFireWasMelee, alive);
+        if (_isSkinned) _feedback.UpdateStabs(dt, Squad.FireFlashTimer > 0f && Squad.LastFireWasMelee);
         _feedback.Step(dt);
 
         if (_isAnimatedInfantry && !_isRigged)
         {
             SyncAnimatedInfantry(dt, t, alpha, speedRatio);
+        }
+        else if (_guns is not null)
+        {
+            SyncGuns(dt, alive, yaw, groundSpeed, baseRot, sampleHeights);
         }
         else if (_isRigged)
         {
@@ -599,6 +606,7 @@ public partial class RegimentView : Node3D
             _hiddenWritten[idx] = false;
             _fallenPos[idx] = new Vector3(sol.WorldX, wy, sol.WorldZ);
             _fallenYaw[idx] = sol.Heading;
+            if (_isMounted) _fallenPos[idx] = _soldierWorldPos[idx];
             _onCasualty?.Invoke(new Vector3(sol.WorldX, wy + 0.55f, sol.WorldZ));
             if (_shadowStart >= 0 && _shadowVisible[idx])
             {
@@ -628,6 +636,7 @@ public partial class RegimentView : Node3D
                 _hiddenWritten[i] = false;
                 var pose = _soldiers.PoseOf(i, alpha);
                 _soldierWorldPos[i] = new Vector3(pose.X, pose.Y, pose.Z);
+                if (_isMounted && _isSkinned) pose = Ride(i, pose, sol.Speed, dt);
                 float recoil01 = _feedback.GetRecoil01(i);
                 float flinch01 = _feedback.GetFlinch01(i);
                 float kickPitch = recoil01 > 0.001f ? -0.18f * MathF.Sin(recoil01 * MathF.PI) : 0f;
@@ -636,7 +645,7 @@ public partial class RegimentView : Node3D
                 float breath = 1f + 0.005f * MathF.Sin(s.IdlePhase + t * s.IdleRate * 1.7f);
 
                 float bob = 0f;
-                if (_isMounted)
+                if (_isMounted && !_isSkinned)
                 {
                     var ride = FormationLayout.Animate(s, t, _walkPhase, speedRatio, 0f);
                     bob = ride.Bob;
@@ -650,7 +659,7 @@ public partial class RegimentView : Node3D
                 var xf = new Transform3D(rot, _soldierWorldPos[i] + new Vector3(0f, bob, 0f));
                 _variants[v].SetInstanceTransform(instIdx, xf);
                 _variants[v].SetInstanceCustomData(instIdx, _isSkinned
-                    ? SkinnedSoldiers.LivingPose(pose, sol, recoil01, flinch01)
+                    ? PoseOfMan(i, pose, sol, recoil01, flinch01, dt)
                     : new Color(Mathf.PosMod(pose.StridePhase, Mathf.Tau), pose.StepLength, MathF.Max(sol.CrouchWeight, MathF.Min(sol.DownWeight, 1f)), sol.AimWeight));
 
                 if (_shadowStart >= 0)
