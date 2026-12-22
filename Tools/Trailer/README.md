@@ -1,6 +1,6 @@
 # Trailer reshoot
 
-Films the current build and cuts a 1080p trailer (currently about 87 seconds). Each scene lasts as long as its line plus its `hold` seconds in `scenes.json`. Needs `ffmpeg` and `node` on PATH.
+Films the current build and cuts a 1080p trailer (currently 90 seconds). Each scene lasts as long as its line plus its `hold` seconds in `scenes.json`. Needs `ffmpeg` and `node` on PATH.
 
 ```powershell
 .\Tools\Trailer\reshoot.ps1
