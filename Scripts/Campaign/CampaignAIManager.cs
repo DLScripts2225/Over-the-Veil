@@ -6,7 +6,7 @@ using OverTheVeil.Core;
 /// Pure-C# Campaign AI manager for 1914 Europe: manages edicts and economy queues,
 /// recruits balanced combined-arms rosters in a two-pass turn loop,
 /// spawns extra field armies when income permits, defends threatened capitals,
-/// and evaluates garrison defense + VP value when picking targets.
+/// and weighs real battle odds against city value when picking targets.
 /// </summary>
 public sealed class CampaignAIManager
 {
@@ -28,18 +28,15 @@ public sealed class CampaignAIManager
         Func<Army, SectorPoint, MoveOutcome> executeFreeRoamStep,
         Func<Army, string, bool> tryRecruit,
         Func<Army, int> tryReinforce,
-        ProvinceManager? provinces = null)
+        ProvinceManager provinces)
     {
         var ai = state.AiAlliance;
 
         // Pass 0: Edicts & economy construction pass
-        if (provinces is not null)
-        {
-            var curRes = state.GetResources(ai);
-            var initNet = _economy.CalculateNetIncome(ai, provinces, armies, curRes.Manpower, curRes.CoalSteel, state.Turn);
-            RunAiEdicts(provinces, ai, curRes, initNet);
-            RunAiEconomy(state, provinces, armies, ai);
-        }
+        var curRes = state.GetResources(ai);
+        var initNet = _economy.CalculateNetIncome(ai, provinces, armies, curRes.Manpower, curRes.CoalSteel, state.Turn);
+        RunAiEdicts(provinces, ai, curRes, initNet);
+        RunAiEconomy(state, provinces, armies, ai);
 
         // Pass 1: Reinforce, recruit, and spawn 3rd/4th army before any movement (prevents BattlePending from starving Army 2)
         var aiArmies = armies.Where(a => a.Owner == ai && !a.IsGarrison).ToList();
@@ -54,15 +51,10 @@ public sealed class CampaignAIManager
 
             if (army.Regiments.Count < 8)
             {
-                bool allowRecruit = true;
-                bool allowSupernatural = true;
-                if (provinces is not null)
-                {
-                    var res = state.GetResources(ai);
-                    var net = _economy.CalculateNetIncome(ai, provinces, armies, res.Manpower, res.CoalSteel, state.Turn);
-                    allowRecruit = net.Food >= 30 && net.Treasury >= 50;
-                    allowSupernatural = net.Aether >= 2;
-                }
+                var res = state.GetResources(ai);
+                var net = _economy.CalculateNetIncome(ai, provinces, armies, res.Manpower, res.CoalSteel, state.Turn);
+                bool allowRecruit = net.Food >= 30 && net.Treasury >= 50;
+                bool allowSupernatural = net.Aether >= 2;
 
                 if (allowRecruit)
                 {
@@ -73,8 +65,7 @@ public sealed class CampaignAIManager
             }
         }
 
-        if (provinces is not null)
-            TrySpawnAdditionalArmy(state, provinces, armies, ai);
+        TrySpawnAdditionalArmy(state, provinces, armies, ai);
 
         // Pass 2: Movement & garrison/VP-aware targeting
         foreach (var army in aiArmies)
@@ -89,6 +80,7 @@ public sealed class CampaignAIManager
 
             SectorPoint? targetPt = null;
             if (threatenedCapital is not null &&
+                CampaignAiOdds.IsNearestFieldArmy(army, armies, threatenedCapital) &&
                 army.WorldPos.DistanceTo(new SectorPoint(threatenedCapital.X, threatenedCapital.Z)) > 3.5f &&
                 army.TotalStrength >= 25f)
             {
@@ -106,6 +98,9 @@ public sealed class CampaignAIManager
 
             var enemyPositions = armies.Where(e => e.Owner != ai).Select(e => e.WorldPos).ToList();
             var step = FreeRoamStepper.WalkPath(_nav, army.WorldPos, path, army.FreeMp, enemyPositions);
+
+            if (step.InterceptedByZoC && !CampaignAiOdds.ShouldFightBlocker(army, step.Reached, armies, provinces))
+                continue;
 
             if (step.Reached.DistanceTo(army.WorldPos) > 0.5f)
             {
@@ -278,25 +273,19 @@ public sealed class CampaignAIManager
         List<Army> armies,
         Alliance ai,
         Func<string, CityDef, bool> isHostileTarget,
-        ProvinceManager? provinces)
+        ProvinceManager provinces)
     {
         float bestScore = float.NegativeInfinity;
         SectorPoint? bestPt = null;
-        bool cpBlockaded = ai == Alliance.CentralPowers && provinces is not null && EconomyManager.IsCentralBlockaded(provinces);
+        bool cpBlockaded = ai == Alliance.CentralPowers && EconomyManager.IsCentralBlockaded(provinces);
 
         // Score hostile cities
         foreach (var c in EuropeMapData.Cities.Where(c => isHostileTarget(c.Id, c)))
         {
             var cp = new SectorPoint(c.X, c.Z);
             var def = armies.FirstOrDefault(e => e.Owner != ai && e.WorldPos.DistanceTo(cp) < 3.0f);
-            if (def is not null && army.TotalStrength < def.TotalStrength * 0.85f) continue;
-
-            if (def is null && provinces is not null)
-            {
-                var cs = provinces.GetCity(c.Id);
-                float estGarrison = cs.EstimatedGarrisonRegiments * 130f * cs.GarrisonHealthRatio * (1f + cs.FortLevel * 0.15f);
-                if (army.TotalStrength < estGarrison * 0.90f) continue;
-            }
+            int winChance = CampaignAiOdds.WinChance(army, def, provinces.GetCity(c.Id));
+            if (winChance < CampaignAiOdds.MinAttackChance) continue;
 
             float dist = army.WorldPos.DistanceTo(cp);
             float roleBonus = c.Tier == SettlementTier.Capital ? 45f : (c.Tier == SettlementTier.MajorCity ? 25f : 10f);
@@ -306,8 +295,7 @@ public sealed class CampaignAIManager
                 if (portPath.Count >= 2)
                     roleBonus += 20f;
             }
-            float strengthMargin = def is null ? 45f : (army.TotalStrength - def.TotalStrength * 0.9f);
-            float score = roleBonus + strengthMargin - dist * 1.4f;
+            float score = roleBonus + winChance * 0.5f - dist * 1.4f;
             if (score > bestScore)
             {
                 bestScore = score;
@@ -320,7 +308,7 @@ public sealed class CampaignAIManager
         {
             if (army.TotalStrength < enemy.TotalStrength * 1.1f) continue;
             float dist = army.WorldPos.DistanceTo(enemy.WorldPos);
-            float score = 20f + (army.TotalStrength - enemy.TotalStrength) - dist * 1.6f;
+            float score = 50f - dist * 1.6f;
             if (score > bestScore)
             {
                 bestScore = score;

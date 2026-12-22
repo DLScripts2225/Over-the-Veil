@@ -1,0 +1,100 @@
+using OverTheVeil.Campaign;
+using OverTheVeil.Core;
+using Xunit;
+
+namespace OverTheVeil.Tests;
+
+public sealed class CampaignAiTests
+{
+    private static CampaignSim NewCampaign(Alliance player = Alliance.Entente)
+    {
+        var state = new GameState();
+        state.StartNewCampaign(player);
+        return new CampaignSim(state);
+    }
+
+    private static SectorPoint At(string cityId)
+    {
+        var c = EuropeMapData.GetCity(cityId);
+        return new SectorPoint(c.X, c.Z);
+    }
+
+    private static void Place(Army army, string cityId)
+    {
+        army.WorldPos = At(cityId);
+        army.SectorId = cityId;
+        army.GarrisonedCityId = cityId;
+    }
+
+    [Fact]
+    public void ArmyLeavingOwnCity_AssaultsEnemyCity_NotItsOwn()
+    {
+        var sim = NewCampaign();
+        var bef = sim.ArmyById("ent_2")!; // in London, within Zone of Control range of Dover
+        var german = sim.ArmyById("cp_1")!;
+        sim.Provinces.GetCity("dover").OwnerFaction = CampaignFaction.Germany;
+        Place(german, "dover");
+
+        // The AI turn reports the city nearest to where the army stopped, here its own London.
+        Assert.Equal(MoveOutcome.BattlePending, sim.CompleteFreeRoamMove(bef, bef.WorldPos, "london", bef.WorldPos));
+        Assert.Equal("dover", sim.PendingClash!.SectorId);
+        Assert.True(sim.PendingClash.IsCityAssault);
+
+        sim.ApplyBattleOutcome(new BattleOutcome(
+            AttackerWon: true,
+            AttackerSurvivingModels: bef.Regiments.Select(r => r.CurrentModels).ToList(),
+            DefenderSurvivingModels: german.Regiments.Select(_ => 1).ToList()));
+
+        Assert.Equal(Alliance.Entente, sim.Provinces.GetCity("dover").OwnerAlliance);
+        Assert.Equal("dover", bef.SectorId);
+    }
+
+    [Fact]
+    public void EnemyBesideAttackersOwnCity_IsFieldBattle()
+    {
+        var sim = NewCampaign();
+        var bef = sim.ArmyById("ent_2")!;
+        var german = sim.ArmyById("cp_1")!;
+        Place(german, "london");
+
+        Assert.Equal(MoveOutcome.BattlePending, sim.CompleteFreeRoamMove(bef, bef.WorldPos, "london", bef.WorldPos));
+        Assert.False(sim.PendingClash!.IsCityAssault);
+    }
+
+    [Fact]
+    public void OnlyNearestFieldArmy_AnswersCapitalThreat()
+    {
+        var sim = NewCampaign();
+        var paris = EuropeMapData.GetCity("paris");
+        Assert.True(CampaignAiOdds.IsNearestFieldArmy(sim.ArmyById("ent_1")!, sim.Armies, paris));
+        Assert.False(CampaignAiOdds.IsNearestFieldArmy(sim.ArmyById("ent_2")!, sim.Armies, paris));
+    }
+
+    [Fact]
+    public void WinChance_CountsFortifications_AndMatchesOddsCard()
+    {
+        var sim = NewCampaign();
+        var french = sim.ArmyById("ent_1")!;
+        var german = sim.ArmyById("cp_1")!;
+        var metz = sim.Provinces.GetCity("metz");
+        Assert.Equal(sim.EstimateCombatOdds(french, german, "metz").WinChancePercent, CampaignAiOdds.WinChance(french, german, metz));
+
+        var essen = sim.Provinces.GetCity("essen");
+        int open = CampaignAiOdds.WinChance(french, null, essen);
+        essen.Buildings.RemoveAll(b => b.Type == BuildingType.Fortifications);
+        essen.Buildings.Add(new BuildingInstance(BuildingType.Fortifications, 3));
+        Assert.True(CampaignAiOdds.WinChance(french, null, essen) < open);
+    }
+
+    [Fact]
+    public void AiRefusesHopelessBlocker()
+    {
+        var sim = NewCampaign();
+        var french = sim.ArmyById("ent_1")!;
+        var german = sim.ArmyById("cp_1")!;
+        Assert.True(CampaignAiOdds.ShouldFightBlocker(french, german.WorldPos, new[] { french }, sim.Provinces));
+
+        foreach (var r in french.Regiments) r.CurrentModels = 1;
+        Assert.False(CampaignAiOdds.ShouldFightBlocker(french, german.WorldPos, sim.Armies, sim.Provinces));
+    }
+}

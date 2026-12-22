@@ -137,10 +137,14 @@ public sealed class CampaignSim
 
         if (enemyArmy is not null)
         {
+            // An army stopped on the way out of its own city fights at the enemy's position, not at its own city.
+            if (snappedCityId is not null && Provinces.GetCity(snappedCityId).OwnerAlliance == army.Owner)
+                snappedCityId = null;
             string clashCity = snappedCityId ?? enemyArmy.SectorId;
             var cityDef = EuropeMapData.GetCity(clashCity);
-            bool isCityAssault = snappedCityId is not null
-                || enemyArmy.WorldPos.DistanceTo(new SectorPoint(cityDef.X, cityDef.Z)) <= CitySnapRadius;
+            bool isCityAssault = Provinces.GetCity(clashCity).OwnerAlliance != army.Owner
+                && (snappedCityId is not null
+                    || enemyArmy.WorldPos.DistanceTo(new SectorPoint(cityDef.X, cityDef.Z)) <= CitySnapRadius);
             PendingClash = new PendingClash(clashCity, army.Id, enemyArmy.Id, origin, isCityAssault);
             LastLog = $"{army.Name} intercepts {enemyArmy.Name} near {cityDef.Name}!";
             return MoveOutcome.BattlePending;
@@ -247,7 +251,7 @@ public sealed class CampaignSim
         return ids;
     }
 
-    private static Army BuildGarrisonArmy(CityState city)
+    internal static Army BuildGarrisonArmy(CityState city)
     {
         var alliance = city.OwnerAlliance ?? Alliance.CentralPowers;
         var nation = FactionInfo.UnitNationOf(city.OwnerFaction);
