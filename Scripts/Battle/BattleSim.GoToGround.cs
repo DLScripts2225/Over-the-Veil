@@ -37,7 +37,8 @@ public sealed partial class BattleSim
         return target.IsGoneToGround && target.CurrentCover == CoverState.Open ? Rules.GroundRifleDamageMult : 1f;
     }
 
-    /// <summary>Share of shell damage that still reaches a squad lying or kneeling in the open.</summary>
+    /// <summary>Share of shell damage that still reaches a squad lying or kneeling in the open, or guns in their pit. A crater already protects better.</summary>
     public static float PostureShellMult(SquadState target, BattleRulesConfig rules) =>
-        target.IsGoneToGround && target.CurrentCover == CoverState.Open ? rules.GroundArtilleryDamageMult : 1f;
+        target.IsInGunPit && target.CurrentCover == CoverState.Open ? rules.GunPitDamageMult
+        : target.IsGoneToGround && target.CurrentCover == CoverState.Open ? rules.GroundArtilleryDamageMult : 1f;
 }

@@ -379,7 +379,7 @@ public static class BattleAi
         if (TryShellPillbox(sim, s, aiSide, spec, assaultSectors) || TryBreachWire(sim, s, aiSide, spec, assaultSectors)) return;
 
         var artTarget = sim.Squads
-            .Where(e => e.Side != aiSide && e.IsCombatEffective)
+            .Where(e => e.Side != aiSide && e.IsCombatEffective && !sim.IsHiddenBattery(e))
             .Where(e =>
             {
                 float d = s.Position.DistanceTo(e.Position);
@@ -505,7 +505,8 @@ public static class BattleAi
             if (hasAntiArmor && targetArmored) score += 35f;
             else if (!hasAntiArmor && e.Def.Armor >= 60) score -= 40f;
 
-            if (isFlanker && e.Def.Has(UnitTrait.Artillery)) score += 20f;
+            if (sim.IsHiddenBattery(e)) score -= 100f; // only when nothing else is left
+            else if (isFlanker && e.Def.Has(UnitTrait.Artillery)) score += 20f;
             if (!e.IsCombatEffective) score -= 25f;
 
             if (score > bestScore)

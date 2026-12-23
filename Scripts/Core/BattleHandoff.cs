@@ -25,6 +25,13 @@ public sealed record BattleRulesConfig(
     float HastyTrenchArtilleryDamageMult = 0.80f,
     float HastyTrenchArtillerySuppressionMult = 0.85f,
     float GunEscortShare = 0.35f,             // every battery brings this share of a line regiment to hold ground for it
+    // Counter-battery: the AI cannot aim at a battery until it has given itself away; standing guns are sandbagged
+    int BatterySpottedSalvos = 3,            // 0 = batteries are always known
+    float BatteryRangingSeconds = 20f,       // and it takes at least this long from the first of them
+    float BatteryQuietSeconds = 15f,        // silent this long, the enemy begins to lose track...
+    float BatteryForgetSeconds = 8f,         // ...of one salvo every so many seconds
+    float BatterySightRange = 20f,           // enemies this close see the guns themselves
+    float GunPitDamageMult = 0.55f,          // shells, harmful spells and frontal rifle fire on guns that are not moving
     // Tired men shoot and fight worse, on top of marching slower and losing heart sooner
     float WindedDamageMult = 0.96f,
     float ExhaustedDamageMult = 0.91f,

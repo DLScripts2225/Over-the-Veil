@@ -41,7 +41,7 @@ public static class SpellJudge
         for (int i = 0; i < sim.Squads.Count; i++)
         {
             var s = sim.Squads[i];
-            worth[i] = s.IsCombatEffective && (s.Side == side) == onFriends ? WorthOn(sim, spell.Id, s) : 0f;
+            worth[i] = s.IsCombatEffective && (s.Side == side) == onFriends && (onFriends || !sim.IsHiddenBattery(s)) ? WorthOn(sim, spell.Id, s) : 0f;
         }
 
         Choice? best = null;
@@ -62,8 +62,8 @@ public static class SpellJudge
         var rules = sim.Rules;
         switch (spellId)
         {
-            case "gb_arc_tempest": return 1.4f * HarmShare(s, rules.ArcTempestDamage); // all at once, so the shock to morale counts too
-            case "de_viridian_barrage": return HarmShare(s, rules.ViridianBurst + rules.ViridianDps * 6f) + (s.Def.Armor >= 40 ? 0.05f : 0f);
+            case "gb_arc_tempest": return 1.4f * HarmShare(s, rules.ArcTempestDamage * BattleSim.SpellHarmMult(s, rules)); // all at once, so the shock to morale counts too
+            case "de_viridian_barrage": return HarmShare(s, (rules.ViridianBurst + rules.ViridianDps * 6f) * BattleSim.SpellHarmMult(s, rules)) + (s.Def.Armor >= 40 ? 0.05f : 0f);
             case "ah_dread_toll":
                 if (s.Def.IsUnbreakable) return 0f;
                 // Breaking a shaken squad is worth far more than frightening a fresh one.

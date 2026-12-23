@@ -189,6 +189,8 @@ public sealed class SquadState
     public bool IsPinned => Suppression >= 85f && HexSurgeTimer <= 0f;
     public bool IsInTrench => GarrisonTrenchId is not null && IsGarrisoned;
     public bool IsStationary => Order == OrderKind.Hold || (Order == OrderKind.Garrison && IsGarrisoned);
+    /// <summary>Guns standing still are in a sandbagged pit; on the move they have no cover.</summary>
+    public bool IsInGunPit => Def.Has(UnitTrait.Artillery) && IsCombatEffective && IsStationary && CurrentSpeed < 0.15f;
     public bool FlankAssigned { get; set; }
     /// <summary>Halted outside a trench long enough to lie down or kneel (BattleSim.GoToGround).</summary>
     public bool IsGoneToGround { get; set; }

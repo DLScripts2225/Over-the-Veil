@@ -2,6 +2,7 @@
 
 Entries moved out of `docs/PROGRESS.md`. Newest first. Brief paths named here now live in `docs/archive/`.
 
+- 2026-12-23: Balance outliers fixed: batteries bring an infantry escort (`BattleSim.GunCover`), units have a defence value, ratings and odds refitted. No army pair over 75%, 18 of 20 units at 40-60%, AI campaigns 245/255. Tests 334/334. Next: audit phase 5 (sound and moments).
 - 2026-12-23: Spells and units rebalanced (audit phase 4): AI values each spell (`SpellJudge`), all worth +8 to +15 points; ratings and odds refitted, tiredness counts. Still off: gun pairs, Revenants, Mist-Walkers, combined armies. Tests 333/333. Next: audit phase 5 (sound and moments).
 - 2026-12-23: Added StarJack Interactive branding (logo, favicon, footer), all 20 unit portrait cards, Entente/Central crests, 8 glowing spell cards, and `battlefields.md` showcase to the GitHub Pages site. No game code changed. Next: audit phase 4.
 - 2026-12-23: Redesigned GitHub Pages as a player-first showcase (`README.md`, `how-to-play.md`, `field-guide.md`, `gallery.md`, `assets/theme.css`, `_sidebar.md`, `_navbar.md`, `zoom-image`) and moved dev docs to `tech/`. No game code changed. Next: audit phase 4.

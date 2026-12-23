@@ -182,6 +182,7 @@ public sealed partial class BattleSim
                     else if (target.CurrentCover is CoverState.Trench or CoverState.BreachedPillbox) coverMult = 0.35f;
                     else if (target.CurrentCover == CoverState.HastyTrench) coverMult = Rules.HastyTrenchRifleDamageMult;
                     else if (target.CurrentCover == CoverState.Crater) coverMult = 0.68f;
+                    if (target.IsInGunPit) coverMult = MathF.Min(coverMult, Rules.GunPitDamageMult);
                 }
                 coverMult *= PostureRifleMult(target);
                 if (!atk.Def.Has(UnitTrait.Indirect) && !atk.Def.Has(UnitTrait.HighArcBombard)) coverMult *= WoodsRifleMult(target);

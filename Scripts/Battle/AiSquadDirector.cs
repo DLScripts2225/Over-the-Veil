@@ -796,10 +796,10 @@ public static class AiSquadDirector
         {
             if (e.Side == aiSide || !e.IsCombatEffective) continue;
             float d = s.Position.DistanceTo(e.Position);
-            if (d > BattleSim.FrontlineMortarRange - 2f || d < 8f) continue;
+            if (d > BattleSim.FrontlineMortarRange - 2f || d < 8f || sim.IsHiddenBattery(e)) continue;
             float score = e.Def.Armor >= 50 ? 3f : 0f;
             if (e.CurrentSpeed < 0.6f || e.IsPinned) score += 1.5f;
-            if (e.CurrentCover == CoverState.Open) score += 0.5f;
+            if (e.CurrentCover == CoverState.Open && !e.IsInGunPit) score += 0.5f;
             if (e.IsInWoods && !e.IsInTrench) score += 0.75f; // the shell takes their trees away too
             if (score < 1.5f || score <= bestScore) continue;
             Vec2 aim = e.Position + e.Velocity * 1.15f; // lead it by the flight time

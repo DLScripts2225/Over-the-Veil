@@ -137,13 +137,13 @@ public sealed partial class BattleSim
                     sq.ConcealedTimer = Math.Max(sq.ConcealedTimer, zone.Remaining);
                     break;
                 case "gb_arc_tempest" when !ally && sq.IsAlive:
-                    int lost = sq.ApplyDamage(Rules.ArcTempestDamage);
+                    int lost = sq.ApplyDamage(Rules.ArcTempestDamage * SpellHarmMult(sq, Rules));
                     OnModelsLost(sq, lost);
                     if (sq.HexSurgeTimer <= 0f)
                         sq.Suppression = Math.Min(100f, sq.Suppression + Rules.ArcTempestSuppression);
                     break;
                 case "de_viridian_barrage" when !ally && sq.IsAlive:
-                    int vLost = sq.ApplyDamage(Rules.ViridianBurst);
+                    int vLost = sq.ApplyDamage(Rules.ViridianBurst * SpellHarmMult(sq, Rules));
                     OnModelsLost(sq, vLost);
                     sq.CorrodedTimer = Math.Max(sq.CorrodedTimer, zone.Remaining);
                     break;
@@ -202,7 +202,7 @@ public sealed partial class BattleSim
                 switch (z.SpellId)
                 {
                     case "de_viridian_barrage" when !ally:
-                        int lost = sq.ApplyDamage(Rules.ViridianDps * dt);
+                        int lost = sq.ApplyDamage(Rules.ViridianDps * SpellHarmMult(sq, Rules) * dt);
                         OnModelsLost(sq, lost);
                         sq.CorrodedTimer = Math.Max(sq.CorrodedTimer, 2f);
                         break;

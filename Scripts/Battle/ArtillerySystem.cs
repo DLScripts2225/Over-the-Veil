@@ -344,6 +344,7 @@ public sealed class ArtillerySystem
         };
         if (effectiveMode != ArtilleryFireMode.SmokeBarrage) RegisterSalvo(sq, state, startPos);
         ActiveBarrages.Add(barrage);
+        sim.ExposeBattery(sq);
         FireLift(sim, sq, barrage);
         barrage.CurrentLift++;
         barrage.LiftTimer = LiftIntervalSeconds;
