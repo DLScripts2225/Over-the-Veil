@@ -103,8 +103,9 @@ public static class UiParts
 /// <summary>A flat bar, filled from the left; with a second colour, the rest belongs to the other side.</summary>
 public partial class MeterBar : Control
 {
-    private readonly float _share;
-    private readonly Color _fill, _rest;
+    private float _share;
+    private Color _fill;
+    private readonly Color _rest;
     private readonly float[] _marks;
 
     public MeterBar(float share, Color fill, float width, float height = 5f, Color? rest = null, params float[] marks)
@@ -113,6 +114,14 @@ public partial class MeterBar : Control
         CustomMinimumSize = new Vector2(width, height);
         SizeFlagsVertical = SizeFlags.ShrinkCenter;
         MouseFilter = MouseFilterEnum.Ignore;
+    }
+
+    public void Set(float share, Color fill)
+    {
+        share = Math.Clamp(share, 0f, 1f);
+        if (MathF.Abs(share - _share) < 0.004f && fill == _fill) return;
+        (_share, _fill) = (share, fill);
+        QueueRedraw();
     }
 
     public override void _Draw()

@@ -74,7 +74,7 @@ public partial class UnitBadgeOverlay : Control
             if (cam.IsPositionBehind(anchor)) continue;
 
             Vector2 screen = cam.UnprojectPosition(anchor);
-            if (screen.X < -60f || screen.X > vp.X + 60f || screen.Y < 58f || screen.Y > vp.Y - 172f)
+            if (screen.X < -60f || screen.X > vp.X + 60f || screen.Y < 104f || screen.Y > vp.Y - 172f)
                 continue;
             if (screen.X > vp.X - 224f && screen.Y < 232f)
                 continue;
@@ -154,7 +154,7 @@ public partial class UnitBadgeOverlay : Control
         DrawRect(new Rect2(r.Position, new Vector2(4f, r.Size.Y)), factionCol, true);
 
         string shortName = ShortUnitName(sq.Def.Name);
-        string countStr = $"{sq.AliveModels}/{sq.Def.ModelCount}";
+        string countStr = sq.AliveModels.ToString(); // the bar shows how many are gone
 
         if (e.Lod == 0)
         {
@@ -164,8 +164,8 @@ public partial class UnitBadgeOverlay : Control
             DrawTextureRect(portrait, pRect, false);
 
             float textX = r.Position.X + 28f;
-            DrawString(_fontBold, new Vector2(textX, r.Position.Y + 13f), shortName, HorizontalAlignment.Left, r.Size.X - 58f, 10, UiKit.Parchment);
-            DrawString(_font, new Vector2(r.End.X - 30f, r.Position.Y + 13f), countStr, HorizontalAlignment.Right, 26f, 9, WarRoomTheme.BrassBright);
+            DrawString(_fontBold, new Vector2(textX, r.Position.Y + 13f), shortName, HorizontalAlignment.Left, r.Size.X - 48f, 10, UiKit.Parchment);
+            DrawString(_font, new Vector2(r.End.X - 30f, r.Position.Y + 13f), countStr, HorizontalAlignment.Right, 26f, 10, WarRoomTheme.BrassBright);
 
             // HP, Morale, Suppression bars
             float bx = textX;
@@ -181,17 +181,18 @@ public partial class UnitBadgeOverlay : Control
             if (!string.IsNullOrEmpty(tag))
             {
                 Color tc = StatusTagColor(sq);
-                var pill = new Rect2(r.End.X - 42f, r.Position.Y - 12f, 42f, 11f);
+                float width = _fontBold.GetStringSize(tag, HorizontalAlignment.Left, -1f, 10).X + 8f;
+                var pill = new Rect2(r.End.X - width, r.Position.Y - 14f, width, 13f);
                 DrawRect(pill, new Color(0.05f, 0.06f, 0.08f, 0.88f), true);
                 DrawRect(pill, tc, false, 1f);
-                DrawString(_fontBold, new Vector2(pill.Position.X + 2f, pill.Position.Y + 9f), tag, HorizontalAlignment.Center, pill.Size.X - 4f, 8, tc);
+                DrawString(_fontBold, new Vector2(pill.Position.X, pill.Position.Y + 10f), tag, HorizontalAlignment.Center, pill.Size.X, 10, tc);
             }
         }
         else // Mid LOD (tactical overview ~34-76m)
         {
             float textX = r.Position.X + 7f;
-            DrawString(_fontBold, new Vector2(textX, r.Position.Y + 10.5f), shortName, HorizontalAlignment.Left, r.Size.X - 36f, 9, UiKit.Parchment);
-            DrawString(_font, new Vector2(r.End.X - 30f, r.Position.Y + 10.5f), countStr, HorizontalAlignment.Right, 26f, 8, WarRoomTheme.BrassBright);
+            DrawString(_fontBold, new Vector2(textX, r.Position.Y + 10.5f), shortName, HorizontalAlignment.Left, r.Size.X - 24f, 10, UiKit.Parchment);
+            DrawString(_font, new Vector2(r.End.X - 30f, r.Position.Y + 10.5f), countStr, HorizontalAlignment.Right, 26f, 10, WarRoomTheme.BrassBright);
 
             float bw = r.Size.X - 11f;
             DrawMicroBar(new Rect2(textX, r.Position.Y + 13.5f, bw, 3.8f), hp, HpColor(hp));
@@ -202,7 +203,7 @@ public partial class UnitBadgeOverlay : Control
             // Compact status pip on top-right corner
             string tag = CompactStatusTag(sq);
             if (!string.IsNullOrEmpty(tag))
-                DrawCircle(new Vector2(r.End.X - 4f, r.Position.Y + 3f), 3.0f, StatusTagColor(sq));
+                DrawCircle(new Vector2(r.End.X + 5f, r.Position.Y + 5f), 3.5f, StatusTagColor(sq));
         }
 
         DrawRect(r, borderCol, false, e.Selected ? 1.8f : 1.0f);
@@ -237,18 +238,18 @@ public partial class UnitBadgeOverlay : Control
 
     private static string CompactStatusTag(SquadState sq)
     {
-        if (sq.IsRouted) return "ROUT";
-        if (sq.IsPinned) return "PIN";
-        if (sq.AegisTimer > 0f) return "AEGIS";
-        if (sq.HexSurgeTimer > 0f) return "HEX";
-        if (sq.CorrodedTimer > 0f) return "CORR";
-        if (sq.BlindedTimer > 0f) return "BLIND";
-        if (sq.IsDiggingHastyTrench) return "DIGGING";
-        if (sq.CurrentCover == CoverState.Pillbox) return "PILLBOX";
-        if (sq.CurrentCover == CoverState.BreachedPillbox) return "BREACHED";
-        if (sq.CurrentCover == CoverState.Trench) return "TRENCH";
-        if (sq.CurrentCover == CoverState.HastyTrench) return "HASTY";
-        if (sq.CurrentCover == CoverState.Crater) return "CRATER";
+        if (sq.IsRouted) return "Fleeing";
+        if (sq.IsPinned) return "Pinned";
+        if (sq.AegisTimer > 0f) return "Shielded";
+        if (sq.HexSurgeTimer > 0f) return "Hardened";
+        if (sq.CorrodedTimer > 0f) return "Burning";
+        if (sq.BlindedTimer > 0f) return "Blinded";
+        if (sq.IsDiggingHastyTrench) return "Digging";
+        if (sq.CurrentCover == CoverState.Pillbox) return "Pillbox";
+        if (sq.CurrentCover == CoverState.BreachedPillbox) return "Broken";
+        if (sq.CurrentCover == CoverState.Trench) return "Trench";
+        if (sq.CurrentCover == CoverState.HastyTrench) return "Dug trench";
+        if (sq.CurrentCover == CoverState.Crater) return "Crater";
         return "";
     }
 

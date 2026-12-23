@@ -49,14 +49,11 @@ public partial class BattleScreen
         topCol.AddChild(row);
 
         bool playerAttacking = _sim.Setup.PlayerRole == BattleRole.Attacker;
-        var rolePanel = new PanelContainer();
-        UiKit.StylePanel(rolePanel, brassAccent: playerAttacking, padH: 8, padV: 2);
         _roleBadge = UiKit.MakeLabel(
-            playerAttacking ? "ATTACKING" : "DEFENDING",
-            12,
+            playerAttacking ? "Attacking" : "Defending",
+            14,
             playerAttacking ? new Color(1.0f, 0.72f, 0.42f) : new Color(0.64f, 0.84f, 1.0f));
-        rolePanel.AddChild(_roleBadge);
-        row.AddChild(rolePanel);
+        row.AddChild(_roleBadge);
 
         _topLabel = UiKit.MakeLabel("", 13, UiKit.Parchment, HorizontalAlignment.Left);
         row.AddChild(_topLabel);
@@ -69,21 +66,13 @@ public partial class BattleScreen
 
         var momBox = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         momBox.AddThemeConstantOverride("separation", 6);
-        _momentumBar = new ProgressBar
-        {
-            MinValue = 0,
-            MaxValue = Math.Max(1f, _sim.StartingAssaultMomentum),
-            Value = _sim.AssaultMomentum,
-            ShowPercentage = false,
-            CustomMinimumSize = new Vector2(140, 16),
-            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
-        };
+        _momentumBar = new MeterBar(1f, WarRoomTheme.Brass, 140f, 9f) { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
         momBox.AddChild(_momentumBar);
         _momentumLabel = UiKit.MakeLabel("", 12, UiKit.Parchment, HorizontalAlignment.Left);
         momBox.AddChild(_momentumLabel);
         row.AddChild(momBox);
 
-        var (mPill, mVal) = UiKit.MakeResourcePill(UiIconId.Munitions, "Army Munitions stockpile for Artillery & Smoke");
+        var (mPill, mVal) = UiKit.MakeResourcePill(UiIconId.Munitions, "Shells your guns have left for this battle");
         _munitionsLabel = mVal;
         row.AddChild(mPill);
 
@@ -97,15 +86,12 @@ public partial class BattleScreen
 
         // Second top row: live control & contested status for the 3 front sectors + Command Trench
         var sectorRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        sectorRow.AddThemeConstantOverride("separation", 10);
+        sectorRow.AddThemeConstantOverride("separation", 34);
         topCol.AddChild(sectorRow);
         foreach (var obj in _sim.Objectives)
         {
-            var pill = new PanelContainer();
-            UiKit.StylePanel(pill, brassAccent: obj.Kind == ObjectiveKind.CommandTrench, padH: 8, padV: 2);
-            var lbl = UiKit.MakeLabel(obj.Kind == ObjectiveKind.CommandTrench ? "CMD" : obj.Name, 11, UiKit.Parchment);
-            pill.AddChild(lbl);
-            sectorRow.AddChild(pill);
+            var lbl = UiKit.MakeLabel(obj.Kind == ObjectiveKind.CommandTrench ? "Command trench" : obj.Name, 13, UiKit.Parchment);
+            sectorRow.AddChild(lbl);
             _sectorBadges[obj.Id] = lbl;
         }
 
@@ -130,13 +116,13 @@ public partial class BattleScreen
         _pauseBanner.OffsetTop = 78;
         _pauseBanner.OffsetBottom = 108;
         UiKit.StylePanel(_pauseBanner, brassAccent: true, padH: 12, padV: 4);
-        var pLbl = UiKit.MakeLabel("TACTICAL PAUSE — Issue orders, then press SPACE or click PLAY", 14, UiKit.Parchment);
+        var pLbl = UiKit.MakeLabel("Paused. Give your orders, then press Space or Play", 14, UiKit.Parchment);
         pLbl.MouseFilter = Control.MouseFilterEnum.Ignore;
         _pauseBanner.AddChild(pLbl);
         hud.AddChild(_pauseBanner);
 
         // Danger zone warning banner
-        _dangerLabel = UiKit.MakeLabel("⚠ DANGER: FRIENDLY TROOPS IN ACTIVE BARRAGE ZONE!", 16, new Color(1f, 0.28f, 0.22f));
+        _dangerLabel = UiKit.MakeLabel("Danger: your own troops are under the barrage!", 16, new Color(1f, 0.28f, 0.22f));
         _dangerLabel.SetAnchorsPreset(Control.LayoutPreset.TopWide);
         _dangerLabel.OffsetTop = 152;
         _dangerLabel.Visible = false;
@@ -177,42 +163,43 @@ public partial class BattleScreen
         infoAndStanceRow.AddThemeConstantOverride("separation", 6);
         botCol.AddChild(infoAndStanceRow);
 
-        _cardLabel = UiKit.MakeLabel("L-Click/Drag select • R-Click/Drag move & facing • Q/E Mortars • Space pause", 12, UiKit.Parchment, HorizontalAlignment.Left);
+        _cardLabel = UiKit.MakeLabel("Click or drag to select. Right-click to move, right-drag to set the front.", 12, UiKit.Parchment, HorizontalAlignment.Left);
         _cardLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _cardLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; // the unit card's tip has it in full
         infoAndStanceRow.AddChild(_cardLabel);
 
-        var holdBtn = MakeBattleButton("Hold", () => _unitCtrl.ApplyStance(_sim, _selection.SelectedIds, UnitStance.HoldFire), 70, 28, 11, UiIconId.HoldFire);
-        UiKit.BindHoverTip(holdBtn, _hoverCard, "Hold Fire: Cease ranged fire to stay concealed or conserve discipline.");
+        var holdBtn = MakeBattleButton("Hold fire", () => _unitCtrl.ApplyStance(_sim, _selection.SelectedIds, UnitStance.HoldFire), 90, 28, 12, UiIconId.HoldFire);
+        UiKit.BindHoverTip(holdBtn, _hoverCard, "Hold fire: the squads stop shooting.");
         infoAndStanceRow.AddChild(holdBtn);
 
-        var dugBtn = MakeBattleButton("Dug-In", () => _unitCtrl.ApplyStance(_sim, _selection.SelectedIds, UnitStance.DugIn), 78, 28, 11, UiIconId.DugIn);
-        UiKit.BindHoverTip(dugBtn, _hoverCard, "Dug-In: Take -35% ranged damage in cover, at half movement speed.");
+        var dugBtn = MakeBattleButton("Dug in", () => _unitCtrl.ApplyStance(_sim, _selection.SelectedIds, UnitStance.DugIn), 80, 28, 12, UiIconId.DugIn);
+        UiKit.BindHoverTip(dugBtn, _hoverCard, "Dug in: 35% less harm from fire while in cover, but half as fast.");
         infoAndStanceRow.AddChild(dugBtn);
 
-        var chargeBtn = MakeBattleButton("Charge", () => _unitCtrl.ApplyStance(_sim, _selection.SelectedIds, UnitStance.Charge), 78, 28, 11, UiIconId.Charge);
-        UiKit.BindHoverTip(chargeBtn, _hoverCard, "Charge: +25% speed & +30% melee damage, but +15% incoming fire.");
+        var chargeBtn = MakeBattleButton("Charge", () => _unitCtrl.ApplyStance(_sim, _selection.SelectedIds, UnitStance.Charge), 82, 28, 12, UiIconId.Charge);
+        UiKit.BindHoverTip(chargeBtn, _hoverCard, "Charge: a quarter faster and 30% stronger hand to hand, but 15% more harm from fire.");
         infoAndStanceRow.AddChild(chargeBtn);
 
-        var fallBtn = MakeBattleButton("Fall Back", () => _unitCtrl.ApplyStance(_sim, _selection.SelectedIds, UnitStance.FallBack), 84, 28, 11, UiIconId.FallBack);
-        UiKit.BindHoverTip(fallBtn, _hoverCard, "Fall Back: Withdraw selected squads toward your rear trench line.");
+        var fallBtn = MakeBattleButton("Fall back", () => _unitCtrl.ApplyStance(_sim, _selection.SelectedIds, UnitStance.FallBack), 90, 28, 12, UiIconId.FallBack);
+        UiKit.BindHoverTip(fallBtn, _hoverCard, "Fall back: the squads withdraw to your rear trench.");
         infoAndStanceRow.AddChild(fallBtn);
 
         bool isPlayerAttacker = _sim.Setup.PlayerRole == BattleRole.Attacker;
-        var overTopBtn = MakeBattleButton("Over Top!", () => _unitCtrl.IssueOverTheTop(_sim, _playerSide, _selection.SelectedIds), 96, 28, 11, UiIconId.OverTheTop, isPlayerAttacker);
-        UiKit.BindHoverTip(overTopBtn, _hoverCard, "Over the Top!: Order selected squads to charge forward into No Man's Land.");
+        var overTopBtn = MakeBattleButton("Over the top!", () => _unitCtrl.IssueOverTheTop(_sim, _playerSide, _selection.SelectedIds), 114, 28, 12, UiIconId.OverTheTop, isPlayerAttacker);
+        UiKit.BindHoverTip(overTopBtn, _hoverCard, "Over the top! The squads leave the trench and charge into No Man's Land.");
         infoAndStanceRow.AddChild(overTopBtn);
 
-        _digTrenchBtn = MakeBattleButton($"Dig Trench [T] ({_sim.HastyTrenchesAvailableToOrder}/{_sim.Rules.HastyTrenchMaxUses})", ToggleHastyTrenchPlacement, 148, 28, 11, UiIconId.DugIn, false);
+        _digTrenchBtn = MakeBattleButton($"Dig trench, {_sim.HastyTrenchesAvailableToOrder} left [T]", ToggleHastyTrenchPlacement, 158, 28, 12, UiIconId.DugIn, false);
         _digTrenchBtn.Visible = isPlayerAttacker;
-        UiKit.BindHoverTip(_digTrenchBtn, _hoverCard, $"Dig Hasty Forward Trench [T]: {_sim.Rules.HastyTrenchDigSeconds:0}s exposed dig in No Man's Land. Solid rifle cover (-{(1f - _sim.Rules.HastyTrenchRifleDamageMult) * 100f:0}%), light artillery cover (-{(1f - _sim.Rules.HastyTrenchArtilleryDamageMult) * 100f:0}%).");
+        UiKit.BindHoverTip(_digTrenchBtn, _hoverCard, $"Digs a trench in No Man's Land [T]. The squad lies open to fire for {_sim.Rules.HastyTrenchDigSeconds:0} seconds, then suffers {(1f - _sim.Rules.HastyTrenchRifleDamageMult) * 100f:0}% less from rifles and {(1f - _sim.Rules.HastyTrenchArtilleryDamageMult) * 100f:0}% less from shells.");
         infoAndStanceRow.AddChild(_digTrenchBtn);
 
-        _heMortarBtn = MakeBattleButton("HE Mortar [Q]", () => ArmFrontlineMortar(SquadMortarKind.HighExplosive), 118, 28, 11, UiIconId.MortarHe);
-        UiKit.BindHoverTip(_heMortarBtn, _hoverCard, "Frontline HE Mortar [Q]: Fires explosive shells (AoE damage + suppression).");
+        _heMortarBtn = MakeBattleButton("Mortar [Q]", () => ArmFrontlineMortar(SquadMortarKind.HighExplosive), 134, 28, 12, UiIconId.MortarHe);
+        UiKit.BindHoverTip(_heMortarBtn, _hoverCard, "The squad's own mortar [Q]: explosive bombs that hurt and pin everyone near the blast.");
         infoAndStanceRow.AddChild(_heMortarBtn);
 
-        _smokeMortarBtn = MakeBattleButton("Smoke [E]", () => ArmFrontlineMortar(SquadMortarKind.Smoke), 106, 28, 11, UiIconId.MortarSmoke);
-        UiKit.BindHoverTip(_smokeMortarBtn, _hoverCard, "Frontline Smoke [E]: Drops smoke screen that blinds defending trenches.");
+        _smokeMortarBtn = MakeBattleButton("Smoke [E]", () => ArmFrontlineMortar(SquadMortarKind.Smoke), 134, 28, 12, UiIconId.MortarSmoke);
+        UiKit.BindHoverTip(_smokeMortarBtn, _hoverCard, "Smoke from the squad's own mortar [E]: men in the trenches cannot see through it.");
         infoAndStanceRow.AddChild(_smokeMortarBtn);
 
         // Row 2: Stacked GridContainers for Unit Cards (left) + Artillery & Veil Spells (right) — ZERO sliders
@@ -227,7 +214,7 @@ public partial class BattleScreen
 
         foreach (var sq in _sim.Squads.Where(s => s.Side == _playerSide && !s.Def.Has(UnitTrait.Artillery)))
         {
-            var card = MakeUnitCardButton(sq);
+            var card = MakeUnitCard(sq);
             _cardsGrid.AddChild(card);
             _unitCards[sq.Id] = card;
         }
@@ -236,25 +223,12 @@ public partial class BattleScreen
         foreach (var bat in artBatteries)
         {
             var batId = bat.Id;
-            var card = new Button
+            var card = new BattleUnitCard(bat.Def, bat.Def.Name, () =>
             {
-                Text = bat.Def.Name,
-                Icon = IconFactory.GetUnitPortrait(bat.Def),
-                CustomMinimumSize = new Vector2(182, 46),
-                FocusMode = Control.FocusModeEnum.None,
-                ExpandIcon = false,
-                Alignment = HorizontalAlignment.Left,
-            };
-            card.AddThemeFontSizeOverride("font_size", 11);
-            card.AddThemeConstantOverride("h_separation", 8);
-            UiKit.StyleButton(card, accent: false);
-            card.Pressed += () =>
-            {
-                Audio.AudioManager.PlayUi(Audio.SoundIds.UiClick);
                 CancelFrontlineMortar();
                 _armedSpellId = null;
                 _artilleryCtrl.SelectBattery(batId, ArtilleryFireMode.PointBombardment);
-            };
+            });
             card.GuiInput += ev =>
             {
                 if (ev is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Right)
@@ -277,21 +251,21 @@ public partial class BattleScreen
             var artRow = new HBoxContainer();
             artRow.AddThemeConstantOverride("separation", 4);
             rightCol.AddChild(artRow);
-            var ptBtn = MakeBattleButton("Point", () => ArmArtilleryMode(ArtilleryFireMode.PointBombardment), 78, 28, 11, UiIconId.PointFire);
-            UiKit.BindHoverTip(ptBtn, _hoverCard, "Point Bombardment: Fires loaded HE or Smoke shells on target point.");
+            var ptBtn = MakeBattleButton("One spot", () => ArmArtilleryMode(ArtilleryFireMode.PointBombardment), 116, 28, 12, UiIconId.PointFire);
+            UiKit.BindHoverTip(ptBtn, _hoverCard, "The guns fire what they have loaded at one spot.");
             artRow.AddChild(ptBtn);
-            var crBtn = MakeBattleButton("Creeping", () => ArmArtilleryMode(ArtilleryFireMode.CreepingBarrage), 88, 28, 11, UiIconId.Creeping);
-            UiKit.BindHoverTip(crBtn, _hoverCard, "Creeping Barrage: Drag a corridor for 5 advancing HE lifts (2x Munitions).");
+            var crBtn = MakeBattleButton("Creeping", () => ArmArtilleryMode(ArtilleryFireMode.CreepingBarrage), 116, 28, 12, UiIconId.Creeping);
+            UiKit.BindHoverTip(crBtn, _hoverCard, "Creeping barrage: drag a lane, and the shells walk along it ahead of your men in 5 steps. Costs twice the shells.");
             artRow.AddChild(crBtn);
-            var smBtn = MakeBattleButton("Smoke", () => ArmArtilleryMode(ArtilleryFireMode.SmokeBarrage), 78, 28, 11, UiIconId.MortarSmoke);
-            UiKit.BindHoverTip(smBtn, _hoverCard, "Smoke Barrage: Drag a corridor to screen advancing infantry.");
+            var smBtn = MakeBattleButton("Smoke", () => ArmArtilleryMode(ArtilleryFireMode.SmokeBarrage), 116, 28, 12, UiIconId.MortarSmoke);
+            UiKit.BindHoverTip(smBtn, _hoverCard, "Smoke barrage: drag a lane to hide your advance.");
             artRow.AddChild(smBtn);
         }
 
         var spellHeader = new HBoxContainer();
         spellHeader.AddThemeConstantOverride("separation", 6);
         rightCol.AddChild(spellHeader);
-        _aetherLabel = UiKit.MakeLabel("Aether: 25/100", 13, UiKit.Veil.Lightened(0.3f), HorizontalAlignment.Left);
+        _aetherLabel = UiKit.MakeLabel("Aether 25 of 100", 13, UiKit.Veil.Lightened(0.3f), HorizontalAlignment.Left);
         spellHeader.AddChild(_aetherLabel);
 
         var spellGrid = new GridContainer { Columns = 2 };
@@ -302,14 +276,14 @@ public partial class BattleScreen
         foreach (var sp in SpellBook.ForAlliance(_playerSide))
         {
             var id = sp.Id;
-            var btn = MakeBattleButton($"{sp.Name} ({sp.AetherCost:0}Ae)", () =>
+            var btn = MakeBattleButton($"{sp.Name}, {sp.AetherCost:0} Aether", () =>
             {
                 CancelFrontlineMortar();
                 _artilleryCtrl.CancelMode();
                 _armedSpellId = _armedSpellId == id ? null : id;
-            }, 168, 28, 11, UiIconId.Aether);
+            }, 212, 28, 12, UiIconId.Aether);
             UiKit.StyleAetherButton(btn);
-            UiKit.BindHoverTip(btn, _hoverCard, $"{sp.Name} ({sp.AetherCost:0} Aether): {sp.ShortDesc}");
+            UiKit.BindHoverTip(btn, _hoverCard, $"{sp.Name}: {sp.ShortDesc}. Costs {sp.AetherCost:0} Aether, then rests for {sp.Cooldown:0} seconds.");
             spellGrid.AddChild(btn);
             _spellButtons[id] = btn;
         }
@@ -326,17 +300,17 @@ public partial class BattleScreen
             var resId = res.Id;
             var def = UnitRoster.Get(res.UnitId);
             var icon = def.IsSupernatural ? UiIconId.VeilUnit : UiIconId.Infantry;
-            var rBtn = MakeBattleButton($"{def.Name} ({res.ModelCount})", () =>
+            var rBtn = MakeBattleButton($"{def.Name}, {res.ModelCount} men", () =>
             {
                 _sim.TryDeployReserve(_playerSide, resId);
                 UpdateHud();
-            }, 148, 28, 11, icon);
+            }, 190, 28, 12, icon);
             UiKit.BindHoverTip(rBtn, _hoverCard, () =>
             {
                 float cd = _sim.GetReserveCooldown(_playerSide);
                 return cd > 0f
-                    ? $"Mobilizing reserves ({cd:0.0}s remaining)..."
-                    : $"Deploy Reserve {def.Name} ({res.ModelCount} men) from rear staging area (works while paused).";
+                    ? $"The next reserves are ready in {cd:0} seconds."
+                    : $"Brings up {def.Name}, {res.ModelCount} men, from the rear. Works while paused.";
             });
             reserveRow.AddChild(rBtn);
             _reserveButtons[resId] = rBtn;
@@ -349,10 +323,10 @@ public partial class BattleScreen
         var ordBox = new VBoxContainer();
         ordBox.AddThemeConstantOverride("separation", 5);
         _ordnancePicker.AddChild(ordBox);
-        _ordnanceTitle = UiKit.MakeLabel("Select Ordnance", 12, UiKit.BorderBrass, HorizontalAlignment.Left);
+        _ordnanceTitle = UiKit.MakeLabel("Load the guns with", 12, UiKit.BorderBrass, HorizontalAlignment.Left);
         ordBox.AddChild(_ordnanceTitle);
-        ordBox.AddChild(MakeBattleButton("Explosive (HE)", () => ApplyOrdnanceChoice(ArtilleryOrdnance.HighExplosive), 164, 28, 11, UiIconId.MortarHe));
-        ordBox.AddChild(MakeBattleButton("Smoke Shells", () => ApplyOrdnanceChoice(ArtilleryOrdnance.Smoke), 164, 28, 11, UiIconId.MortarSmoke));
+        ordBox.AddChild(MakeBattleButton("Explosive shells", () => ApplyOrdnanceChoice(ArtilleryOrdnance.HighExplosive), 164, 28, 12, UiIconId.MortarHe));
+        ordBox.AddChild(MakeBattleButton("Smoke shells", () => ApplyOrdnanceChoice(ArtilleryOrdnance.Smoke), 164, 28, 12, UiIconId.MortarSmoke));
 
         // End modal
         _endModal = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(420, 180) };

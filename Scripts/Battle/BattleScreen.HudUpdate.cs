@@ -9,30 +9,10 @@ namespace OverTheVeil.Battle;
 // Per-frame HUD refresh, unit cards and hover tips.
 public partial class BattleScreen
 {
-    private Button MakeUnitCardButton(SquadState sq)
+    private BattleUnitCard MakeUnitCard(SquadState sq)
     {
-        var sqId = sq.Id;
-        var card = new Button
-        {
-            Text = sq.Def.Name,
-            Icon = IconFactory.GetUnitPortrait(sq.Def),
-            CustomMinimumSize = new Vector2(188, 46),
-            FocusMode = Control.FocusModeEnum.None,
-            ExpandIcon = false,
-            Alignment = HorizontalAlignment.Left,
-        };
-        card.AddThemeFontSizeOverride("font_size", 11);
-        card.AddThemeConstantOverride("h_separation", 8);
-        if (sq.Def.IsSupernatural)
-            UiKit.StyleAetherButton(card);
-        else
-            UiKit.StyleButton(card, accent: false);
-        card.Pressed += () =>
-        {
-            Audio.AudioManager.PlayUi(Audio.SoundIds.UiClick);
-            OnUnitCardClicked(sqId);
-        };
-        UiKit.BindHoverTip(card, _hoverCard, () => DescribeSquadTip(sqId));
+        var card = new BattleUnitCard(sq.Def, sq.Def.Name, () => OnUnitCardClicked(sq.Id));
+        UiKit.BindHoverTip(card, _hoverCard, () => DescribeSquadTip(sq.Id));
         return card;
     }
 
@@ -47,15 +27,15 @@ public partial class BattleScreen
     private void OnBreakthroughRefund(BattleObjective obj, float refund)
     {
         int pct = (int)MathF.Round(_sim.Rules.BreakthroughRefundRatio * 100f);
-        _refundToastLabel.Text = $"BREAKTHROUGH! {obj.Name} captured — +{pct}% Assault Momentum (+{refund:0})";
+        _refundToastLabel.Text = $"Breakthrough! {obj.Name} is ours, and momentum rises by {refund:0} ({pct}%)";
         _refundToastTimer = 3.5f;
         _refundToast.Visible = true;
     }
 
     private void UpdateHud()
     {
-        string spd = _sim.IsPaused ? "PAUSED" : $"{_sim.SpeedMultiplier:0}x";
-        _topLabel.Text = $"{_sim.Setup.SectorName} ({spd})";
+        string spd = _sim.IsPaused ? "paused" : _sim.SpeedMultiplier > 1.5f ? "double speed" : "normal speed";
+        _topLabel.Text = $"{_sim.Setup.SectorName}, {spd}";
 
         int secsLeft = (int)MathF.Ceiling(_sim.TimeRemaining);
         int mm = secsLeft / 60;
@@ -63,24 +43,22 @@ public partial class BattleScreen
         _timerLabel.Text = $"{mm:00}:{ss:00}";
         _timerLabel.Modulate = secsLeft <= 120 ? new Color(1.0f, 0.72f, 0.28f) : UiKit.Parchment;
 
-        _momentumBar.MaxValue = Math.Max(1f, _sim.StartingAssaultMomentum);
-        _momentumBar.Value = _sim.AssaultMomentum;
-        _momentumBar.Modulate = _refundToastTimer > 0f ? new Color(1.0f, 0.9f, 0.35f) : Colors.White;
-        _momentumLabel.Text = $"Momentum {_sim.AssaultMomentum:0}/{_sim.StartingAssaultMomentum:0}";
+        _momentumBar.Set(_sim.AssaultMomentum / Math.Max(1f, _sim.StartingAssaultMomentum), _refundToastTimer > 0f ? new Color(1.0f, 0.9f, 0.35f) : WarRoomTheme.Brass);
+        _momentumLabel.Text = $"Momentum {_sim.AssaultMomentum:0} of {_sim.StartingAssaultMomentum:0}";
 
         foreach (var obj in _sim.Objectives)
         {
             if (!_sectorBadges.TryGetValue(obj.Id, out var lbl)) continue;
-            string shortName = obj.Kind == ObjectiveKind.CommandTrench ? "CMD" : obj.Name;
-            string ownerTag = obj.Controller == _playerSide ? "OURS" : "ENEMY";
+            string shortName = obj.Kind == ObjectiveKind.CommandTrench ? "Command trench" : obj.Name;
+            string ownerTag = obj.Controller == _playerSide ? "ours" : "enemy";
             if (obj.CaptureState == ObjectiveCaptureState.Contested)
             {
-                lbl.Text = $"{shortName}: CONTESTED";
+                lbl.Text = $"{shortName}: contested";
                 lbl.Modulate = new Color(1.0f, 0.78f, 0.24f);
             }
             else if (obj.CaptureState == ObjectiveCaptureState.Capturing)
             {
-                lbl.Text = $"{shortName}: {obj.CaptureProgress * 100f:0}%";
+                lbl.Text = $"{shortName}: {obj.CaptureProgress * 100f:0}% taken";
                 lbl.Modulate = new Color(1.0f, 0.85f, 0.45f);
             }
             else
@@ -104,14 +82,14 @@ public partial class BattleScreen
             bool cd = mortarSq.MortarCooldown > 0f;
             _heMortarBtn.Disabled = cd || mortarSq.HeMortarAmmo <= 0;
             _smokeMortarBtn.Disabled = cd || mortarSq.SmokeMortarAmmo <= 0;
-            _heMortarBtn.Text = cd ? $"HE ({mortarSq.MortarCooldown:0}s)" : $"HE [Q] ({mortarSq.HeMortarAmmo})";
-            _smokeMortarBtn.Text = cd ? $"Smoke ({mortarSq.MortarCooldown:0}s)" : $"Smoke [E] ({mortarSq.SmokeMortarAmmo})";
+            _heMortarBtn.Text = cd ? $"Mortar in {mortarSq.MortarCooldown:0} s" : $"Mortar, {mortarSq.HeMortarAmmo} left [Q]";
+            _smokeMortarBtn.Text = cd ? $"Smoke in {mortarSq.MortarCooldown:0} s" : $"Smoke, {mortarSq.SmokeMortarAmmo} left [E]";
         }
         else
         {
             _heMortarBtn.Disabled = true;
             _smokeMortarBtn.Disabled = true;
-            _heMortarBtn.Text = "HE Mortar [Q]";
+            _heMortarBtn.Text = "Mortar [Q]";
             _smokeMortarBtn.Text = "Smoke [E]";
         }
 
@@ -120,17 +98,17 @@ public partial class BattleScreen
             int avail = _sim.HastyTrenchesAvailableToOrder;
             bool canDig = avail > 0 && GetSelectedHastyDigger() is not null;
             _digTrenchBtn.Disabled = !canDig;
-            _digTrenchBtn.Text = $"{(_armedHastyTrench ? "▶ " : "")}Dig Trench [T] ({avail}/{_sim.Rules.HastyTrenchMaxUses})";
+            _digTrenchBtn.Text = $"{(_armedHastyTrench ? "▶ " : "")}Dig trench, {avail} left [T]";
         }
 
         float ae = _sim.Aether.Get(_playerSide);
-        _aetherLabel.Text = $"Aether: {ae:0}/{AetherPool.MaxAether:0}";
+        _aetherLabel.Text = $"Aether {ae:0} of {AetherPool.MaxAether:0}";
         foreach (var (id, btn) in _spellButtons)
         {
             var sp = SpellBook.Get(id);
             float cd = _sim.SpellCooldown(_playerSide, id);
             btn.Disabled = cd > 0f || ae < sp.AetherCost;
-            btn.Text = cd > 0f ? $"{sp.Name} ({cd:0}s)" : $"{(_armedSpellId == id ? "▶ " : "")}{sp.Name} ({sp.AetherCost:0}Ae)";
+            btn.Text = cd > 0f ? $"{sp.Name}, in {cd:0} s" : $"{(_armedSpellId == id ? "▶ " : "")}{sp.Name}, {sp.AetherCost:0} Aether";
         }
 
         if (_selection.SelectedIds.Count == 1)
@@ -138,26 +116,13 @@ public partial class BattleScreen
             var sq = _sim.GetSquad(_selection.SelectedIds.First());
             if (sq is not null)
             {
-                string coverTag = sq.IsDiggingHastyTrench
-                    ? $" | DIGGING {sq.DigProgress * 100f:0}% (EXPOSED)"
-                    : sq.CurrentCover switch
-                    {
-                        CoverState.Pillbox => " | IN PILLBOX (-78% Rifle / -92% Arty)",
-                        CoverState.BreachedPillbox => " | PILLBOX BREACHED (-65% Rifle / -75% Arty)",
-                        CoverState.Trench => " | IN TRENCH (-70% Arty)",
-                        CoverState.HastyTrench => $" | HASTY TRENCH (-{(1f - _sim.Rules.HastyTrenchRifleDamageMult) * 100f:0}% Rifle / -{(1f - _sim.Rules.HastyTrenchArtilleryDamageMult) * 100f:0}% Arty)",
-                        CoverState.Crater => " | CRATER COVER (-50% Arty)",
-                        _ when sq.IsByWalls && !sq.IsInWoods && !sq.IsGoneToGround => $" | BY WALLS (-{(1f - _sim.Rules.WoodsRifleDamageMult) * 100f:0}% Rifle)",
-                        _ when sq.IsInWoods && !sq.IsGoneToGround => $" | IN WOODS (-{(1f - _sim.Rules.WoodsRifleDamageMult) * 100f:0}% Rifle)",
-                        _ when sq.IsGoneToGround => $"{(sq.IsInWoods ? " | WOODS" : sq.IsByWalls ? " | WALLS" : "")} | DOWN (-{(1f - _sim.Rules.GroundRifleDamageMult) * 100f:0}% Rifle / -{(1f - _sim.Rules.GroundArtilleryDamageMult) * 100f:0}% Arty)",
-                        _ => "",
-                    };
-                _cardLabel.Text = $"{sq.Def.Name} [{sq.Stance}] | {sq.AliveModels}/{sq.Def.ModelCount} | HP {sq.TotalHp:0} | Mor {sq.Morale:0} | Sup {sq.Suppression:0}%{coverTag}";
+                string cover = SquadText.Protection(sq, _sim.Rules);
+                _cardLabel.Text = $"{sq.Def.Name}{(sq.Stance == UnitStance.Standard ? "" : ", " + SquadText.Stance(sq.Stance))}. {SquadText.Status(sq)}{(cover.Length > 0 && !sq.IsRouted ? $": {cover}" : "")}.";
             }
         }
         else if (_selection.SelectedIds.Count > 1)
         {
-            _cardLabel.Text = $"{_selection.SelectedIds.Count} squads selected — R-click/drag to move, or choose stance";
+            _cardLabel.Text = $"{_selection.SelectedIds.Count} squads selected. Right-click or drag to move them, or choose a stance.";
         }
 
         foreach (var (id, card) in _unitCards)
@@ -165,27 +130,7 @@ public partial class BattleScreen
             var sq = _sim.GetSquad(id);
             if (sq is null || !sq.IsAlive) { card.Visible = false; continue; }
             card.Visible = true;
-            bool isSel = _selection.SelectedIds.Contains(id);
-            if (isSel)
-                UiKit.StyleButton(card, accent: true);
-            else if (sq.Def.IsSupernatural)
-                UiKit.StyleAetherButton(card);
-            else
-                UiKit.StyleButton(card, accent: false);
-            string mark = isSel ? "▶ " : "";
-            string cov = sq.IsDiggingHastyTrench
-                ? $" [DIG {sq.DigProgress * 100f:0}%]"
-                : sq.CurrentCover switch
-                {
-                    CoverState.Pillbox or CoverState.BreachedPillbox => " [PILLBOX]",
-                    CoverState.Trench => " [TRENCH]",
-                    CoverState.HastyTrench => " [HASTY]",
-                    CoverState.Crater => " [CRATER]",
-                    _ when sq.IsGoneToGround => " [DOWN]",
-                    _ when sq.IsInWoods => " [WOODS]",
-                    _ => "",
-                };
-            card.Text = $"{mark}{sq.Def.Name}{cov}\n{sq.AliveModels}/{sq.Def.ModelCount} | M {sq.Morale:0} | S {sq.Suppression:0}%";
+            card.ShowSquad(sq, _selection.SelectedIds.Contains(id));
         }
 
         foreach (var (id, card) in _artilleryCards)
@@ -194,18 +139,8 @@ public partial class BattleScreen
             if (sq is null || !sq.IsAlive) { card.Visible = false; continue; }
             card.Visible = true;
             var spec = ArtillerySystem.SpecFor(sq.Def);
-            var st = _sim.Artillery.GetBatteryState(id);
-            string ord = _sim.Artillery.GetLoadedOrdnance(id) == ArtilleryOrdnance.Smoke ? "SMOKE" : "HE";
-            string mark = _artilleryCtrl.SelectedBatteryId == id ? "▶ " : "";
-            string status = st switch
-            {
-                ArtilleryBatteryState.Ready => $"READY ({spec.MunitionsPerSalvo}M)",
-                ArtilleryBatteryState.Firing => "FIRING...",
-                ArtilleryBatteryState.AwaitingResupply => $"RESUPPLYING {_sim.Artillery.GetResupplyProgress(id) * 100f:0}%",
-                ArtilleryBatteryState.Reloading => $"RELOADING {_sim.Artillery.GetResupplyProgress(id) * 100f:0}%",
-                _ => "READY",
-            };
-            card.Text = $"{mark}{spec.BatteryClass} [{ord}]\n{status}";
+            card.ShowBattery(_sim.Artillery.GetBatteryState(id), _sim.Artillery.GetResupplyProgress(id),
+                _sim.Artillery.GetLoadedOrdnance(id) == ArtilleryOrdnance.Smoke, spec.MunitionsPerSalvo, _artilleryCtrl.SelectedBatteryId == id);
         }
 
         float resCd = _sim.GetReserveCooldown(_playerSide);
@@ -216,7 +151,7 @@ public partial class BattleScreen
             btn.Visible = true;
             btn.Disabled = resCd > 0f;
             var def = UnitRoster.Get(entry.UnitId);
-            btn.Text = resCd > 0f ? $"{def.Name} ({resCd:0}s)" : $"+ {def.Name} ({entry.ModelCount})";
+            btn.Text = resCd > 0f ? $"{def.Name}, in {resCd:0} s" : $"{def.Name}, {entry.ModelCount} men";
         }
 
         _minimap.QueueRedraw();
@@ -226,17 +161,9 @@ public partial class BattleScreen
     {
         var sq = _sim.GetSquad(squadId);
         if (sq is null) return "";
-        string cov = sq.CurrentCover switch
-        {
-            CoverState.Pillbox => "In Pillbox (safe from all sides; only heavy guns can break it)",
-            CoverState.BreachedPillbox => "In a breached Pillbox (little better than a trench, and close to collapse)",
-            CoverState.Trench => "In Trench (-70% artillery dmg, -50% suppression)",
-            CoverState.Crater => "Crater Cover (-50% artillery dmg, -35% suppression)",
-            _ when sq.IsByWalls && !sq.IsInWoods => $"By Walls (-{(1f - _sim.Rules.WoodsRifleDamageMult) * 100f:0}% rifle dmg while they stand)",
-            _ when sq.IsInWoods => $"In Woods (-{(1f - _sim.Rules.WoodsRifleDamageMult) * 100f:0}% rifle dmg while the trees stand)",
-            _ => "Open Ground (100% artillery exposure)",
-        };
-        return $"{sq.Def.Name} [{sq.Stance}] — {sq.AliveModels}/{sq.Def.ModelCount} men. {cov}.";
+        string cover = SquadText.Protection(sq, _sim.Rules);
+        string nerve = sq.Def.IsUnbreakable ? "Never breaks." : $"Morale {sq.Morale:0} of {sq.Def.Morale:0} (blue bar), under fire {sq.Suppression:0}% (orange bar).";
+        return $"{sq.Def.Name}, {SquadText.Stance(sq.Stance)}: {SquadText.Men(sq)} left. {SquadText.Status(sq)}{(cover.Length > 0 ? $", {cover}" : "")}. {nerve}";
     }
 
     private string DescribeArtilleryTip(string batteryId)
@@ -244,7 +171,7 @@ public partial class BattleScreen
         var sq = _sim.GetSquad(batteryId);
         if (sq is null) return "";
         var spec = ArtillerySystem.SpecFor(sq.Def);
-        string ord = _sim.Artillery.GetLoadedOrdnance(batteryId) == ArtilleryOrdnance.Smoke ? "Smoke" : "Explosive (HE)";
-        return $"{spec.BatteryClass} [{ord}] — Range {spec.MinRange:0}–{spec.MaxRange:0}m. L-Click to aim, R-Click to switch HE/Smoke. Repeat salvos on one spot to zero in.";
+        string ord = _sim.Artillery.GetLoadedOrdnance(batteryId) == ArtilleryOrdnance.Smoke ? "smoke" : "explosive";
+        return $"{spec.BatteryClass}, loaded with {ord} shells. Fires {spec.MinRange:0} to {spec.MaxRange:0} metres and uses {spec.MunitionsPerSalvo} shells a salvo. Click to aim, right-click to change shells. Salvos on the same spot grow more accurate.";
     }
 }

@@ -107,7 +107,7 @@ public partial class BattleScreen
         if (sq is null || !sq.IsCombatEffective) return;
         _ordnanceTargetBatteryId = batteryId;
         var ord = _sim.Artillery.GetLoadedOrdnance(batteryId);
-        _ordnanceTitle.Text = $"{sq.Def.Name} ({(ord == ArtilleryOrdnance.Smoke ? "Smoke" : "HE")})";
+        _ordnanceTitle.Text = $"{sq.Def.Name}, loaded with {(ord == ArtilleryOrdnance.Smoke ? "smoke" : "explosives")}";
         _ordnancePicker.ResetSize();
         var vp = GetViewport().GetVisibleRect().Size;
         float x = Math.Clamp(screenPos.X + 8f, 8f, MathF.Max(8f, vp.X - _ordnancePicker.Size.X - 8f));

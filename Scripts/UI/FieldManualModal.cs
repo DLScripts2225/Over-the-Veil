@@ -85,22 +85,22 @@ public partial class FieldManualModal : Control
                 "• Start Paused: Every trench battle begins in Tactical Pause. Issue move, garrison, assault, and mortar orders freely — ground lines and markers preview all queued plans. Press SPACE or click PLAY to begin.\n" +
                 "• Stances: Hold Fire, Dug-In (defensive cover), Charge, Fall Back, and Over the Top! (vaults parapets to assault forward)."),
             ("Frontline Mortars & Smoke Vision",
-                "• Frontline Mortars (Infantry Squads): Press Q for Explosive Mortar (HE — AoE damage + heavy suppression) or E for Smoke Mortar (dense billowing smoke cloud).\n" +
-                "• Smoke Cover Rules: Defenders shooting through smoke suffer ~80% accuracy/DPS loss and broken long-range targeting, while advancing attackers retain strong effectiveness against known trench positions."),
+                "• Frontline Mortars (Infantry Squads): Press Q for Explosive Mortar (hurts and pins everyone near the blast) or E for Smoke Mortar (dense billowing smoke cloud).\n" +
+                "• Smoke Cover Rules: Defenders shooting through smoke suffer ~80% loss of fire and broken long-range targeting, while advancing attackers retain strong effectiveness against known trench positions."),
             ("Heavy Artillery Batteries",
-                "• Batteries: Light Field Gun (10M/salvo), Trench Mortar (14M, can breach trenches), Heavy Howitzer (22M, can breach trenches).\n" +
+                "• Batteries: Light Field Gun (10 shells a salvo), Trench Mortar (14 shells, can breach trenches), Heavy Howitzer (22 shells, can breach trenches).\n" +
                 "• Point Fire: Left-click target. Creeping Barrage / Smoke Barrage: Left-click and drag a barrage corridor. Right-Click or Esc cancels.")
         }),
         ("5. The Veil & Spells", new[]
         {
             ("Aether & Supernatural Units",
-                "• Aether Pool (Battle): Starts at 25/100, regenerates +2.2/sec passively, and harvests +1.4 Aether per fallen model (+25% bonus with Mass Conscription).\n" +
+                "• Aether Pool (Battle): Starts at 25 of 100, regenerates +2.2/sec passively, and harvests +1.4 Aether per fallen model (+25% bonus with Mass Conscription).\n" +
                 "• Veil Regiments: Templars of the Marne (warded shock), Mistwalkers (concealed skirmish), Iron Hex Sappenpanzer (armored assault), Prague Golem (heavy siege), Mud-Dead (attrition-resistant)."),
             ("Faction Veil Spells (8 Total)",
-                "• France: Aegis Sigil (25 Ae — shields allies, +50% dmg reduction) | Solar Flare (20 Ae — blinds & suppresses enemies).\n" +
-                "• Britain: Spectral Mist (22 Ae — conceals advancing allies) | Arc Tempest (30 Ae — chain lightning AP burst).\n" +
-                "• Germany: Viridian Barrage (28 Ae — corrosive green-fire hazard) | Iron Hex Surge (24 Ae — runic armor + suppression immunity).\n" +
-                "• Austria-Hungary: Raise the Mud-Dead (30 Ae — replenishes fallen models) | Dread Toll (22 Ae — drains enemy morale).\n" +
+                "• France: Aegis Sigil (25 Aether, shields allies, half the harm) | Solar Flare (20 Aether, blinds & suppresses enemies).\n" +
+                "• Britain: Spectral Mist (22 Aether, conceals advancing allies) | Arc Tempest (30 Aether, chain lightning that pierces armour).\n" +
+                "• Germany: Viridian Barrage (28 Aether, corrosive green-fire hazard) | Iron Hex Surge (24 Aether, runic armor + suppression immunity).\n" +
+                "• Austria-Hungary: Raise the Mud-Dead (30 Aether, replenishes fallen models) | Dread Toll (22 Aether, drains enemy morale).\n" +
                 "• Casting: Click a spell button, then Left-Click the target area (Right-Click or Esc cancels).")
         }),
     };

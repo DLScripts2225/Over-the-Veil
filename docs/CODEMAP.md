@@ -17,7 +17,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Campaign movement | Campaign/FreeRoamNav, FreeRoamStepper | Campaign/CampaignArmyController |
 | Map geography | Campaign/**EuropeMapData** | Campaign/**EuropeTerrainBuilder**, **CampaignView**, Campaign*Builder, CampaignCityClusters, MapRelief (drawn heights), MapModels, ArmyMarker, ArmyHeavyPiece, ArmyPlate (sign over an army), MapLabels, MapTerritory (owners and front, painted for the ground shader), MapReachOverlay (movement area, enemy reach), NationalFlags |
 | Campaign ↔ battle handoff | Core/BattleHandoff | App/SceneRouter |
-| Battle rules | Battle/BattleSim (state, tick) + BattleSim.*.cs parts below, BattleModels | Battle/BattleScreen + BattleScreen.*.cs parts below, UnitController |
+| Battle rules | Battle/BattleSim (state, tick) + BattleSim.*.cs parts below, BattleModels, SquadText (a squad's state in words) | Battle/BattleScreen + BattleScreen.*.cs parts below, BattleUnitCard, UnitController |
 | Battle AI | Battle/**AiSquadDirector** (sector assignments), **BattleAi** (targets, artillery, spells) | |
 | Artillery | Battle/**ArtillerySystem**, ArtilleryDispersion (accuracy by war year) | Battle/**ArtilleryController** |
 | Routes and spacing | Battle/BattlePathfinder, RouteBarriers, SquadMarch, SquadSlotPlanner, SquadSpacing, SectorSpots | |
@@ -28,10 +28,10 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Battlefield | Battle/BattlefieldLayout, BattleTrees + BattleSim.Trees (woods cover, felling), BattleSim.Wire (cuttable wire), StructurePlacer + BattleSim.Structures (pillboxes and buildings: garrison, damage, collapse), PillboxInterior, TrenchLines, TrenchCrossings, TerrainField, TerrainMovement | Battle/BattlefieldGenerator, WireView, TerrainMeshBuilder, TrenchBuilder, TrenchKit, TrenchWreckage (damage shown from trench Integrity), WreckPose, TreeView, ScatterBuilder, StructureView + StructureModels, BlastVfx (shell bursts, dust) on PuffPool, App/StructureModelImporter, Assets/Shaders/masonry.gdshader, Tools/AssetPipeline/structures (Blender), GroundTiles, App/GroundTileImporter, shaders/passchendaele_mud_water.gdshader (all ground), Tools/AssetPipeline/ground (Blender), BattleAtmosphere |
 | Combat effects | | Battle/**CombatVfx**, CombatLightPool, BattleParticles, DynamicCraterPool |
 | Magic | Magic/AetherPool, SpellBook (casting is in Battle/BattleSim.MortarsAndSpells) | Magic/SpellVfx (reticle, active spells), SpellEffect, SpellLook (colours, light), SpellPuffs, SpellShapes, Assets/Shaders/spell_ground + spell_glow.gdshader |
-| UI, menus | | UI/WarRoomTheme, UiKit, IconFactory, MainMenu, GameOverlayModals, FieldManualModal, UnitBadgeOverlay |
+| UI, menus | | UI/WarRoomTheme, UiKit, IconFactory, MainMenu, GameOverlayModals, FieldManualModal, UnitBadgeOverlay, UiParts |
 | Audio | Audio/AudioSettings | Audio/AudioManager, ProceduralAudioFactory |
 | Balance playtests | Battle/Playtest/PlaytestRunner, ArmyPresets, PlaytestCommander | Battle/Playtest/PlaytestScreen |
-| Trailer, capture | App/FrontAdvancePlan, SectorAssaultPlan | App/TrailerShotRunner, TrailerBattleShots, TrailerCamera, TrailerConquestShot, TrailerCampaignUiShot, VerifyShotsRunner, MotionProbe, PortraitStudio (`--bake-portraits`: unit portraits from the models) |
+| Trailer, capture | App/FrontAdvancePlan, SectorAssaultPlan | App/TrailerShotRunner, TrailerBattleShots, TrailerCamera, TrailerConquestShot, TrailerCampaignUiShot, TrailerBattleUiShot, VerifyShotsRunner, MotionProbe, PortraitStudio (`--bake-portraits`: unit portraits from the models) |
 
 ## Grep anchors in the big files
 - BattleSim is one partial class in small files; open only the part you need:

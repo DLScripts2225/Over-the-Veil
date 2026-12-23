@@ -43,8 +43,8 @@ public partial class BattleScreen : Node3D
     private readonly List<RegimentView> _views = new();
     private readonly Dictionary<string, RegimentView> _viewsById = new();
     private readonly Dictionary<string, Button> _spellButtons = new();
-    private readonly Dictionary<string, Button> _unitCards = new();
-    private readonly Dictionary<string, Button> _artilleryCards = new();
+    private readonly Dictionary<string, BattleUnitCard> _unitCards = new();
+    private readonly Dictionary<string, BattleUnitCard> _artilleryCards = new();
     private readonly Dictionary<string, Button> _reserveButtons = new();
     private GridContainer _cardsGrid = null!;
     private UiKit.HoverTooltipCard _hoverCard = null!;
@@ -70,7 +70,7 @@ public partial class BattleScreen : Node3D
     private Label _roleBadge = null!;
     private Label _timerLabel = null!;
     private Label _momentumLabel = null!;
-    private ProgressBar _momentumBar = null!;
+    private MeterBar _momentumBar = null!;
     private PanelContainer _refundToast = null!;
     private Label _refundToastLabel = null!;
     private float _refundToastTimer;
@@ -229,7 +229,7 @@ public partial class BattleScreen : Node3D
 
         if (sq.Side == _playerSide && !_unitCards.ContainsKey(sq.Id))
         {
-            var card = MakeUnitCardButton(sq);
+            var card = MakeUnitCard(sq);
             _cardsGrid.AddChild(card);
             _unitCards[sq.Id] = card;
         }
@@ -346,10 +346,10 @@ public partial class BattleScreen : Node3D
             int defAlive = outcome.DefenderSurvivingModels.Sum();
             int atkStart = _sim.Setup.AttackerRegiments.Sum(r => r.ModelCount);
             int defStart = _sim.Setup.DefenderRegiments.Sum(r => r.ModelCount);
-            string resultWord = _sim.Winner == _playerSide ? "Victory!" : "Defeat!";
-            _endTitle.Text = $"{resultWord} ({outcome.WinReason})\n" +
-                $"Attacker: {atkAlive}/{atkStart} men • {outcome.AttackerMunitionsRemaining} Mun  |  " +
-                $"Defender: {defAlive}/{defStart} men • {outcome.DefenderMunitionsRemaining} Mun";
+            string resultWord = _sim.Winner == _playerSide ? "Victory:" : "Defeat:";
+            _endTitle.Text = $"{resultWord} {outcome.WinReason}\n" +
+                $"Attackers: {atkAlive} of {atkStart} men left, {outcome.AttackerMunitionsRemaining} shells\n" +
+                $"Defenders: {defAlive} of {defStart} men left, {outcome.DefenderMunitionsRemaining} shells";
             _endModal.Visible = true;
         }
     }
