@@ -1,0 +1,518 @@
+/* Over the Veil — StarJack Interactive Brand System */
+:root {
+  --otv-canvas: #0B111E;
+  --otv-surface: #111827;
+  --otv-card: #161F30;
+  --otv-sidebar: #0F172A;
+  --otv-gold: #D4AF37;
+  --otv-cyan: #38BDF8;
+  --otv-smoke: #64748B;
+  --otv-parchment: #E5E1D8;
+  --otv-muted: #94A3B8;
+
+  /* Faction Accents */
+  --faction-france: #D4AF37;
+  --faction-britain: #38BDF8;
+  --faction-germany: #10B981;
+  --faction-austria: #A78BFA;
+
+  /* Docsify overrides */
+  --base-background-color: var(--otv-canvas);
+  --sidebar-background: var(--otv-sidebar);
+  --sidebar-border-color: rgba(100, 116, 139, 0.2);
+  --sidebar-nav-link-color: #CBD5E1;
+  --sidebar-nav-link-color--hover: var(--otv-cyan);
+  --sidebar-nav-link-color--active: var(--otv-gold);
+  --theme-color: var(--otv-gold);
+  --link-color: var(--otv-cyan);
+  --base-color: var(--otv-parchment);
+  --base-font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --base-line-height: 1.65;
+  --heading-font-family: 'Barlow Condensed', sans-serif;
+  --heading-color: #F8F4EC;
+  --code-inline-background: #1A2438;
+  --code-theme-background: #111827;
+}
+
+body {
+  background-color: var(--otv-canvas);
+  color: var(--otv-parchment);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height: 1.65;
+}
+
+.markdown-section {
+  max-width: 1020px;
+  padding-bottom: 4rem;
+}
+
+.markdown-section h1,
+.markdown-section h2,
+.markdown-section h3 {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #F8F4EC;
+}
+
+.markdown-section h1 { font-size: 2.6rem; }
+.markdown-section h2 {
+  font-size: 1.8rem;
+  border-bottom: 1px solid rgba(100, 116, 139, 0.25);
+  padding-bottom: 0.35rem;
+}
+
+.markdown-section img {
+  border-radius: 8px;
+  border: 1px solid rgba(100, 116, 139, 0.28);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+}
+
+/* Sidebar & Logo Lockup */
+.sidebar {
+  background: var(--otv-sidebar);
+  border-right: 1px solid rgba(100, 116, 139, 0.2);
+}
+
+.app-name-link {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 1.45rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--otv-parchment) !important;
+}
+
+.otv-sidebar-logo {
+  max-width: 120px;
+  width: 72px;
+  height: auto;
+  display: block;
+  margin: 0 auto 0.25rem;
+  border-radius: 50%;
+  border: 1px solid rgba(212, 175, 55, 0.5) !important;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.16) !important;
+}
+
+.sidebar .search input {
+  background: var(--otv-surface);
+  border: 1px solid rgba(100, 116, 139, 0.3);
+  border-radius: 6px;
+  color: var(--otv-parchment);
+}
+
+.sidebar-nav li > a:hover {
+  color: var(--otv-cyan);
+}
+
+.sidebar-nav li.active > a {
+  color: var(--otv-gold);
+  border-right: 2px solid var(--otv-gold);
+}
+
+/* Hero Section */
+.otv-hero {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.6);
+  margin: 0.5rem 0 2.25rem;
+  background: var(--otv-surface);
+}
+
+.otv-hero img {
+  width: 100%;
+  display: block;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.otv-hero-body {
+  padding: 1.75rem 2rem 2rem;
+  background: linear-gradient(180deg, rgba(11, 17, 30, 0.88), var(--otv-surface));
+  text-align: center;
+}
+
+.otv-studio-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  padding: 0.28rem 0.8rem;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  color: #BAE6FD;
+  margin-bottom: 0.75rem;
+}
+
+.otv-studio-badge img {
+  width: 18px !important;
+  height: 18px !important;
+  border-radius: 50% !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.otv-hero-body h1 {
+  margin: 0 0 0.5rem;
+  font-size: 3rem;
+  color: #F8F4EC;
+  text-shadow: 0 2px 18px rgba(212, 175, 55, 0.25);
+}
+
+.otv-hero-body p {
+  max-width: 680px;
+  margin: 0 auto 1.35rem;
+  color: #D6D1C6;
+  font-size: 1.06rem;
+}
+
+.otv-actions {
+  display: flex;
+  gap: 0.85rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.otv-btn {
+  display: inline-block;
+  padding: 0.65rem 1.4rem;
+  border-radius: 8px;
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  font-size: 0.94rem;
+  text-decoration: none !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.otv-btn-primary {
+  background: var(--otv-gold);
+  color: #0B111E !important;
+  box-shadow: 0 4px 16px rgba(212, 175, 55, 0.32);
+}
+
+.otv-btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 22px rgba(212, 175, 55, 0.48);
+}
+
+.otv-btn-secondary {
+  background: rgba(22, 31, 48, 0.85);
+  color: var(--otv-parchment) !important;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+}
+
+.otv-btn-secondary:hover {
+  transform: translateY(-2px);
+  border-color: var(--otv-cyan);
+  box-shadow: 0 4px 14px rgba(56, 189, 248, 0.2);
+}
+
+/* Grids & Cards */
+.otv-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1.25rem;
+  margin: 1.25rem 0 2rem;
+}
+
+.otv-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 1.25rem;
+  margin: 1.25rem 0 2rem;
+}
+
+.otv-card {
+  background: var(--otv-card);
+  border: 1px solid rgba(100, 116, 139, 0.25);
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.otv-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(212, 175, 55, 0.65);
+}
+
+.otv-card img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.otv-card-body {
+  padding: 1rem 1.15rem 1.15rem;
+}
+
+.otv-card-body h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.3rem;
+}
+
+.otv-card-body p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #CBD5E1;
+}
+
+/* Crest Headers */
+.otv-alliance-header {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin: 1.75rem 0 0.85rem;
+}
+
+.otv-alliance-header img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.otv-alliance-header h2 {
+  margin: 0 !important;
+  border: none !important;
+  padding: 0 !important;
+}
+
+/* Modern Unit Cards */
+.otv-unit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 1.25rem;
+  margin: 1rem 0 2rem;
+}
+
+.otv-unit-card {
+  background: var(--otv-card);
+  border: 1px solid rgba(100, 116, 139, 0.25);
+  border-top: 3px solid var(--otv-gold);
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.otv-unit-card:hover {
+  transform: translateY(-3px);
+}
+
+.otv-unit-card.france { border-top-color: var(--faction-france); }
+.otv-unit-card.britain { border-top-color: var(--faction-britain); }
+.otv-unit-card.germany { border-top-color: var(--faction-germany); }
+.otv-unit-card.austria { border-top-color: var(--faction-austria); }
+
+.otv-unit-card.aether-unit {
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.22), 0 8px 24px rgba(56, 189, 248, 0.08);
+}
+
+.otv-unit-card img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: radial-gradient(circle at center, #1E293B 0%, #0B111E 100%);
+}
+
+.otv-unit-body {
+  padding: 0.9rem 1rem 1.05rem;
+}
+
+.otv-unit-body h4 {
+  margin: 0;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 1.25rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #F8F4EC;
+}
+
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+
+.badge,
+.otv-badge {
+  display: inline-block;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.7rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+}
+
+.otv-badge-hist {
+  background: rgba(100, 116, 139, 0.2);
+  color: #E2E8F0;
+  border: 1px solid rgba(100, 116, 139, 0.4);
+}
+
+.otv-badge-aether {
+  background: rgba(56, 189, 248, 0.14);
+  color: #7DD3FC;
+  border: 1px solid rgba(56, 189, 248, 0.48);
+}
+
+.otv-unit-body p {
+  margin: 0.45rem 0 0;
+  font-size: 0.88rem;
+  color: #CBD5E1;
+  line-height: 1.5;
+}
+
+/* Spell Cards */
+.otv-spell-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.1rem;
+  margin: 1rem 0 2rem;
+}
+
+.otv-spell-card {
+  background: linear-gradient(160deg, #161F30 0%, #0F172A 100%);
+  border: 1px solid rgba(100, 116, 139, 0.28);
+  border-radius: 10px;
+  padding: 1.05rem 1.2rem;
+}
+
+.otv-spell-card.france { border-color: rgba(212, 175, 55, 0.42); box-shadow: inset 0 0 24px rgba(212, 175, 55, 0.09); }
+.otv-spell-card.britain { border-color: rgba(56, 189, 248, 0.42); box-shadow: inset 0 0 24px rgba(56, 189, 248, 0.09); }
+.otv-spell-card.germany { border-color: rgba(16, 185, 129, 0.42); box-shadow: inset 0 0 24px rgba(16, 185, 129, 0.09); }
+.otv-spell-card.austria { border-color: rgba(167, 139, 250, 0.42); box-shadow: inset 0 0 24px rgba(167, 139, 250, 0.1); }
+
+.otv-tag {
+  display: inline-block;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  background: rgba(100, 116, 139, 0.2);
+  color: #CBD5E1;
+  margin-bottom: 0.4rem;
+}
+
+.otv-spell-card h4 {
+  margin: 0.2rem 0 0.4rem;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 1.35rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #F8F4EC;
+}
+
+.otv-spell-card p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #CBD5E1;
+}
+
+/* Battlefield Tips */
+.otv-tips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+  margin: 0.85rem 0 2.25rem;
+}
+
+.otv-tip {
+  background: var(--otv-card);
+  border: 1px solid rgba(100, 116, 139, 0.25);
+  border-left: 3px solid var(--otv-gold);
+  border-radius: 8px;
+  padding: 0.85rem 1.05rem;
+  font-size: 0.9rem;
+  color: #E2E8F0;
+}
+
+.otv-tip.defender { border-left-color: var(--otv-cyan); }
+
+.otv-caption {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.8rem;
+  color: var(--otv-muted);
+  text-align: center;
+  margin-top: -0.35rem;
+  margin-bottom: 1.5rem;
+}
+
+.mermaid {
+  background: var(--otv-surface);
+  border: 1px solid rgba(100, 116, 139, 0.25);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 1rem 0;
+  text-align: center;
+}
+
+/* Footer */
+.otv-footer {
+  margin-top: 3.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgba(100, 116, 139, 0.25);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.9rem;
+  font-size: 0.84rem;
+  color: var(--otv-muted);
+}
+
+.otv-footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.otv-footer-brand img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  box-shadow: none !important;
+}
+
+.otv-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.1rem;
+}
+
+.otv-footer-links a {
+  color: #CBD5E1;
+  text-decoration: none;
+}
+
+.otv-footer-links a:hover {
+  color: var(--otv-gold);
+}

@@ -5,7 +5,7 @@ Four great powers clash across the Western Front — each uniting historical 191
 ---
 
 <div class="otv-alliance-header">
-  <img src="./assets/factions/crest_entente.png" alt="Entente Crest">
+  <img src="./web/factions/crest_entente.png" alt="Entente Crest">
   <h2>The Entente — France &amp; Britain</h2>
 </div>
 
@@ -13,7 +13,7 @@ Four great powers clash across the Western Front — each uniting historical 191
 
 <div class="otv-unit-grid">
   <div class="otv-unit-card france">
-    <img src="./assets/units/portrait_fr_poilu.png" alt="Poilu Line Infantry">
+    <img src="./web/units/portrait_fr_poilu.png" alt="Poilu Line Infantry">
     <div class="otv-unit-body">
       <h4>Poilu Line Infantry</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-hist">Historical</span><span class="otv-badge otv-badge-hist">Line Infantry</span></div></div>
@@ -21,7 +21,7 @@ Four great powers clash across the Western Front — each uniting historical 191
     </div>
   </div>
   <div class="otv-unit-card france">
-    <img src="./assets/units/portrait_fr_chasseurs.png" alt="Chasseurs Alpins">
+    <img src="./web/units/portrait_fr_chasseurs.png" alt="Chasseurs Alpins">
     <div class="otv-unit-body">
       <h4>Chasseurs Alpins</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-hist">Historical</span><span class="otv-badge otv-badge-hist">Skirmisher</span></div></div>
@@ -29,7 +29,7 @@ Four great powers clash across the Western Front — each uniting historical 191
     </div>
   </div>
   <div class="otv-unit-card france">
-    <img src="./assets/units/portrait_fr_canon75.png" alt="Canon de 75mm">
+    <img src="./web/units/portrait_fr_canon75.png" alt="Canon de 75mm">
     <div class="otv-unit-body">
       <h4>Canon de 75mm</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-hist">Historical</span><span class="otv-badge otv-badge-hist">Artillery</span></div></div>
@@ -37,7 +37,7 @@ Four great powers clash across the Western Front — each uniting historical 191
     </div>
   </div>
   <div class="otv-unit-card france">
-    <img src="./assets/units/portrait_fr_templars.png" alt="Templars of the Marne">
+    <img src="./web/units/portrait_fr_templars.png" alt="Templars of the Marne">
     <div class="otv-unit-body">
       <h4>Templars of the Marne</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-aether">Aether Elite</span><span class="otv-badge otv-badge-hist">Armor</span></div></div>
@@ -45,7 +45,7 @@ Four great powers clash across the Western Front — each uniting historical 191
     </div>
   </div>
   <div class="otv-unit-card france">
-    <img src="./assets/units/portrait_fr_cuirassiers.png" alt="Radiant Cuirassiers">
+    <img src="./web/units/portrait_fr_cuirassiers.png" alt="Radiant Cuirassiers">
     <div class="otv-unit-body">
       <h4>Radiant Cuirassiers</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-aether">Aether</span><span class="otv-badge otv-badge-hist">Cavalry</span></div></div>
@@ -73,7 +73,7 @@ Four great powers clash across the Western Front — each uniting historical 191
 
 <div class="otv-unit-grid">
   <div class="otv-unit-card britain">
-    <img src="./assets/units/portrait_gb_tommy.png" alt="Tommy Riflemen">
+    <img src="./web/units/portrait_gb_tommy.png" alt="Tommy Riflemen">
     <div class="otv-unit-body">
       <h4>Tommy Riflemen</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-hist">Historical</span><span class="otv-badge otv-badge-hist">Line Infantry</span></div></div>
@@ -81,7 +81,7 @@ Four great powers clash across the Western Front — each uniting historical 191
     </div>
   </div>
   <div class="otv-unit-card britain">
-    <img src="./assets/units/portrait_gb_vickers.png" alt="Vickers MG Team">
+    <img src="./web/units/portrait_gb_vickers.png" alt="Vickers MG Team">
     <div class="otv-unit-body">
       <h4>Vickers MG Team</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-hist">Historical</span><span class="otv-badge otv-badge-hist">Support</span></div></div>
@@ -89,7 +89,7 @@ Four great powers clash across the Western Front — each uniting historical 191
     </div>
   </div>
   <div class="otv-unit-card britain">
-    <img src="./assets/units/portrait_gb_markiv.png" alt="Mark IV Landship">
+    <img src="./web/units/portrait_gb_markiv.png" alt="Mark IV Landship">
     <div class="otv-unit-body">
       <h4>Mark IV Landship</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-hist">Historical</span><span class="otv-badge otv-badge-hist">Heavy Armor</span></div></div>
@@ -97,7 +97,7 @@ Four great powers clash across the Western Front — each uniting historical 191
     </div>
   </div>
   <div class="otv-unit-card britain">
-    <img src="./assets/units/portrait_gb_mistwalkers.png" alt="Mist-Walkers">
+    <img src="./web/units/portrait_gb_mistwalkers.png" alt="Mist-Walkers">
     <div class="otv-unit-body">
       <h4>Mist-Walkers</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-aether">Aether</span><span class="otv-badge otv-badge-hist">Assault</span></div></div>
@@ -105,7 +105,7 @@ Four great powers clash across the Western Front — each uniting historical 191
     </div>
   </div>
   <div class="otv-unit-card britain">
-    <img src="./assets/units/portrait_gb_sappers.png" alt="Tempest Sappers">
+    <img src="./web/units/portrait_gb_sappers.png" alt="Tempest Sappers">
     <div class="otv-unit-body">
       <h4>Tempest Sappers</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-aether">Aether Elite</span><span class="otv-badge otv-badge-hist">Engineers</span></div></div>
@@ -130,7 +130,7 @@ Four great powers clash across the Western Front — each uniting historical 191
 ---
 
 <div class="otv-alliance-header">
-  <img src="./assets/factions/crest_central.png" alt="Central Powers Crest">
+  <img src="./web/factions/crest_central.png" alt="Central Powers Crest">
   <h2>The Central Powers — Germany &amp; Austria-Hungary</h2>
 </div>
 
@@ -138,7 +138,7 @@ Four great powers clash across the Western Front — each uniting historical 191
 
 <div class="otv-unit-grid">
   <div class="otv-unit-card germany">
-    <img src="./assets/units/portrait_de_infanterie.png" alt="Infanterie Regiment">
+    <img src="./web/units/portrait_de_infanterie.png" alt="Infanterie Regiment">
     <div class="otv-unit-body">
       <h4>Infanterie Regiment</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-hist">Historical</span><span class="otv-badge otv-badge-hist">Line Infantry</span></div></div>
@@ -146,7 +146,7 @@ Four great powers clash across the Western Front — each uniting historical 191
     </div>
   </div>
   <div class="otv-unit-card germany">
-    <img src="./assets/units/portrait_de_sturm.png" alt="Sturmtruppen">
+    <img src="./web/units/portrait_de_sturm.png" alt="Sturmtruppen">
     <div class="otv-unit-body">
       <h4>Sturmtruppen</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-hist">Historical</span><span class="otv-badge otv-badge-hist">Shock Assault</span></div></div>
@@ -154,7 +154,7 @@ Four great powers clash across the Western Front — each uniting historical 191
     </div>
   </div>
   <div class="otv-unit-card germany">
-    <img src="./assets/units/portrait_de_minenwerfer.png" alt="Minenwerfer Crew">
+    <img src="./web/units/portrait_de_minenwerfer.png" alt="Minenwerfer Crew">
     <div class="otv-unit-body">
       <h4>Minenwerfer Crew</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-hist">Historical</span><span class="otv-badge otv-badge-hist">Artillery</span></div></div>
@@ -162,7 +162,7 @@ Four great powers clash across the Western Front — each uniting historical 191
     </div>
   </div>
   <div class="otv-unit-card germany">
-    <img src="./assets/units/portrait_de_ironhex.png" alt="Iron Hex Squads">
+    <img src="./web/units/portrait_de_ironhex.png" alt="Iron Hex Squads">
     <div class="otv-unit-body">
       <h4>Iron Hex Squads</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-aether">Aether Elite</span><span class="otv-badge otv-badge-hist">Armor</span></div></div>
@@ -170,7 +170,7 @@ Four great powers clash across the Western Front — each uniting historical 191
     </div>
   </div>
   <div class="otv-unit-card germany">
-    <img src="./assets/units/portrait_de_alchemists.png" alt="Blight Alchemists">
+    <img src="./web/units/portrait_de_alchemists.png" alt="Blight Alchemists">
     <div class="otv-unit-body">
       <h4>Blight Alchemists</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-aether">Aether</span><span class="otv-badge otv-badge-hist">Specialist</span></div></div>
@@ -198,7 +198,7 @@ Four great powers clash across the Western Front — each uniting historical 191
 
 <div class="otv-unit-grid">
   <div class="otv-unit-card austria">
-    <img src="./assets/units/portrait_ah_landwehr.png" alt="k.u.k. Landwehr">
+    <img src="./web/units/portrait_ah_landwehr.png" alt="k.u.k. Landwehr">
     <div class="otv-unit-body">
       <h4>k.u.k. Landwehr</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-hist">Historical</span><span class="otv-badge otv-badge-hist">Conscripts</span></div></div>
@@ -206,7 +206,7 @@ Four great powers clash across the Western Front — each uniting historical 191
     </div>
   </div>
   <div class="otv-unit-card austria">
-    <img src="./assets/units/portrait_ah_bosniaks.png" alt="Bosniak Assault Bn.">
+    <img src="./web/units/portrait_ah_bosniaks.png" alt="Bosniak Assault Bn.">
     <div class="otv-unit-body">
       <h4>Bosniak Assault Bn.</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-hist">Historical</span><span class="otv-badge otv-badge-hist">Assault</span></div></div>
@@ -214,7 +214,7 @@ Four great powers clash across the Western Front — each uniting historical 191
     </div>
   </div>
   <div class="otv-unit-card austria">
-    <img src="./assets/units/portrait_ah_skoda.png" alt="Skoda 305mm Mortar">
+    <img src="./web/units/portrait_ah_skoda.png" alt="Skoda 305mm Mortar">
     <div class="otv-unit-body">
       <h4>Skoda 305mm Mortar</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-hist">Historical</span><span class="otv-badge otv-badge-hist">Siege Artillery</span></div></div>
@@ -222,7 +222,7 @@ Four great powers clash across the Western Front — each uniting historical 191
     </div>
   </div>
   <div class="otv-unit-card austria">
-    <img src="./assets/units/portrait_ah_muddead.png" alt="Mud-Dead Revenants">
+    <img src="./web/units/portrait_ah_muddead.png" alt="Mud-Dead Revenants">
     <div class="otv-unit-body">
       <h4>Mud-Dead Revenants</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-aether">Aether</span><span class="otv-badge otv-badge-hist">Unbreakable</span></div></div>
@@ -230,7 +230,7 @@ Four great powers clash across the Western Front — each uniting historical 191
     </div>
   </div>
   <div class="otv-unit-card austria">
-    <img src="./assets/units/portrait_ah_golem.png" alt="Prague Golem">
+    <img src="./web/units/portrait_ah_golem.png" alt="Prague Golem">
     <div class="otv-unit-body">
       <h4>Prague Golem</h4>
       <div class="badge-row"><div class="badge-row"><span class="otv-badge otv-badge-aether">Aether Colossus</span><span class="otv-badge otv-badge-hist">Unbreakable</span></div></div>
