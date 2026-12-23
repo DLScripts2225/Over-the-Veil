@@ -26,26 +26,44 @@ public partial class GameStateNode : Node
 
     public void ResetCampaign() => Campaign = null;
 
-    public static string DefaultSavePath => ProjectSettings.GlobalizePath("user://campaign_save.json");
-    public bool HasSaveFile() => System.IO.File.Exists(DefaultSavePath);
+    /// <summary>The game is filming itself: no questions, and the player's saves are left alone.</summary>
+    public static bool IsCaptureRun { get; } = TrailerShotRunner.RequestedShot() is not null
+        || OS.GetCmdlineUserArgs().Concat(OS.GetCmdlineArgs()).Any(a => a.StartsWith("--capture-", StringComparison.Ordinal));
 
-    public void SaveCurrentCampaign()
+    public SaveSlots Saves { get; } = new(ProjectSettings.GlobalizePath("user://"));
+
+    /// <summary>False if the last autosave could not be written.</summary>
+    public bool AutosaveWorked { get; private set; } = true;
+
+    /// <summary>Saves the running campaign, if there is one that can go on. Returns false only if writing failed.</summary>
+    public bool Autosave()
     {
-        var sim = EnsureCampaign();
-        CampaignPersistence.SaveToFile(DefaultSavePath, State, sim);
+        if (IsCaptureRun || !State.CampaignActive || Campaign is null || Campaign.IsCampaignOver) return true;
+        return AutosaveWorked = SaveCampaign(SaveSlot.Auto);
     }
 
-    public bool LoadSavedCampaign()
+    public bool SaveCampaign(SaveSlot slot) => Try("save", () => Saves.Save(slot, State, EnsureCampaign()));
+
+    public bool LoadCampaign(SaveSlot slot) => Try("load", () => Campaign = Saves.Load(slot, State));
+
+    /// <summary>Drops the running campaign for a new one, which starts when the map opens. The last autosave is kept.</summary>
+    public void StartNewCampaign(Alliance player)
     {
-        if (!HasSaveFile()) return false;
+        Try("set aside", Saves.SetAutosaveAside);
+        ResetCampaign();
+        State.StartNewCampaign(player);
+    }
+
+    private static bool Try(string what, Action action)
+    {
         try
         {
-            Campaign = CampaignPersistence.LoadFromFile(DefaultSavePath, State);
+            action();
             return true;
         }
         catch (Exception ex)
         {
-            GD.PushError($"[SaveLoad] Failed to load campaign: {ex.Message}");
+            GD.PushError($"[SaveLoad] Could not {what} the campaign: {ex.Message}");
             return false;
         }
     }

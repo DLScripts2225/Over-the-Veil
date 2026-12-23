@@ -8,7 +8,7 @@ public static class CampaignPersistence
 {
     private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
 
-    public sealed record RegimentDto(string UnitId, int CurrentModels);
+    public sealed record RegimentDto(string UnitId, int CurrentModels, bool Reinforced = false);
     public sealed record BuildingDto(BuildingType Type, int Level);
     public sealed record BuildQueueDto(BuildingType Type, int TurnsRemaining);
     public sealed record RecruitQueueDto(string UnitId, int TurnsRemaining);
@@ -19,7 +19,8 @@ public static class CampaignPersistence
         List<RegimentDto> Regiments,
         ArmyFatigue Fatigue = ArmyFatigue.Fresh,
         bool IsEntrenched = false,
-        string? GarrisonedCityId = null);
+        string? GarrisonedCityId = null,
+        bool Recruited = false);
 
     public sealed record CityDto(
         string Id, CampaignFaction OwnerFaction,
@@ -82,10 +83,11 @@ public static class CampaignPersistence
             Armies: sim.Armies.Where(a => !a.IsGarrison).Select(a => new ArmyDto(
                 a.Id, a.Name, a.Owner, a.PrimaryNation, a.Faction,
                 a.SectorId, a.WorldPos.X, a.WorldPos.Z, a.FreeMp, a.CarriedMunitions,
-                a.Regiments.Select(r => new RegimentDto(r.UnitId, r.CurrentModels)).ToList(),
+                a.Regiments.Select(r => new RegimentDto(r.UnitId, r.CurrentModels, sim.WasReinforcedThisTurn(r))).ToList(),
                 a.Fatigue,
                 a.IsEntrenched,
-                a.GarrisonedCityId)).ToList());
+                a.GarrisonedCityId,
+                sim.HasRecruitedThisTurn(a))).ToList());
 
         return JsonSerializer.Serialize(dto, JsonOpts);
     }
@@ -94,8 +96,6 @@ public static class CampaignPersistence
     {
         var dto = JsonSerializer.Deserialize<CampaignSaveDto>(json, JsonOpts)
             ?? throw new InvalidDataException("Invalid campaign save JSON.");
-
-        state.RestoreBundles(dto.CampaignActive, dto.PlayerAlliance, dto.Turn, dto.EntenteBundle, dto.CentralBundle);
 
         var sim = new CampaignSim(state, seedDefaultArmies: false);
         foreach (var c in dto.Cities)
@@ -121,7 +121,8 @@ public static class CampaignPersistence
             cs.RecruitQueue.Clear();
             if (c.RecruitQueue is not null)
             {
-                foreach (var q in c.RecruitQueue)
+                // Older saves can hold the recruits of whoever owned the city before.
+                foreach (var q in c.RecruitQueue.Where(q => UnitRoster.Get(q.UnitId).Alliance == cs.OwnerAlliance))
                     cs.RecruitQueue.Add(new RecruitQueueItem(q.UnitId, Math.Max(1, q.TurnsRemaining)));
             }
         }
@@ -146,19 +147,33 @@ public static class CampaignPersistence
             army.RestoreState(a.Fatigue, a.IsEntrenched, a.GarrisonedCityId);
             army.SyncMovementFromFreeMp();
             foreach (var r in a.Regiments)
-                army.Regiments.Add(new Regiment(r.UnitId, r.CurrentModels));
+            {
+                var regiment = new Regiment(r.UnitId, r.CurrentModels);
+                army.Regiments.Add(regiment);
+                if (r.Reinforced) sim.RestoreReinforced(regiment);
+            }
+            if (a.Recruited) sim.RestoreRecruited(a.Id);
             sim.Armies.Add(army);
         }
 
         sim.RestoreMeta(dto.IsCampaignOver, dto.Winner, dto.BattlesFought, dto.BattlesWonByPlayer, dto.NextArmyNum, dto.LastLog, dto.PendingClash);
+        // Last, so that a save that cannot be read leaves the running campaign as it was.
+        state.RestoreBundles(dto.CampaignActive, dto.PlayerAlliance, dto.Turn, dto.EntenteBundle, dto.CentralBundle);
         return sim;
     }
 
+    /// <summary>Writes beside the old save and swaps the two at the end, so a crash half-way leaves the old one whole.</summary>
     public static void SaveToFile(string filePath, GameState state, CampaignSim sim)
     {
         var dir = Path.GetDirectoryName(filePath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        File.WriteAllText(filePath, ToJson(state, sim));
+        string fresh = filePath + ".tmp";
+        using (var file = File.Create(fresh))
+        {
+            file.Write(System.Text.Encoding.UTF8.GetBytes(ToJson(state, sim)));
+            file.Flush(flushToDisk: true);
+        }
+        File.Move(fresh, filePath, overwrite: true);
     }
 
     public static CampaignSim LoadFromFile(string filePath, GameState state) =>

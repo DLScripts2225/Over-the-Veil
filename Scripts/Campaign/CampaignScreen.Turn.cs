@@ -60,15 +60,4 @@ public partial class CampaignScreen
         if (_selection.SelectedArmyId is { } id && _sim.ArmyById(id) is { } army) _view.CameraController.PanTo(army.WorldPos.X, army.WorldPos.Z);
         else if (_selection.SelectedCityId is { } cityId) _view.CameraController.PanTo(EuropeMapData.GetCity(cityId).X, EuropeMapData.GetCity(cityId).Z);
     }
-
-    private void OnEndTurn()
-    {
-        if (_armyCtrl.IsAnimating)
-        {
-            _logLabel.Text = "An army is still on the march. End the turn when it has arrived, or press Esc to halt it.";
-            return;
-        }
-        _sim.EndTurn();
-        RefreshAll();
-    }
 }

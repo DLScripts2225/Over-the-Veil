@@ -150,6 +150,8 @@ Change in a side's win rate when only that spell is available and the enemy has 
 
 Effort is in focused sessions.
 
+**Done 2026-12-23:** P0.1, P0.2, P0.3, P0.6, P0.7, P1.6 and P1.7 (phase 1). One difference from the plan: leaving the campaign saves it instead of asking, and asks only if that save fails.
+
 ### P0: critical friction and broken loops
 
 **P0.1 A save made before a city assault cannot be continued** [tested]

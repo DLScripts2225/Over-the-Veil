@@ -78,8 +78,31 @@ public sealed partial class CampaignSim
         BattlesWonByPlayer = battlesWon;
         _nextArmyNum = nextArmyNum;
         LastLog = lastLog;
-        PendingClash = clash;
+        PendingClash = RestoreClash(clash);
     }
+
+    /// <summary>
+    /// Saves leave garrisons out, so a waiting assault gets its defenders back from the city. A battle that has lost one of its
+    /// sides for good is called off.
+    /// </summary>
+    private PendingClash? RestoreClash(PendingClash? clash)
+    {
+        if (clash is null || ArmyById(clash.AttackerArmyId) is not { } attacker) return null;
+        if (ArmyById(clash.DefenderArmyId) is not null) return clash;
+        var city = Provinces.Cities.FirstOrDefault(c => GarrisonId(c) == clash.DefenderArmyId);
+        if (city?.OwnerAlliance is { } owner && owner != attacker.Owner)
+        {
+            Armies.Add(BuildGarrisonArmy(city));
+            return clash;
+        }
+        ReturnToOrigin(attacker, clash);
+        return null;
+    }
+
+    internal bool HasRecruitedThisTurn(Army army) => _recruitedThisTurn.Contains(army.Id);
+    internal bool WasReinforcedThisTurn(Regiment regiment) => _reinforcedThisTurn.Contains(regiment);
+    internal void RestoreRecruited(string armyId) => _recruitedThisTurn.Add(armyId);
+    internal void RestoreReinforced(Regiment regiment) => _reinforcedThisTurn.Add(regiment);
 
     private void SeedStartingArmies()
     {
@@ -243,11 +266,13 @@ public sealed partial class CampaignSim
         return ids;
     }
 
+    private static string GarrisonId(CityState city) => $"garrison_{city.Def.Id}";
+
     internal static Army BuildGarrisonArmy(CityState city)
     {
         var alliance = city.OwnerAlliance ?? Alliance.CentralPowers;
         var nation = FactionInfo.UnitNationOf(city.OwnerFaction);
-        var garrison = new Army($"garrison_{city.Def.Id}", $"{city.Def.Name} Garrison", alliance, nation, city.Def.Id)
+        var garrison = new Army(GarrisonId(city), $"{city.Def.Name} Garrison", alliance, nation, city.Def.Id)
         {
             Faction = city.OwnerFaction,
             IsGarrison = true,
@@ -273,18 +298,21 @@ public sealed partial class CampaignSim
         if (!CanCancelPendingClash) return;
         var clash = PendingClash!;
         var atk = ArmyById(clash.AttackerArmyId);
-        if (atk is not null && clash.AttackerOrigin.HasValue)
-        {
-            atk.WorldPos = clash.AttackerOrigin.Value;
-            var nearest = EuropeMapData.NearestCity(atk.WorldPos.X, atk.WorldPos.Z);
-            atk.SectorId = nearest.Id;
-            bool snappedFriendly = atk.WorldPos.DistanceTo(new SectorPoint(nearest.X, nearest.Z)) <= CitySnapRadius
-                && Provinces.GetCity(nearest.Id).OwnerAlliance == atk.Owner;
-            atk.GarrisonedCityId = snappedFriendly ? nearest.Id : null;
-        }
+        if (atk is not null) ReturnToOrigin(atk, clash);
         Armies.RemoveAll(a => a.IsGarrison && (a.Id == clash.DefenderArmyId || a.Id == clash.AttackerArmyId));
         PendingClash = null;
         LastLog = $"{atk?.Name ?? "Attacker"} called off the attack and held position.";
+    }
+
+    private void ReturnToOrigin(Army attacker, PendingClash clash)
+    {
+        if (clash.AttackerOrigin is not { } origin) return;
+        attacker.WorldPos = origin;
+        var nearest = EuropeMapData.NearestCity(origin.X, origin.Z);
+        attacker.SectorId = nearest.Id;
+        bool snappedFriendly = origin.DistanceTo(new SectorPoint(nearest.X, nearest.Z)) <= CitySnapRadius
+            && Provinces.GetCity(nearest.Id).OwnerAlliance == attacker.Owner;
+        attacker.GarrisonedCityId = snappedFriendly ? nearest.Id : null;
     }
 
     public bool TryQueueBuilding(string cityId, BuildingType type) =>
@@ -486,8 +514,8 @@ public sealed partial class CampaignSim
             _state.AddResources(atk.Owner, 0, harvest);
             if (!def.IsGarrison) _state.AddResources(def.Owner, 0, harvest);
         }
-        FinalizeClash(atk, def, clash.SectorId, res.AttackerWon, clash.IsCityAssault);
-        string fortNews = ShellFort(clash, worksLost);
+        string orderNews = FinalizeClash(atk, def, clash.SectorId, res.AttackerWon, clash.IsCityAssault);
+        string fortNews = ShellFort(clash, worksLost) + orderNews;
         var (ourLosses, theirLosses) = atk.Owner == _state.PlayerAlliance ? (res.AttackerLosses, res.DefenderLosses) : (res.DefenderLosses, res.AttackerLosses);
         LastLog = TellOutcome(clash, atk, def, res.AttackerWon, $"We lost {ourLosses} men, they lost {theirLosses}.{fortNews}");
         return res;
@@ -510,8 +538,8 @@ public sealed partial class CampaignSim
             _state.AddResources(atk.Owner, 0, outcome.AttackerAetherHarvest);
         if (!def.IsGarrison && outcome.DefenderAetherHarvest > 0)
             _state.AddResources(def.Owner, 0, outcome.DefenderAetherHarvest);
-        FinalizeClash(atk, def, clash.SectorId, outcome.AttackerWon, clash.IsCityAssault);
-        string fortNews = ShellFort(clash, FortWorks.FromBattle(outcome.DefenderWorksDamage));
+        string orderNews = FinalizeClash(atk, def, clash.SectorId, outcome.AttackerWon, clash.IsCityAssault);
+        string fortNews = ShellFort(clash, FortWorks.FromBattle(outcome.DefenderWorksDamage)) + orderNews;
         LastLog = TellOutcome(clash, atk, def, outcome.AttackerWon, $"{outcome.WinReason}.{fortNews}");
     }
 
@@ -532,8 +560,10 @@ public sealed partial class CampaignSim
         army.Regiments.RemoveAll(r => r.IsDestroyed);
     }
 
-    private void FinalizeClash(Army atk, Army def, string cityId, bool attackerWon, bool isCityAssault)
+    /// <summary>Settles the battle, and tells what became of the orders of a city that fell.</summary>
+    private string FinalizeClash(Army atk, Army def, string cityId, bool attackerWon, bool isCityAssault)
     {
+        string orderNews = "";
         BattlesFought++;
         var winnerAlliance = attackerWon ? atk.Owner : def.Owner;
         if (winnerAlliance == _state.PlayerAlliance) BattlesWonByPlayer++;
@@ -556,6 +586,13 @@ public sealed partial class CampaignSim
                         cs.RecentConquestUnrest = 18;
                         cs.GarrisonHealthRatio = 0.50f;
                         cs.IsRepairingFort = false;
+                        if (cs.BuildQueue.Count + cs.RecruitQueue.Count > 0)
+                        {
+                            // The old owner's recruits must not turn up in the new owner's army.
+                            cs.BuildQueue.Clear();
+                            cs.RecruitQueue.Clear();
+                            orderNews = " Its unfinished orders are lost.";
+                        }
                         var prov = Provinces.GetProvince(c.ProvinceId);
                         prov.PublicOrder = Math.Max(0, prov.PublicOrder - 18);
                         prov.Edict = ProvincialEdict.None;
@@ -595,6 +632,7 @@ public sealed partial class CampaignSim
         Armies.RemoveAll(a => a.IsGarrison && (a.Id == def.Id || a.Id == atk.Id));
         PendingClash = null;
         CheckCampaignVictory();
+        return orderNews;
     }
 
     public void CheckCampaignVictory()

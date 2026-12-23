@@ -15,6 +15,11 @@ public partial class BattleScreen
         {
             if (key.Keycode == Key.Escape)
             {
+                if (_confirmModal.Visible)
+                {
+                    _confirmModal.Close();
+                    return;
+                }
                 if (_fieldManualModal.Visible)
                 {
                     _fieldManualModal.Close();

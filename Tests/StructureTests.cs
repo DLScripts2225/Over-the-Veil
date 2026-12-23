@@ -77,6 +77,25 @@ public class StructureTests
     }
 
     [Fact]
+    public void Collapse_ThatRoutsTheGarrison_StillBuriesTheSurvivors()
+    {
+        var sim = Redoubt(["fr_poilu"], ["de_infanterie"]);
+        var men = sim.Squads.First(s => s.Side == Alliance.CentralPowers);
+        var segment = PillboxOf(sim, Alliance.CentralPowers);
+        sim.IssueGarrison(men.Id, segment.Id);
+        for (int i = 0; i < 1200 && !men.IsInTrench; i++) sim.StepFixed(0.05f);
+        Assert.True(men.IsInTrench);
+
+        men.Morale = 30f;
+        sim.DamageStructure(segment.Pillbox!, 1f);
+        Assert.True(men.IsAlive);
+        Assert.False(men.IsInTrench);
+        Assert.True(men.BuriedTimer > 0f);
+        Assert.True(segment.IsDestroyed);
+        Assert.DoesNotContain(segment.Pillbox!.Def, sim.Layout.Structures);
+    }
+
+    [Fact]
     public void MenWhoCannotShoot_AreNotSentIntoAPillbox()
     {
         var sim = Redoubt(["fr_cuirassiers"], ["de_infanterie"]);

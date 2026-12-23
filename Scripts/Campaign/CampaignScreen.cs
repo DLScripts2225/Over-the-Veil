@@ -42,6 +42,8 @@ public partial class CampaignScreen : Node3D
         _pauseMenuModal.Visible ||
         _fieldManualModal.Visible ||
         _battleModal.Visible ||
+        _slotsModal.Visible ||
+        _confirmModal.Visible ||
         _endCampaignModal.Visible;
 
     public override void _Ready()
@@ -69,19 +71,7 @@ public partial class CampaignScreen : Node3D
         _minimap.SetPoliticalTexture(_view.Terrain.PoliticalTexture);
         RefreshAll();
 
-        var cmdArgs = OS.GetCmdlineUserArgs();
-        bool isCaptureRun = cmdArgs.Contains("--capture-shots")
-            || OS.GetCmdlineArgs().Contains("--capture-shots")
-            || cmdArgs.Contains("--capture-screenshots")
-            || cmdArgs.Contains("--capture-battle-video")
-            || cmdArgs.Contains("--capture-showcase-video")
-            || cmdArgs.Contains("--capture-playtest-review")
-            || cmdArgs.Contains("--capture-extended-showcase")
-            || cmdArgs.Contains("--capture-procedural-review")
-            || cmdArgs.Contains("--capture-full-game-showcase")
-            || App.TrailerShotRunner.RequestedShot() is not null;
-
-        if (!GameStateNode.Instance.State.QuickStartShown && !isCaptureRun)
+        if (!GameStateNode.Instance.State.QuickStartShown && !GameStateNode.IsCaptureRun)
         {
             GameStateNode.Instance.State.QuickStartShown = true;
             _quickStartModal.Open();
@@ -140,7 +130,9 @@ public partial class CampaignScreen : Node3D
             switch (action)
             {
                 case EscapeAction.CloseModal:
-                    if (_fieldManualModal.Visible) _fieldManualModal.Close();
+                    if (_confirmModal.Visible) _confirmModal.Close();
+                    else if (_slotsModal.Visible) _slotsModal.Close();
+                    else if (_fieldManualModal.Visible) _fieldManualModal.Close();
                     else if (_pauseMenuModal.Visible) _pauseMenuModal.Close();
                     else if (_quickStartModal.Visible) _quickStartModal.Close();
                     else if (_battleModal.Visible && _sim.CanCancelPendingClash) OnRetreatClash();
@@ -325,12 +317,6 @@ public partial class CampaignScreen : Node3D
     {
         _sim.ResolvePendingAuto();
         RefreshAll();
-    }
-
-    private void OnCommandBattle()
-    {
-        GameStateNode.Instance.State.PendingBattle = _sim.CreateBattleSetup();
-        SceneRouter.GoToBattle(this);
     }
 
     internal void RefreshAll()

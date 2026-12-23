@@ -82,7 +82,7 @@ public partial class BattleScreen
         row.AddChild(MakeBattleButton("2x", () => _sim.SetSpeed(2f), 52, 30, 12, UiIconId.Speed2x, false, "Fast battle speed"));
         row.AddChild(MakeBattleButton("", () => OpenBattleModal(() => _fieldManualModal.Open(3)), 36, 30, 12, UiIconId.Help, false, "Field Manual"));
         row.AddChild(MakeBattleButton("Menu", () => OpenBattleModal(() => _pauseMenuModal.Open()), 78, 30, 12, UiIconId.Menu, false, "Game Menu (Esc)"));
-        row.AddChild(MakeBattleButton("Retreat", () => FinishBattle(false), 86, 30, 12, UiIconId.Retreat, false, "Withdraw to Campaign"));
+        row.AddChild(MakeBattleButton("Retreat", AskToRetreat, 86, 30, 12, UiIconId.Retreat, false, "Give up the battle"));
 
         // Second top row: live control & contested status for the 3 front sectors + Command Trench
         var sectorRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -352,12 +352,11 @@ public partial class BattleScreen
         _pauseMenuModal.SetSaveVisible(false);
         _pauseMenuModal.Resumed += OnBattleModalClosed;
         _pauseMenuModal.FieldManualRequested += () => _fieldManualModal.Open(3);
-        _pauseMenuModal.MainMenuRequested += () =>
-        {
-            GameStateNode.Instance.State.PendingBattle = null;
-            GameStateNode.Instance.State.EndCampaign();
-            SceneRouter.GoToMainMenu(this);
-        };
+        _pauseMenuModal.MainMenuRequested += AskToLeave;
         hud.AddChild(_pauseMenuModal);
+
+        _confirmModal = new ConfirmModal { Name = "BattleConfirmModal" };
+        _confirmModal.Closed += OnBattleModalClosed;
+        hud.AddChild(_confirmModal);
     }
 }

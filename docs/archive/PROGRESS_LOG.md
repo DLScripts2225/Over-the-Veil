@@ -2,6 +2,7 @@
 
 Entries moved out of `docs/PROGRESS.md`. Newest first. Brief paths named here now live in `docs/archive/`.
 
+- 2026-12-22: City signs (fort, unrest, queues) and new army, city and battle panels in words and icons (`ArmyPanelHud`, `ProvincePanelHud.Cards`, `BattleWindow`, `UiParts`). Portraits of all 20 units come from the models (`--bake-portraits`). Rules unchanged. Next: CAMPAIGN_UI step 5.
 - 2026-12-22: Map shows who holds what: real 1914 flags, ground tinted blue or red by side, a front line, exact movement area and enemy reach painted on the ground, softer shadows (`MapTerritory`, `MapReachOverlay`). Rules unchanged. Next: city badges, then CAMPAIGN_UI step 4.
 - 2026-12-22: Campaign screen shows real odds, prices, edicts and what is missing (`CampaignSim.Advice`, `EdictCatalog`). Army markers grow with regiments, with a strength plate (`ArmySize`, `ArmyPlate`). Rules same, 62/58. Tests 269/269. Next: CAMPAIGN_UI step 3.
 - 2026-12-22: Shelled forts stay weaker on the campaign map (`FortWorks`): lower level, ruined city model, 10% a turn free or 50% paid repair, saved. 120 AI campaigns still end 62/58. Tests 255/255. Check: `--trailer-shot=review-campaign-ui`. Next: approve `docs/prompts/CAMPAIGN_UI.md`.

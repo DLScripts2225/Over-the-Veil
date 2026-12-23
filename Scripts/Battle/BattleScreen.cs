@@ -92,7 +92,7 @@ public partial class BattleScreen : Node3D
     private bool _pausedByModal;
 
     private bool AnyBattleModalOpen =>
-        _pauseMenuModal.Visible || _fieldManualModal.Visible || _endModal.Visible;
+        _pauseMenuModal.Visible || _fieldManualModal.Visible || _confirmModal.Visible || _endModal.Visible;
 
     public override void _Ready()
     {

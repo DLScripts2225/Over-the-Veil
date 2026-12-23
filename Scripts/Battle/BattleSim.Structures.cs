@@ -91,7 +91,7 @@ public sealed partial class BattleSim
         if (s.Stage == before) return;
 
         var segment = Trenches.Find(t => t.Pillbox == s);
-        if (segment?.OccupantSquadId is { } id && GetSquad(id) is { IsInTrench: true } men) HurtGarrison(men, s.Stage);
+        if (segment?.OccupantSquadId is { } id && GetSquad(id) is { IsInTrench: true } men) HurtGarrison(men, s);
         if (s.IsCollapsed)
         {
             Layout.RemoveStructure(s.Def);
@@ -101,15 +101,16 @@ public sealed partial class BattleSim
         StructureBroken?.Invoke(s);
     }
 
-    private void HurtGarrison(SquadState men, StructureStage stage)
+    private void HurtGarrison(SquadState men, BattleStructure pillbox)
     {
+        var stage = pillbox.Stage;
         float share = stage switch { StructureStage.Breached => 0.12f, StructureStage.Collapsed => 0.70f, _ => 0f };
         if (share <= 0f) return;
         OnModelsLost(men, men.ApplyDamage(men.TotalHp * share));
         if (men.HexSurgeTimer <= 0f) men.Suppression = Math.Min(100f, men.Suppression + share * 100f);
         if (stage != StructureStage.Collapsed || !men.IsAlive) return;
-        // Whoever is left crawls out at the back, stunned.
-        var box = PillboxOf(men)!.Def;
+        // Whoever is left crawls out at the back, stunned. The losses may have routed them, so they no longer count as garrison.
+        var box = pillbox.Def;
         men.BuriedTimer = DigOutSeconds;
         men.Position = men.PrevPosition = box.ToWorld(0f, -box.Depth * 0.5f - 0.7f);
         men.FireFlashTimer = 0f;

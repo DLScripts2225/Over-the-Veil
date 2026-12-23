@@ -1,5 +1,6 @@
 using Godot;
 using OverTheVeil.App;
+using OverTheVeil.Campaign;
 using OverTheVeil.Core;
 
 namespace OverTheVeil.UI;
@@ -10,6 +11,16 @@ namespace OverTheVeil.UI;
 /// </summary>
 public partial class MainMenu : Control
 {
+    private readonly SaveSlotsModal _slots = new() { Name = "SaveSlotsModal" };
+    private readonly ConfirmModal _confirm = new() { Name = "ConfirmModal" };
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
+        if (_confirm.Visible) _confirm.Close();
+        else _slots.Close();
+    }
+
     public override void _Ready()
     {
         Audio.AudioManager.PlayAmbient(Audio.SoundIds.AmbientWarRoom);
@@ -75,16 +86,20 @@ public partial class MainMenu : Control
         choose.AddThemeFontOverride("font", WarRoomTheme.Serif(bold: true));
         column.AddChild(choose);
 
-        if (GameStateNode.Instance.HasSaveFile())
+        var saves = GameStateNode.Instance.Saves;
+        if (saves.Newest() is { } newest)
         {
-            var cont = UiKit.MakeButton("Continue Saved Campaign", () =>
-            {
-                if (GameStateNode.Instance.LoadSavedCampaign())
-                    SceneRouter.GoToCampaign(this);
-            }, 580);
+            var cont = UiKit.MakeButton($"Continue: {SaveSlotsModal.Describe(newest)}", () => LoadCampaign(newest), 580);
             cont.CustomMinimumSize = new Vector2(580, 52);
             UiKit.StyleButton(cont, accent: true);
             column.AddChild(cont);
+        }
+        if (saves.All().Any())
+        {
+            var load = UiKit.MakeButton("Load Campaign", () => _slots.OpenToLoad(saves, LoadCampaign), 580);
+            load.CustomMinimumSize = new Vector2(580, 44);
+            load.AddThemeFontSizeOverride("font_size", 17);
+            column.AddChild(load);
         }
 
         foreach (Alliance alliance in Enum.GetValues<Alliance>())
@@ -118,6 +133,16 @@ public partial class MainMenu : Control
         quitBtn.CustomMinimumSize = new Vector2(580, 44);
         quitBtn.AddThemeFontSizeOverride("font_size", 17);
         column.AddChild(quitBtn);
+
+        AddChild(_slots);
+        AddChild(_confirm);
+    }
+
+    private void LoadCampaign(SaveInfo save)
+    {
+        if (GameStateNode.Instance.LoadCampaign(save.Slot)) SceneRouter.GoToCampaign(this);
+        else _confirm.Ask("THIS SAVE CANNOT BE LOADED", $"{SaveSlotsModal.SlotName(save.Slot)} is damaged. Another save may still work.",
+            "Choose another", () => _slots.OpenToLoad(GameStateNode.Instance.Saves, LoadCampaign));
     }
 
     private static Control MakeOrnamentRule(float width)
@@ -129,8 +154,7 @@ public partial class MainMenu : Control
 
     private void StartCampaign(Alliance alliance)
     {
-        GameStateNode.Instance.ResetCampaign();
-        GameStateNode.Instance.State.StartNewCampaign(alliance);
+        GameStateNode.Instance.StartNewCampaign(alliance);
         SceneRouter.GoToCampaign(this);
     }
 

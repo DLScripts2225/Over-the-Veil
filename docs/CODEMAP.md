@@ -13,7 +13,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Campaign AI | Campaign/CampaignAIManager, CampaignAiOdds (attack and defence judgement) | |
 | Auto-resolve and odds | Campaign/AutoResolve | |
 | Fort damage carried over from battles, repair | Campaign/FortWorks, BattleSim.Objectives `DefenderWorksDamage` | Campaign/ProvincePanelHud.Cards `FortRepairCard`, CampaignView (ruined city) |
-| Save/load | Campaign/CampaignPersistence, Core/GameState | App/**GameStateNode** |
+| Save/load | Campaign/CampaignPersistence, SaveSlots (files, autosave), Core/GameState | App/**GameStateNode** (`Autosave`), Campaign/CampaignScreen.Saves (save, load, leave, End turn), Battle/BattleScreen.Leaving, UI/SaveSlotsModal, ModalCard (+ ConfirmModal) |
 | Campaign movement | Campaign/FreeRoamNav, FreeRoamStepper | Campaign/CampaignArmyController |
 | Map geography | Campaign/**EuropeMapData** | Campaign/**EuropeTerrainBuilder**, **CampaignView**, Campaign*Builder, CampaignCityClusters, MapRelief (drawn heights), MapModels, ArmyMarker, ArmyHeavyPiece, ArmyPlate (sign over an army), MapLabels, MapTerritory (owners and front, painted for the ground shader), MapReachOverlay (movement area, enemy reach), NationalFlags |
 | Campaign ↔ battle handoff | Core/BattleHandoff | App/SceneRouter |

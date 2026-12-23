@@ -34,6 +34,7 @@
     <Compile Include="..\Scripts\Campaign\EdictCatalog.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\CampaignSelectionState.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\CampaignPersistence.cs" LinkBase="Campaign" />
+    <Compile Include="..\Scripts\Campaign\SaveSlots.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Battle\BattleModels.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\ArtillerySystem.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\SquadText.cs" LinkBase="Battle" />

@@ -135,34 +135,6 @@ public partial class CampaignScreen
             _fieldManualModal.Open(0);
             SyncModalInputState();
         };
-        _pauseMenuModal.SaveRequested += () =>
-        {
-            GameStateNode.Instance.SaveCurrentCampaign();
-            _logLabel.Text = "Campaign saved.";
-            _pauseMenuModal.Close();
-            SyncModalInputState();
-        };
-        _pauseMenuModal.LoadRequested += () =>
-        {
-            if (GameStateNode.Instance.LoadSavedCampaign())
-            {
-                _sim = GameStateNode.Instance.Campaign!;
-                _selection.ClearAll();
-                _armyCtrl.ClearPreview();
-                _pauseMenuModal.Close();
-                RefreshAll();
-                _logLabel.Text = "Campaign loaded.";
-            }
-            else
-            {
-                _logLabel.Text = "No saved campaign found.";
-            }
-        };
-        _pauseMenuModal.MainMenuRequested += () =>
-        {
-            GameStateNode.Instance.State.EndCampaign();
-            SceneRouter.GoToMainMenu(this);
-        };
         hud.AddChild(_pauseMenuModal);
 
         _quickStartModal = new QuickStartModal { Name = "QuickStartModal" };
@@ -173,5 +145,6 @@ public partial class CampaignScreen
             SyncModalInputState();
         };
         hud.AddChild(_quickStartModal);
+        BuildSaveMenus(hud);
     }
 }
