@@ -152,6 +152,7 @@ public sealed partial class BattleSim
         using (PerfProbe.Time(PerfSection.Sim_Artillery)) Artillery.Step(this, dt);
         UpdateBatteryExposure(dt);
         StepPendingMortars(dt);
+        StepSquadSmoke(dt);
         UpdateSpellsAndTimers(dt);
         foreach (var sq in Squads)
         {

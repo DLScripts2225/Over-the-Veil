@@ -84,6 +84,7 @@ public sealed partial class BattleSim
         if (HastyTrenchesAvailableToOrder <= 0) { reason = "No hasty trench charges left"; return false; }
         if (!TryResolveHastyTrenchSpot(requestedPos, out var spot, out reason)) return false;
 
+        DropOldOrder(sq);
         SlotPlanner.Release(sq.Id);
         LeaveTrench(sq);
         sq.IsDiggingHastyTrench = true;

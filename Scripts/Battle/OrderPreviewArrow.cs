@@ -14,11 +14,11 @@ public partial class OrderPreviewArrow : Node3D
     {
         var mat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.98f, 0.85f, 0.38f),
+            AlbedoColor = OrderStyle.Parchment,
             EmissionEnabled = true,
-            Emission = new Color(0.98f, 0.82f, 0.30f),
-            EmissionEnergyMultiplier = 1.4f,
-            Roughness = 0.3f,
+            Emission = OrderStyle.Parchment,
+            EmissionEnergyMultiplier = 0.45f,
+            Roughness = 0.8f,
         };
 
         _widthBar = MakePart(new BoxMesh { Size = new Vector3(1f, 0.10f, 0.26f) }, mat);

@@ -233,6 +233,7 @@ public sealed partial class BattleSim
 
     private void AddSquad(SquadState sq)
     {
+        if (sq.Side == Setup.AttackerAlliance && CarriesSmoke(sq.Def)) sq.SmokeCharges = Rules.SquadSmokeCharges;
         Squads.Add(sq);
         _squadsById[sq.Id] = sq;
     }

@@ -70,6 +70,14 @@ public sealed record BattleRulesConfig(
     float CraterRifleDamageMult = 0.68f,     // crossing a shell hole, or standing in one
     float ShellHoleRifleDamageMult = 0.55f,  // halted in it, lying and kneeling against the rim
     float GroundArtilleryDamageMult = 0.85f,
+    // Smoke grenades of the attacking infantry: smaller and shorter than a mortar's 9.5 m and 18 s
+    int SquadSmokeCharges = 2,
+    float SquadSmokeCooldown = 25f,
+    float SquadSmokeRange = 20f,
+    float SquadSmokeWalk = 15f,              // how far out of range a squad still walks up to throw
+    float SquadSmokeRadius = 8f,
+    float SquadSmokeDuration = 15f,
+    float SquadSmokeFlightSeconds = 1.2f,
     // Spells
     float ArcTempestDamage = 145f,
     float ArcTempestSuppression = 10f,

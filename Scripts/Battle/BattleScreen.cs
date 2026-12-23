@@ -20,6 +20,8 @@ public partial class BattleScreen : Node3D
     private CombatVfx _combatVfx = null!;
     private OrderPreviewArrow _orderPreview = null!;
     private BattleOrderOverlay _orderOverlay = null!;
+    private OrderMarks _orderMarks = null!;
+    private SquadSmokeVfx _squadSmoke = null!;
     private BattleMinimap _minimap = null!;
     private ArtilleryController _artilleryCtrl = null!;
     private UnitGroundShadowPool _shadowPool = null!;
@@ -134,6 +136,10 @@ public partial class BattleScreen : Node3D
 
         _orderOverlay = new BattleOrderOverlay();
         AddChild(_orderOverlay);
+        AddChild(_orderMarks = new OrderMarks { Name = "OrderMarks" });
+        AddChild(_squadSmoke = new SquadSmokeVfx { Name = "SquadSmoke" });
+        _squadSmoke.Attach(_sim);
+        AddChild(_smokeAim = new OrderReticles { Name = "SmokeAim" });
 
         _mortarRangeRing = new Decal
         {
@@ -297,7 +303,12 @@ public partial class BattleScreen : Node3D
         using (PerfProbe.Time(PerfSection.Views))
             foreach (var v in _views)
                 v.Sync(_selection.SelectedIds.Contains(v.Squad.Id) || _artilleryCtrl.SelectedBatteryId == v.Squad.Id, simDt, battleTime, alpha);
-        using (PerfProbe.Time(PerfSection.OrderOverlay)) _orderOverlay.Sync(_sim, _playerSide, _selection.SelectedIds, alpha);
+        using (PerfProbe.Time(PerfSection.OrderOverlay))
+        {
+            _orderOverlay.Sync(_sim, _playerSide);
+            _orderMarks.Sync(_sim, _playerSide, _selection.SelectedIds, _previewPlan, alpha);
+        }
+        _squadSmoke.TimeScale = vfxScale;
         using (PerfProbe.Time(PerfSection.FieldSync)) _field.SyncDamage(simDt);
         _field.UpdateObjectiveVisuals(battleTime);
 

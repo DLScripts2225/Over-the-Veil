@@ -166,7 +166,7 @@ public partial class BattleScreen
         infoAndStanceRow.AddThemeConstantOverride("separation", 6);
         botCol.AddChild(infoAndStanceRow);
 
-        _cardLabel = UiKit.MakeLabel("Click or drag to select. Right-click to move, right-drag to set the front.", 12, UiKit.Parchment, HorizontalAlignment.Left);
+        _cardLabel = UiKit.MakeLabel("Click or drag to select. Right-click to move or attack, with Shift to fight on the way.", 12, UiKit.Parchment, HorizontalAlignment.Left);
         _cardLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _cardLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; // the unit card's tip has it in full
         infoAndStanceRow.AddChild(_cardLabel);
@@ -196,6 +196,11 @@ public partial class BattleScreen
         _digTrenchBtn.Visible = isPlayerAttacker;
         UiKit.BindHoverTip(_digTrenchBtn, _hoverCard, $"Digs a trench in No Man's Land [T]. The squad lies open to fire for {_sim.Rules.HastyTrenchDigSeconds:0} seconds, then suffers {(1f - _sim.Rules.HastyTrenchRifleDamageMult) * 100f:0}% less from rifles and {(1f - _sim.Rules.HastyTrenchArtilleryDamageMult) * 100f:0}% less from shells.");
         infoAndStanceRow.AddChild(_digTrenchBtn);
+
+        _throwSmokeBtn = MakeBattleButton("Throw smoke [G]", ToggleSmokeAim, 158, 28, 12, UiIconId.MortarSmoke);
+        _throwSmokeBtn.Visible = isPlayerAttacker;
+        UiKit.BindHoverTip(_throwSmokeBtn, _hoverCard, $"Smoke grenades [G], thrown up to {_sim.Rules.SquadSmokeRange:0} metres: for {_sim.Rules.SquadSmokeDuration:0} seconds defenders firing through the cloud do 80% less harm. A mortar's smoke covers more and lasts longer.");
+        infoAndStanceRow.AddChild(_throwSmokeBtn);
 
         _heMortarBtn = MakeBattleButton("Mortar [Q]", () => ArmFrontlineMortar(SquadMortarKind.HighExplosive), 134, 28, 12, UiIconId.MortarHe);
         UiKit.BindHoverTip(_heMortarBtn, _hoverCard, "The squad's own mortar [Q]: explosive bombs that hurt and pin everyone near the blast.");

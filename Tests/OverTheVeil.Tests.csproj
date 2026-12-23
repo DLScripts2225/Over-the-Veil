@@ -71,6 +71,7 @@
     <Compile Include="..\Scripts\Battle\SquadSlotPlanner.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\SectorSpots.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\OrderPlanner.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\AiSquadSmoke.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\OrderRoute.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\ShellHole.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattlePathfinder.cs" LinkBase="Battle" />

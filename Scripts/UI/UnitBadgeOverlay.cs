@@ -33,6 +33,9 @@ public partial class UnitBadgeOverlay : Control
     private readonly List<BadgeEntry> _entries = new();
     private float _lastDt;
 
+    /// <summary>Enemies the selected squads are attacking or would attack: their badges get a crimson frame.</summary>
+    public HashSet<string> Targets { get; } = new();
+
     public UnitBadgeOverlay(BattleSim sim, RtsCamera rtsCam, HashSet<string> selectedIds, Func<float>? getInterpAlpha = null)
     {
         _sim = sim;
@@ -125,6 +128,9 @@ public partial class UnitBadgeOverlay : Control
             if (!e.Selected) DrawBadge(e);
         foreach (var e in _entries)
             if (e.Selected) DrawBadge(e);
+        if (Targets.Count == 0) return;
+        foreach (var e in _entries)
+            if (Targets.Contains(e.Squad.Id)) DrawRect(e.Rect.Grow(2f), OrderStyle.Ember, false, 2f);
     }
 
     private void DrawBadge(BadgeEntry e)

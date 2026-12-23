@@ -250,7 +250,7 @@ public static class TrailerBattleShots
         }
         await s.LookAtAsync("player", wire.Position, 60, t => new(PlayerDistance(t) * 0.695f, PlayerDistance(t) * 0.719f, 0f, 180f, 48f));
         // The landship goes through wood and wire alike.
-        var tank = s.Mine("gb_markiv");
+        var tank = s.Mine("gb_markiv")!;
         var next = s.Sim.Wire.Where(w => w.Line == wire.Line && !w.IsCut).MinBy(w => MathF.Abs(w.Position.X - wire.Position.X - 10f))!;
         tank.Position = tank.PrevPosition = new Vec2(next.Position.X, next.Position.Z - 7f);
         s.Sim.IssueMove(tank.Id, new Vec2(next.Position.X, next.Position.Z + 2.6f));

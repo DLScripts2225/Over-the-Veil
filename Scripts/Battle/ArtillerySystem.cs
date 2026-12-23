@@ -613,6 +613,10 @@ public sealed class ArtillerySystem
         SmokeDeployed?.Invoke(center, radius, duration);
     }
 
+    /// <summary>A squad's grenade: the same kind of cloud, shown by SquadSmokeVfx instead of as a barrage.</summary>
+    public void AddSquadSmoke(Vec2 center, float radius, float duration, Alliance owner) =>
+        SmokeClouds.Add(new SmokeCloud(center, radius, duration, owner));
+
     public bool IsObscuredBySmoke(Vec2 a, Vec2 b)
     {
         foreach (var c in SmokeClouds)

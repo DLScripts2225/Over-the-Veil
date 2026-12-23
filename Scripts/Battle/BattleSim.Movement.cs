@@ -11,6 +11,7 @@ public sealed partial class BattleSim
         foreach (var s in Squads)
         {
             s.March.IsTravelling = false;
+            s.IsEngaging = false;
             if (s.FireFlashTimer > 0f) s.FireFlashTimer = Math.Max(0f, s.FireFlashTimer - dt);
             if (!s.IsAlive)
             {
@@ -52,7 +53,7 @@ public sealed partial class BattleSim
                     continue;
                 }
                 float dist = s.Position.DistanceTo(target.Position);
-                float desiredRange = s.Def.HasRanged ? s.Def.Range * 0.85f : MeleeReach(target) - 0.6f;
+                float desiredRange = s.Def.HasRanged ? s.Def.Range * EngageRangeShare : MeleeReach(target) - 0.6f;
                 Vec2 toTarget = (target.Position - s.Position).Normalized();
                 // Once in range, stay put until the target has clearly moved off.
                 if (dist > desiredRange + (s.CurrentSpeed < 0.1f && s.March.RouteGoal is not null ? 0.5f : 0f))
@@ -71,6 +72,7 @@ public sealed partial class BattleSim
             }
             else if (s.Order is OrderKind.Move or OrderKind.Garrison or OrderKind.Assault)
             {
+                if (s.Order == OrderKind.Move && s.IsAttackMove && EngageOnTheWay(s, dt)) continue;
                 float arriveRadius = s.Order == OrderKind.Garrison ? 0.75f : 0.35f;
                 float toGoal = s.Position.DistanceTo(s.TargetPos);
                 // A friend is standing on the spot: next to it will do.
@@ -134,13 +136,14 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Walks the squad along its route, planning a new one when the goal moves or it gets pushed off or stuck.</summary>
-    private void FollowRoute(SquadState s, Vec2 goal, float speedScale, float dt)
+    private void FollowRoute(SquadState s, Vec2 goal, float speedScale, float dt, bool goalMoves = false)
     {
+        goalMoves |= s.Order == OrderKind.Attack && !s.IsRouted;
         var march = s.March;
         march.IsTravelling = true;
         float moved = march.RouteGoal is { } planned ? planned.DistanceTo(goal) : float.MaxValue;
         bool mayReplan = march.SinceRoutePlanned > 1f;
-        if (s.Waypoints.Count == 0 || moved > (s.Order == OrderKind.Attack && !s.IsRouted ? (mayReplan ? 3f : 12f) : 0.2f)
+        if (s.Waypoints.Count == 0 || moved > (goalMoves ? (mayReplan ? 3f : 12f) : 0.2f)
             || (mayReplan && (OffRoute(s) > 3.5f || march.StuckTime > 3f)))
             PlanRoute(s, goal);
 

@@ -96,6 +96,8 @@ public static class OrderShotRunner
         await game.WaitFrames(10);
         Shot("orders_shell_hole_back.png");
 
+        await MarkersAsync(game, battle, mine, Look, Screen, Click, Shot);
+
         // Guns: selecting them shows the range and arms nothing.
         var guns = sim.Squads.First(s => s.Side == Alliance.Entente && s.Def.Has(UnitTrait.Artillery));
         battle.SelectSquads(new[] { guns.Id });
@@ -103,5 +105,78 @@ public static class OrderShotRunner
         await game.WaitFrames(12);
         Shot("orders_guns.png");
         game.GetTree().Quit(0);
+    }
+
+    /// <summary>One picture per kind of marker, before and after the order, and a smoke grenade from aiming to plume.</summary>
+    private static async Task MarkersAsync(GameStateNode game, BattleScreen battle, List<SquadState> mine,
+        Action<Vec2, float, float, float> look, Func<Vec2, Vector2> screen, Func<Vector2, MouseButton, Task> click, Action<string> shot)
+    {
+        var sim = battle.GetSim();
+        sim.IsPaused = true;
+        void Press(Key key, bool down) => Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down });
+        async Task Hover(Vec2 at, string name)
+        {
+            battle.PointerOverride = screen(at);
+            await game.WaitFrames(14);
+            shot(name);
+        }
+        void Put(SquadState s, Vec2 at) => s.Position = s.PrevPosition = s.TargetPos = at;
+
+        var trench = sim.Trenches.Where(t => t.Side == Alliance.Entente && !t.IsPillbox && !t.IsHasty && t.OccupantSquadId is null).MinBy(t => MathF.Abs(t.Center.X))!;
+        float z = FormationLayout.FindFireLineFor(trench, sim.Layout.FireLines)?.CenterZ(trench.Center.X) ?? trench.Center.Z;
+        var inTrench = new Vec2(trench.Center.X, z);
+        battle.SelectSquads(new[] { mine[0].Id });
+        look(inTrench, 24f, 50f, 20f);
+        await game.WaitFrames(10);
+        await Hover(inTrench, "orders_mark_trench.png");
+
+        var enemy = sim.Squads.Where(s => s.Side == Alliance.CentralPowers && s.IsCombatEffective && s.Def.ModelCount > 5).MinBy(s => MathF.Abs(s.Position.X))!;
+        var before = enemy.Position + new Vec2(0f, -13f);
+        sim.IsPaused = false;
+        for (int i = 0; i < 3; i++) Put(mine[i], before + new Vec2((i - 1) * 8f, 0f));
+        for (int i = 0; i < 90; i++) { battle.Tick(); if (i % 4 == 0) await game.WaitFrames(1); }
+        sim.IsPaused = true;
+        look(before + new Vec2(0f, 5f), 44f, 48f, 180f);
+        await game.WaitFrames(10);
+        await Hover(before + new Vec2(3f, -6f), "orders_mark_move.png");
+        Press(Key.Shift, true);
+        await Hover(before + new Vec2(-17f, 3f), "orders_mark_stage.png");
+        await click(screen(before + new Vec2(-17f, 3f)), MouseButton.Right);
+        GD.Print($"[Orders] shift+right-click: {OrderPlanner.IntentOf(mine[0])}");
+        Press(Key.Shift, false);
+        battle.SelectSquads(new[] { mine[1].Id });
+        await Hover(enemy.Position, "orders_mark_attack.png");
+        await click(screen(enemy.Position), MouseButton.Right);
+        GD.Print($"[Orders] right-click on the enemy: {OrderPlanner.IntentOf(mine[1])}");
+        look(before + new Vec2(0f, 5f), 95f, 60f, 180f);
+        await game.WaitFrames(10);
+        await Hover(enemy.Position, "orders_mark_far.png");
+        int hits = 0;
+        for (int i = 0; i < 9; i++)
+        {
+            battle.PointerOverride = screen(enemy.Position + new Vec2((i - 4) * enemy.FootprintHalfWidth * 0.22f, 0f));
+            await game.WaitFrames(3);
+            if (battle.PreviewIntent == OrderIntent.Attack) hits++;
+        }
+        GD.Print($"[Orders] enemy picked at {hits} of 9 points across it from afar");
+
+        look(before + new Vec2(0f, 5f), 44f, 48f, 180f);
+        await game.WaitFrames(10);
+        battle.PointerOverride = screen(enemy.Position);
+        Press(Key.G, true);
+        Press(Key.G, false);
+        await Hover(enemy.Position, "smoke_aim.png");
+        await click(screen(enemy.Position), MouseButton.Left);
+        battle.PointerOverride = new Vector2(5f, 300f);
+        sim.IsPaused = false;
+        float thrown = sim.ElapsedTime;
+        while (sim.ElapsedTime < thrown + 0.6f) await game.WaitFrames(1);
+        shot("smoke_flight.png");
+        for (int i = 0; i < 260; i++) await game.WaitFrames(1);
+        shot("smoke_plume.png");
+        GD.Print($"[Orders] smoke clouds {sim.Artillery.SmokeClouds.Count}, charges left {mine.Sum(s => s.SmokeCharges)}");
+        look(before + new Vec2(0f, 5f), 20f, 22f, 200f);
+        await game.WaitFrames(20);
+        shot("smoke_plume_near.png");
     }
 }

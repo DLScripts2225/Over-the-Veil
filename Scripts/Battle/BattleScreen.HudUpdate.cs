@@ -93,6 +93,7 @@ public partial class BattleScreen
             _smokeMortarBtn.Text = "Smoke [E]";
         }
 
+        UpdateThrowSmokeButton();
         if (_digTrenchBtn.Visible)
         {
             int avail = _sim.HastyTrenchesAvailableToOrder;
@@ -125,7 +126,7 @@ public partial class BattleScreen
         {
             _cardLabel.Text = $"{_selection.SelectedIds.Count} squads selected. Right-click or drag to move them, or choose a stance.";
         }
-        else _cardLabel.Text = "Click or drag to select. Right-click to move, right-drag to set the front.";
+        else _cardLabel.Text = "Click or drag to select. Right-click to move or attack, with Shift to fight on the way.";
 
         foreach (var (id, card) in _unitCards)
         {

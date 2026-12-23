@@ -7,13 +7,14 @@ namespace OverTheVeil.Battle;
 // What is under the cursor: the squad a click would take, and the order a right-click would give.
 public partial class BattleScreen
 {
-    private const float DragPixels = 14f; // the same at every zoom
+    private const float DragPixels = 14f, DragPixelsFromEnemy = 60f; // the same at every zoom
     private const float PlanEvery = 0.12f;
 
     private UnitBadgeOverlay _badges = null!;
     private OrderHintOverlay _orderHint = null!;
     private Vector2 _rightDragStart;
-    private OrderPlan _shownPlan = OrderPlan.Nothing;
+    private string? _rightDragEnemyId;
+    private OrderPlan _shownPlan = OrderPlan.Nothing, _previewPlan = OrderPlan.Nothing;
     private Vector2 _plannedAt;
     private float _planAge;
     private int _plannedFor;
@@ -21,10 +22,13 @@ public partial class BattleScreen
     /// <summary>Stands in for the mouse while pictures are taken.</summary>
     public Vector2? PointerOverride { get; set; }
 
+    /// <summary>What a right-click would do now.</summary>
+    public OrderIntent PreviewIntent => _previewPlan.Intent;
+
     public bool IsSelected(string squadId) => _selection.SelectedIds.Contains(squadId);
 
     private bool IsAiming => _armedSpellId is not null || _artilleryCtrl.ArmedMode != ArtilleryFireMode.None
-        || _armedMortar != SquadMortarKind.None || _armedHastyTrench;
+        || _armedMortar != SquadMortarKind.None || _armedHastyTrench || _armedSmoke;
 
     private void UpdatePointer(float dt)
     {
@@ -36,7 +40,7 @@ public partial class BattleScreen
         bool onField = !AnyBattleModalOpen && !_ordnancePicker.Visible && !IsAiming && !_dragging
             && (PointerOverride is not null || _rightDragging || GetViewport().GuiGetHoveredControl() is null);
         _planAge += dt;
-        int selection = 0;
+        int selection = Input.IsKeyPressed(Key.Shift) ? 1 : 0; // Shift changes the order too
         foreach (var id in _selection.SelectedIds) selection ^= id.GetHashCode();
         if (!onField || _selection.SelectedIds.Count == 0) _shownPlan = OrderPlan.Nothing;
         else if (_planAge > PlanEvery || cursor.DistanceTo(_plannedAt) > 1f || selection != _plannedFor)
@@ -44,9 +48,17 @@ public partial class BattleScreen
             (_plannedAt, _planAge, _plannedFor) = (cursor, 0f, selection);
             _shownPlan = PlanAt(cursor);
         }
-        var hovered = onField && !_rightDragging ? PickSquad(cursor, _playerSide) : null;
-        _orderHint.Display(hovered is null ? _shownPlan : OrderPlan.Nothing, cursor); // over their own men the player is choosing, not sending
-        string? target = _shownPlan.Intent == OrderIntent.Attack ? _shownPlan.EnemyId : null;
+        var hovered = onField && !_rightDragging && _shownPlan.Intent != OrderIntent.Attack ? PickSquad(cursor, _playerSide) : null;
+        _previewPlan = hovered is null ? _shownPlan : OrderPlan.Nothing; // over their own men the player is choosing, not sending
+        _orderHint.Display(_previewPlan, cursor);
+        if (_armedSpellId is not null || _armedMortar != SquadMortarKind.None || _armedHastyTrench || _artilleryCtrl.ArmedMode != ArtilleryFireMode.None)
+            _armedSmoke = false; // something else was picked up
+        ShowSmokeAim(cursor);
+        string? target = _previewPlan.Intent == OrderIntent.Attack ? _previewPlan.EnemyId : null;
+        _badges.Targets.Clear();
+        if (target is not null) _badges.Targets.Add(target);
+        foreach (var id in _selection.SelectedIds)
+            if (_sim.GetSquad(id) is { Order: OrderKind.Attack, TargetSquadId: { } ordered }) _badges.Targets.Add(ordered);
         foreach (var v in _views)
         {
             v.IsMarkedAsTarget = v.Squad.Id == target;
@@ -57,16 +69,22 @@ public partial class BattleScreen
     /// <summary>The order a right-click, or the end of the current right-drag, would give here.</summary>
     private OrderPlan PlanAt(Vector2 cursor)
     {
+        bool attackMove = Input.IsKeyPressed(Key.Shift);
         if (IsRightDrag(cursor))
             return TerrainRaycaster.RayGround(_rtsCam.Camera, cursor) is { } end
-                ? OrderPlanner.PlanLine(_sim, _playerSide, _selection.SelectedIds, _rightDragStartGround, end) : OrderPlan.Nothing;
-        if (!_rightDragging && PickFriendlyArtilleryAt(cursor) is not null) return OrderPlan.Nothing; // opens the choice of shells
-        var enemy = PickSquad(cursor, _playerSide == Alliance.Entente ? Alliance.CentralPowers : Alliance.Entente);
+                ? OrderPlanner.PlanLine(_sim, _playerSide, _selection.SelectedIds, _rightDragStartGround, end, attackMove) : OrderPlan.Nothing;
+        // The button went down on an enemy: a twitch of the hand, or his next step, does not turn that into a move.
+        var enemy = _rightDragging && _rightDragEnemyId is not null ? _sim.GetSquad(_rightDragEnemyId) : PickEnemy(cursor);
+        if (enemy is { IsAlive: false }) enemy = null;
+        if (!_rightDragging && enemy is null && PickFriendlyArtilleryAt(cursor) is not null) return OrderPlan.Nothing; // opens the choice of shells
         return (TerrainRaycaster.RayGround(_rtsCam.Camera, cursor) ?? enemy?.Position) is { } at
-            ? OrderPlanner.Plan(_sim, _playerSide, _selection.SelectedIds, at, enemy?.Id) : OrderPlan.Nothing;
+            ? OrderPlanner.Plan(_sim, _playerSide, _selection.SelectedIds, at, enemy?.Id, attackMove) : OrderPlan.Nothing;
     }
 
-    private bool IsRightDrag(Vector2 cursor) => _rightDragging && cursor.DistanceTo(_rightDragStart) > DragPixels;
+    private SquadState? PickEnemy(Vector2 at) => PickSquad(at, _playerSide == Alliance.Entente ? Alliance.CentralPowers : Alliance.Entente);
+
+    private bool IsRightDrag(Vector2 cursor) =>
+        _rightDragging && cursor.DistanceTo(_rightDragStart) > (_rightDragEnemyId is null ? DragPixels : DragPixelsFromEnemy);
 
     /// <summary>The squad whose men, or whose badge, are under the cursor.</summary>
     private SquadState? PickSquad(Vector2 at, Alliance side)

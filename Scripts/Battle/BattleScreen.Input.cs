@@ -37,8 +37,9 @@ public partial class BattleScreen
                     _ordnancePicker.Visible = false;
                     return;
                 }
-                if (_armedSpellId is not null || _artilleryCtrl.ArmedMode != ArtilleryFireMode.None || _armedMortar != SquadMortarKind.None || _armedHastyTrench)
+                if (_armedSpellId is not null || _artilleryCtrl.ArmedMode != ArtilleryFireMode.None || _armedMortar != SquadMortarKind.None || _armedHastyTrench || _armedSmoke)
                 {
+                    _armedSmoke = false;
                     _armedSpellId = null;
                     _vfx.ShowReticle(false, default, 1f);
                     _artilleryCtrl.CancelMode();
@@ -66,7 +67,12 @@ public partial class BattleScreen
                 ArmFrontlineMortar(SquadMortarKind.Smoke);
                 return;
             }
-            if (key.Keycode == Key.T && _sim.Setup.PlayerRole == BattleRole.Attacker)
+            if (key.Keycode == Key.G)
+            {
+                ToggleSmokeAim();
+                return;
+            }
+            if (key.Keycode == Key.T &&_sim.Setup.PlayerRole == BattleRole.Attacker)
             {
                 ToggleHastyTrenchPlacement();
                 return;
@@ -105,6 +111,13 @@ public partial class BattleScreen
                     CancelHastyTrenchPlacement();
                     return;
                 }
+            }
+
+            if (_armedSmoke && mb.Pressed && mb.ButtonIndex is MouseButton.Left or MouseButton.Right)
+            {
+                if (mb.ButtonIndex == MouseButton.Left) ThrowSmokeAt(mb.Position);
+                else _armedSmoke = false;
+                return;
             }
 
             if (_armedMortar != SquadMortarKind.None)
@@ -158,19 +171,19 @@ public partial class BattleScreen
                 if (mb.Pressed)
                 {
                     if (_armedSpellId is not null) { _armedSpellId = null; _vfx.ShowReticle(false, default, 1f); return; }
-                    var hitArt = PickFriendlyArtilleryAt(mb.Position);
-                    if (hitArt is not null)
+                    var enemy = _selection.SelectedIds.Count == 0 ? null : PickEnemy(mb.Position);
+                    if (enemy is null && PickFriendlyArtilleryAt(mb.Position) is { } hitArt)
                     {
                         OpenOrdnancePicker(hitArt.Id, mb.Position);
                         return;
                     }
                     if (_selection.SelectedIds.Count == 0) return;
-                    var hit = TerrainRaycaster.RayGround(_rtsCam.Camera, mb.Position);
-                    if (hit is not null)
+                    if ((TerrainRaycaster.RayGround(_rtsCam.Camera, mb.Position) ?? enemy?.Position) is { } start)
                     {
                         _rightDragging = true;
                         _rightDragStart = mb.Position;
-                        _rightDragStartGround = hit.Value;
+                        _rightDragStartGround = start;
+                        _rightDragEnemyId = enemy?.Id;
                     }
                 }
                 else if (_rightDragging)

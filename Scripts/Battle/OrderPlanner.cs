@@ -2,7 +2,11 @@ using OverTheVeil.Core;
 
 namespace OverTheVeil.Battle;
 
-public enum OrderIntent { None, Move, Attack, Garrison, Assault }
+/// <summary>AttackMove: go there, halting to fight whoever comes within good range.</summary>
+public enum OrderIntent { None, Move, Attack, Garrison, Assault, AttackMove }
+
+/// <summary>Move: open ground. Cover: a trench or shell hole. Stage: attack-move. Focus: fire on a squad. Charge: hand to hand.</summary>
+public enum OrderMark { Move, Cover, Stage, Focus, Charge }
 
 /// <summary>Where one squad would go, the trench it would man there, and the cover it would have.</summary>
 public sealed record PlannedSpot(string SquadId, Vec2 At, string? TrenchId, CoverEstimate Cover);
@@ -21,8 +25,9 @@ public static class OrderPlanner
 {
     private const float TrenchReach = 1.7f, HoleSlack = 0.4f, HoleDetour = 1.6f, BehindTrench = 6f;
 
-    /// <param name="enemyId">The enemy squad under the cursor, if any.</param>
-    public static OrderPlan Plan(BattleSim sim, Alliance side, IEnumerable<string> selected, Vec2 at, string? enemyId)
+    /// <param name="enemyId">The enemy squad under the cursor, if any. It wins over the ground, trench or hole it stands on.</param>
+    /// <param name="attackMove">Shift is held: fight on the way there.</param>
+    public static OrderPlan Plan(BattleSim sim, Alliance side, IEnumerable<string> selected, Vec2 at, string? enemyId, bool attackMove = false)
     {
         var squads = Usable(sim, side, selected);
         if (squads.Count == 0) return OrderPlan.Nothing;
@@ -34,12 +39,13 @@ public static class OrderPlanner
 
         var trench = TrenchAt(sim, at);
         if (trench is not null && trench.Side == side) return Garrison(sim, side, squads, trench, at);
+        if (attackMove && fighters.Count > 0) return Move(sim, side, squads, at) with { Intent = OrderIntent.AttackMove };
         if (trench is not null && fighters.Count > 0) return Assault(sim, side, fighters, trench);
         return Move(sim, side, squads, at);
     }
 
     /// <summary>A line dragged out on the ground: the squads side by side across it, looking along the drag.</summary>
-    public static OrderPlan PlanLine(BattleSim sim, Alliance side, IEnumerable<string> selected, Vec2 from, Vec2 to)
+    public static OrderPlan PlanLine(BattleSim sim, Alliance side, IEnumerable<string> selected, Vec2 from, Vec2 to, bool attackMove = false)
     {
         var squads = Usable(sim, side, selected);
         if (squads.Count == 0 || from.DistanceTo(to) < 0.1f) return OrderPlan.Nothing;
@@ -48,8 +54,34 @@ public static class OrderPlanner
         float spacing = LineSpacing(from.DistanceTo(to), squads.Count);
         squads = squads.OrderBy(s => s.Position.X * right.X + s.Position.Z * right.Z).ToList(); // nobody crosses over
         var spots = squads.Select((s, i) => Spot(sim, s, from + right * ((i - (squads.Count - 1) * 0.5f) * spacing))).ToList();
-        return new OrderPlan(OrderIntent.Move, from, spots, Facing: facing);
+        bool fights = attackMove && squads.Any(s => !s.Def.Has(UnitTrait.Artillery));
+        return new OrderPlan(fights ? OrderIntent.AttackMove : OrderIntent.Move, from, spots, Facing: facing);
     }
+
+    /// <summary>The squad goes in hand to hand: it storms a trench, or has nothing to shoot with.</summary>
+    public static bool IsCharge(OrderIntent intent, UnitDefinition def) =>
+        intent == OrderIntent.Assault || (intent == OrderIntent.Attack && !def.HasRanged);
+
+    /// <summary>The order a squad is carrying out, in the same terms as a plan.</summary>
+    public static OrderIntent IntentOf(SquadState s) => s.Order switch
+    {
+        OrderKind.Move => s.IsAttackMove ? OrderIntent.AttackMove : OrderIntent.Move,
+        OrderKind.Attack => OrderIntent.Attack,
+        OrderKind.Garrison => OrderIntent.Garrison,
+        OrderKind.Assault => OrderIntent.Assault,
+        _ => OrderIntent.None,
+    };
+
+    /// <summary>The marker that stands for an order on the ground.</summary>
+    public static OrderMark MarkOf(BattleSim sim, OrderIntent intent, UnitDefinition def, PlannedSpot spot) =>
+        IsCharge(intent, def) ? OrderMark.Charge
+        : intent == OrderIntent.Attack ? OrderMark.Focus
+        : intent == OrderIntent.AttackMove ? OrderMark.Stage
+        : IsCoverSpot(sim, def, spot) ? OrderMark.Cover : OrderMark.Move;
+
+    /// <summary>The place is a trench, a pillbox or a shell hole the squad would settle in.</summary>
+    public static bool IsCoverSpot(BattleSim sim, UnitDefinition def, PlannedSpot spot) =>
+        spot.TrenchId is not null || (ShellHole.Suits(def) && ShellHole.At(sim, spot.At) is not null);
 
     public static float LineSpacing(float dragLength, int count) => Math.Clamp(dragLength / Math.Max(1, count), 5.5f, 11f);
 
@@ -64,11 +96,13 @@ public static class OrderPlanner
                 Reserve(sim, plan);
                 foreach (var s in plan.Spots) sim.IssueAssault(s.SquadId, s.At, keepSlotReservation: true);
                 break;
-            case OrderIntent.Move or OrderIntent.Garrison:
+            case OrderIntent.Move or OrderIntent.Garrison or OrderIntent.AttackMove:
                 Reserve(sim, plan);
                 sim.IssueGarrisons(plan.Spots.Where(s => s.TrenchId is not null).Select(s => (s.SquadId, s.TrenchId!)).ToList());
                 foreach (var s in plan.Spots)
-                    if (s.TrenchId is null) sim.IssueMove(s.SquadId, s.At, plan.Facing, keepSlotReservation: true);
+                    if (s.TrenchId is null)
+                        sim.IssueMove(s.SquadId, s.At, plan.Facing, keepSlotReservation: true, attackMove: plan.Intent == OrderIntent.AttackMove
+                            && sim.GetSquad(s.SquadId)?.Def.Has(UnitTrait.Artillery) == false);
                 break;
         }
     }

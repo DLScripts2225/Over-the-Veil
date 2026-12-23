@@ -26,6 +26,15 @@ public static class SmokeVisualConfig
     public const float OverlapRadius = 5.5f;
     public const float OverlapAlphaAttenuation = 0.62f;
 
+    // --- Squad Smoke Grenades (SquadSmokeVfx): fewer, larger puffs to keep overdraw low ---
+    public const int MaxGrenadePlumes = 12;
+    public const int GrenadeParticleAmount = 30;
+    public const float GrenadePuffSeconds = 4.5f;
+    public const float GrenadePeakAlpha = 0.85f;
+    public const float GrenadeAlbedoAlpha = 0.80f;
+    public const float GrenadeQuadRadiusScale = 0.62f;
+    public const float GrenadeSpread = 0.55f;
+
     // --- Ambient Battle Smoke & Crater Wisps (BattleParticles) ---
     public const int DriftingSmokeAmount = 28;
     public const float DriftingSmokePeakAlpha = 0.09f;

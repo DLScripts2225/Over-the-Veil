@@ -149,6 +149,54 @@ public class OrderPlannerTests
     }
 
     [Fact]
+    public void Enemy_WinsOverTheGroundItStandsOn_AndShiftOnlyChangesTheGround()
+    {
+        var sim = Open(new[] { "fr_poilu", "fr_cuirassiers" });
+        var enemy = sim.Squads.First(s => s.Side == Alliance.CentralPowers);
+        var trench = sim.Trenches.First(t => t.Side == Alliance.CentralPowers && !t.IsPillbox && !t.IsHasty);
+        float z = FormationLayout.FindFireLineFor(trench, sim.Layout.FireLines)?.CenterZ(trench.Center.X) ?? trench.Center.Z;
+        var onTrench = new Vec2(trench.Center.X, z);
+        OrderIntent Intent(Vec2 at, string? enemyId, bool shift) => OrderPlanner.Plan(sim, Alliance.Entente, Mine(sim), at, enemyId, shift).Intent;
+
+        Assert.Equal(OrderIntent.Attack, Intent(onTrench, enemy.Id, false));
+        Assert.Equal(OrderIntent.Attack, Intent(OpenGround(sim), enemy.Id, true));
+        Assert.Equal(OrderIntent.Assault, Intent(onTrench, null, false));
+        Assert.Equal(OrderIntent.AttackMove, Intent(onTrench, null, true));
+        Assert.Equal(OrderIntent.Move, Intent(OpenGround(sim), null, false));
+        Assert.Equal(OrderIntent.AttackMove, Intent(OpenGround(sim), null, true));
+
+        Assert.False(OrderPlanner.IsCharge(OrderIntent.Attack, UnitRoster.Get("fr_poilu")));
+        Assert.True(OrderPlanner.IsCharge(OrderIntent.Attack, UnitRoster.Get("ah_golem")));
+        Assert.True(OrderPlanner.IsCharge(OrderIntent.Assault, UnitRoster.Get("fr_poilu")));
+    }
+
+    [Fact]
+    public void AttackMove_HaltsAtGoodRange_AndGoesOnOnceTheEnemyIsGone()
+    {
+        var sim = Open(new[] { "fr_poilu" });
+        var mine = sim.GetSquad(Mine(sim)[0])!;
+        var enemy = sim.Squads.First(s => s.Side == Alliance.CentralPowers);
+        foreach (var s in sim.Squads) { s.GarrisonTrenchId = null; s.IsGarrisoned = false; s.Order = OrderKind.Hold; s.Stance = UnitStance.HoldFire; }
+        mine.Position = mine.PrevPosition = new Vec2(0f, -8f);
+        enemy.Position = enemy.PrevPosition = enemy.TargetPos = new Vec2(0f, 26f);
+        float good = mine.Def.Range * BattleSim.EngageRangeShare;
+
+        mine.Stance = UnitStance.Standard;
+        var goal = new Vec2(0f, 8f);
+        OrderPlanner.Issue(sim, OrderPlanner.PlanLine(sim, Alliance.Entente, Mine(sim), goal, goal + new Vec2(0f, 5f), attackMove: true));
+        Run(sim, 12f);
+        Assert.True(mine.IsEngaging && mine.IsStationary);
+        Assert.InRange(mine.Position.DistanceTo(enemy.Position), good - 2f, good + 0.5f);
+
+        enemy.Position = enemy.PrevPosition = enemy.TargetPos = new Vec2(50f, 44f);
+        Run(sim, 20f);
+        Assert.InRange(mine.Position.DistanceTo(goal), 0f, 1f);
+        Assert.False(mine.IsEngaging);
+        sim.IssueMove(mine.Id, new Vec2(0f, 0f));
+        Assert.False(mine.IsAttackMove);
+    }
+
+    [Fact]
     public void Guns_DoNotAttack()
     {
         var sim = Open(new[] { "fr_canon75" });

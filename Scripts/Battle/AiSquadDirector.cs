@@ -483,6 +483,8 @@ public static class AiSquadDirector
                 continue;
             }
 
+            AiSquadSmoke.TryScreenAssault(sim, s);
+
             // Assault role: move cleanly to reserved non-overlapping spot inside sector capture zone.
             var spot = sim.SlotPlanner.ReserveSpot(
                 s.Id, objTarget.Position, atkFacing, s.FootprintHalfWidth, s.FootprintHalfDepth, sim, $"atk_{objTarget.Id}");

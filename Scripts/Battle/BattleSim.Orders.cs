@@ -6,10 +6,12 @@ using OverTheVeil.Magic;
 // Squad orders and the routes they plan.
 public sealed partial class BattleSim
 {
-    public void IssueMove(string squadId, Vec2 pos, Vec2? facing = null, bool keepSlotReservation = false)
+    public void IssueMove(string squadId, Vec2 pos, Vec2? facing = null, bool keepSlotReservation = false, bool attackMove = false)
     {
         var s = GetSquad(squadId);
         if (s is null || !s.IsCombatEffective) return;
+        DropOldOrder(s);
+        s.IsAttackMove = attackMove;
         if (!keepSlotReservation) SlotPlanner.Release(s.Id);
         CancelDigHastyTrench(s);
         LeaveTrench(s);
@@ -26,6 +28,7 @@ public sealed partial class BattleSim
         var s = GetSquad(squadId);
         var t = GetSquad(targetId);
         if (s is null || t is null || !s.IsCombatEffective || s.Side == t.Side) return;
+        DropOldOrder(s);
         SlotPlanner.Release(s.Id);
         CancelDigHastyTrench(s);
         // Keep garrisoned ranged squads in cover if target is already within firing range
@@ -47,6 +50,7 @@ public sealed partial class BattleSim
         var tr = Trenches.FirstOrDefault(x => x.Id == trenchId);
         if (s is null || tr is null || tr.IsDestroyed || !s.IsCombatEffective) return;
         if (tr.OccupantSquadId is not null && tr.OccupantSquadId != s.Id || !tr.Suits(s.Def)) return;
+        DropOldOrder(s);
         SlotPlanner.Release(s.Id);
         CancelDigHastyTrench(s);
         LeaveTrench(s);
@@ -72,6 +76,7 @@ public sealed partial class BattleSim
     {
         var s = GetSquad(squadId);
         if (s is null || !s.IsCombatEffective) return;
+        DropOldOrder(s);
         if (!keepSlotReservation) SlotPlanner.Release(s.Id);
         CancelDigHastyTrench(s);
         LeaveTrench(s);
@@ -91,6 +96,7 @@ public sealed partial class BattleSim
         s.Stance = stance;
         if (stance == UnitStance.FallBack)
         {
+            DropOldOrder(s);
             SlotPlanner.Release(s.Id);
             CancelDigHastyTrench(s);
             LeaveTrench(s);
@@ -107,16 +113,21 @@ public sealed partial class BattleSim
         PlanRoute(s, s.TargetPos);
     }
 
+    /// <summary>The way a squad would walk to a goal, without sending it.</summary>
+    public void PreviewRoute(SquadState s, Vec2 goal, List<Vec2> waypoints) =>
+        BattlePathfinder.PlanPath(s.Position, goal, s, Layout, waypoints, new(), null, key => SquadsUsing(s, key));
+
+    private int SquadsUsing(SquadState s, int key)
+    {
+        int n = 0;
+        foreach (var o in Squads)
+            if (o.Id != s.Id && o.Side == s.Side && o.IsAlive && o.March.RouteGoal is not null && o.March.IsHeadingFor(key)) n++;
+        return n;
+    }
+
     private void PlanRoute(SquadState s, Vec2 goal)
     {
-        int SquadsUsing(int key)
-        {
-            int n = 0;
-            foreach (var o in Squads)
-                if (o.Id != s.Id && o.Side == s.Side && o.IsAlive && o.March.RouteGoal is not null && o.March.IsHeadingFor(key)) n++;
-            return n;
-        }
-        BattlePathfinder.PlanPath(s.Position, goal, s, Layout, s.Waypoints, s.March.Passages, s.March.Via, SquadsUsing);
+        BattlePathfinder.PlanPath(s.Position, goal, s, Layout, s.Waypoints, s.March.Passages, s.March.Via, key => SquadsUsing(s, key));
         s.WaypointIndex = 0;
         TrenchLine? startsIn = null, endsIn = null;
         if (!s.Def.Has(UnitTrait.WireCrusher) && !s.Def.Has(UnitTrait.ColossusTerror))

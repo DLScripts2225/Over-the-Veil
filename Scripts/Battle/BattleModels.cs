@@ -173,6 +173,18 @@ public sealed class SquadState
     public float MortarCooldown { get; set; }
     public QueuedMortarOrder? PendingMortar { get; set; }
 
+    /// <summary>Smoke grenades left; only the attacker's infantry has any (BattleSim.SquadSmoke).</summary>
+    public int SmokeCharges { get; set; }
+    public float SmokeCooldown { get; set; }
+    /// <summary>Where the squad is about to throw smoke, once it is close enough or the pause ends.</summary>
+    public Vec2? PendingSmoke { get; set; }
+    /// <summary>Set while the squad walks up to throw smoke.</summary>
+    public OrderToResume? ResumeAfterSmoke { get; set; }
+    /// <summary>On a move, halts to fight enemies it meets (BattleSim.AttackMove).</summary>
+    public bool IsAttackMove { get; set; }
+    /// <summary>Halted on an attack-move to fire.</summary>
+    public bool IsEngaging { get; set; }
+
     public bool IsDiggingHastyTrench { get; set; }
     public Vec2 DigTargetPos { get; set; }
     public float DigElapsed { get; set; }
@@ -188,7 +200,7 @@ public sealed class SquadState
     public bool BarsGround => Def.CanHoldGround || (Def.Has(UnitTrait.ColossusTerror) && TotalHp >= Def.TotalHp * 0.5f);
     public bool IsPinned => Suppression >= 85f && HexSurgeTimer <= 0f;
     public bool IsInTrench => GarrisonTrenchId is not null && IsGarrisoned;
-    public bool IsStationary => Order == OrderKind.Hold || (Order == OrderKind.Garrison && IsGarrisoned);
+    public bool IsStationary => Order == OrderKind.Hold || IsEngaging || (Order == OrderKind.Garrison && IsGarrisoned);
     /// <summary>Guns standing still are in a sandbagged pit; on the move they have no cover.</summary>
     public bool IsInGunPit => Def.Has(UnitTrait.Artillery) && IsCombatEffective && IsStationary && CurrentSpeed < 0.15f;
     public bool FlankAssigned { get; set; }

@@ -6,7 +6,8 @@ namespace OverTheVeil.Battle;
 // Finding the squad under the cursor by its men, and the ring on the ground around them.
 public partial class RegimentView
 {
-    private static readonly Color HostileRing = new(1f, 0.36f, 0.26f);
+    private static readonly Color HostileRing = OrderStyle.Crimson;
+    private const float SmallOnScreen = 170f, NearMen = 9f;
 
     /// <summary>The cursor is over this squad: a fainter ring shows what a click would take.</summary>
     public bool IsHovered { get; set; }
@@ -35,16 +36,23 @@ public partial class RegimentView
         float away = (middle - eye).Dot(ahead);
         if (away < -spread) return best;
         if (away > spread * 1.5f && camera.UnprojectPosition(middle).DistanceTo(at) > spread * perMetre / (away - spread) * 1.5f) return best;
+        Vector2 min = new(float.MaxValue, float.MaxValue), max = new(float.MinValue, float.MinValue);
         for (int i = 0; i < _soldierWorldPos.Length; i++)
         {
             if (!IsManUp(i)) continue;
-            var body = _soldierWorldPos[i] + new Vector3(0f, height, 0f);
+            var body =_soldierWorldPos[i] + new Vector3(0f, height, 0f);
             float depth = (body - eye).Dot(ahead);
             if (depth < 0.5f) continue;
             float reach = MathF.Max(13f, BodyRadius * perMetre / depth);
-            best = MathF.Min(best, camera.UnprojectPosition(body).DistanceTo(at) / reach);
+            var seen = camera.UnprojectPosition(body);
+            best = MathF.Min(best, seen.DistanceTo(at) / reach);
+            min = min.Min(seen);
+            max = max.Max(seen);
         }
-        return best;
+        if (best < 1f || min.X > max.X) return best;
+        // Seen from far off the squad is one small patch, and the gaps between its men belong to it. A man hit directly still counts for more.
+        var patch = new Rect2(min, max - min).Grow(NearMen);
+        return MathF.Max(patch.Size.X, patch.Size.Y) <= SmallOnScreen && patch.HasPoint(at) ? 0.99f : best;
     }
 
     public bool HasManIn(Camera3D camera, Rect2 box)

@@ -7,7 +7,7 @@ public static class DecalTextures
 {
     private static readonly Dictionary<string, Texture2D> Cache = new();
 
-    private static Texture2D Make(string key, int size, Func<float, float, Color> pixel)
+    internal static Texture2D Make(string key, int size, Func<float, float, Color> pixel)
     {
         if (Cache.TryGetValue(key, out var t)) return t;
         var img = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
@@ -26,7 +26,7 @@ public static class DecalTextures
 
     private static float N(float u, float v, float freq) => TerrainTextures.PeriodicNoise((u + 1f) * freq, (v + 1f) * freq, 1024);
 
-    private static float Band(float r, float center, float halfWidth, float soft)
+    internal static float Band(float r, float center, float halfWidth, float soft)
         => 1f - TerrainField.SmoothStep(halfWidth - soft, halfWidth, MathF.Abs(r - center));
 
     /// <summary>Trampled, lime-chalked ring of stakes marking a capture point; tint with Decal.Modulate.</summary>

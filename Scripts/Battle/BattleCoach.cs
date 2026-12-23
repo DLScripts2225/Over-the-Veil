@@ -101,7 +101,7 @@ public sealed class BattleCoach
     public string Text => Step switch
     {
         CoachStep.Select => "Click a squad, or drag a box around several.",
-        CoachStep.Move => "Right-click the ground to send them there. The ring shows how much cover they would have. You can give orders while the battle is paused.",
+        CoachStep.Move => "Right-click the ground to send them there. The marker shows how much cover they would have. You can give orders while the battle is paused.",
         CoachStep.TakeCover => "Right-click one of your own trenches. Men in a trench suffer far less from fire. A shell hole is the next best thing.",
         CoachStep.CastSpell => "Click a violet spell button at the bottom right, then the place it should strike. Spells cost Aether, which comes back with time.",
         CoachStep.Sector when _attacking =>

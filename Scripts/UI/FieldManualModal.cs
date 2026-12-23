@@ -100,6 +100,8 @@ public partial class FieldManualModal : Control
                 "• Left-Click / Drag Marquee Box to select squads; Shift+Click toggles; Double-Click selects all squads of the same type.\n" +
                 "• Control Groups: Ctrl+1..9 saves a group; 1..9 recalls it.\n" +
                 "• Right-Click: Move to ground, attack enemy squad, garrison friendly trench, or assault enemy trench.\n" +
+                "• Shift + Right-Click: Advance and engage. The squads halt to fight whoever comes within good range, then go on.\n" +
+                "• Order Markers: Pale ring for open ground, brass parapet for cover with a dot for every man, amber bracket for advance and engage, crimson crosshair and dashed line for fire on a squad, crossed blades for a charge.\n" +
                 "• Right-Click + Drag: Sets custom formation width and facing direction.\n" +
                 "• Cover: Before you right-click, each squad's new place shows how much less harm rifles would do there: red in the open, amber for light cover, green for good cover. The label at the cursor adds the figure for shells.\n" +
                 $"• Shell Holes: Riflemen sent into one lie and kneel around its rim and suffer {(1f - Rules.ShellHoleRifleDamageMult) * 100f:0}% less from rifles and half as much from shells. Woods and walls take off {(1f - Rules.WoodsRifleDamageMult) * 100f:0}% more. Trenches and pillboxes are best."),
@@ -109,6 +111,7 @@ public partial class FieldManualModal : Control
                 "• Trench Damage: Shells wear trenches down, held or empty, until they are blown in and useless. A squad left in peace in a damaged trench repairs it; Tempest Sappers and Iron Hex squads work twice as fast. A blown-in trench or a broken pillbox cannot be repaired during the battle."),
             ("Frontline Mortars & Smoke Vision",
                 "• Frontline Mortars (Infantry Squads): Press Q for Explosive Mortar (hurts and pins everyone near the blast) or E for Smoke Mortar (dense billowing smoke cloud).\n" +
+                $"• Smoke Grenades (Attacking Infantry): Press G, then click within {Rules.SquadSmokeRange:0} metres. Each squad has {Rules.SquadSmokeCharges}; a cloud lasts {Rules.SquadSmokeDuration:0} seconds and covers less than a mortar's. From a little too far, the squad walks up first.\n" +
                 "• Smoke Cover Rules: Defenders shooting through smoke suffer ~80% loss of fire and broken long-range targeting, while advancing attackers retain strong effectiveness against known trench positions."),
             ("Heavy Artillery Batteries",
                 "• Gun Escort: Every battery brings a small squad of line infantry. It fights and holds ground like any other squad, and is gone after the battle.\n" +
