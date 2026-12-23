@@ -81,6 +81,15 @@ public partial class ArtilleryController : Node3D
         BuildAmmoDepot(Alliance.Entente);
         BuildAmmoDepot(Alliance.CentralPowers);
         SupplyCartView.Preload();
+        PreloadSmoke();
+    }
+
+    /// <summary>The first cloud paints the smoke texture and sets up its materials; made here and thrown away, it cannot stall the opening.</summary>
+    private void PreloadSmoke()
+    {
+        OnSmokeDeployed(new Vec2(0f, 0f), 9.5f, 18f);
+        foreach (var cloud in _smokeVisuals) cloud.Group.Free();
+        _smokeVisuals.Clear();
     }
 
     private void BuildAmmoDepot(Alliance side)

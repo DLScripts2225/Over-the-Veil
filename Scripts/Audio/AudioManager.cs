@@ -168,6 +168,17 @@ public partial class AudioManager : Node
         ApplyMusicVolume();
     }
 
+    /// <summary>Makes every battle sound while the battle loads; the first use of one would otherwise hold up a frame.</summary>
+    public static void PreloadBattle()
+    {
+        if (Instance is null || IsHeadless) return;
+        foreach (var id in SoundIds.All.Concat(SoundIds.Cues))
+        {
+            try { Instance.GetStream(id); }
+            catch { /* as when playing: a missing sound stays silent */ }
+        }
+    }
+
     private AudioStream GetStream(string id)
     {
         if (_streams.TryGetValue(id, out var s)) return s;

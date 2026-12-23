@@ -1,6 +1,6 @@
 # Performance plan: 16 against 16 battle
 
-Measured 2026-12-23. **Status: steps 1 and 2 are done (results just below). Step 3 waits for approval.** Everything from "In short" on describes the game before the fixes.
+Measured 2026-12-23. **Status: finished. Steps 1 and 2 are done (results just below); step 3 was declined on 2026-12-23, so the picture stays as it is.** Everything from "In short" on describes the game before the fixes.
 
 ## Result of steps 1 and 2
 
@@ -26,6 +26,12 @@ What was built:
 - **Dropped:** blending each man's bones once per frame. A prototype showed that it would save only about 1 ms and add work for the processor.
 
 With the HUD mask or the ground texture switched on and off in a frozen battle, the picture above the panel changed no more than between two shots of the same scene. The soldiers were compared by eye. Loading does more work now; how much longer it takes was not measured.
+
+### Afterwards: the opening frame and the ground heights
+
+- **Opening frame: 47 to 37 ms** (first 45 s, no recorder, `artifacts/perf_capture/opening`; no later frame over 31 ms). About half of the time counted as AI was the first smoke cloud, whose texture and materials were made on the spot. One is now made and thrown away while loading (`ArtilleryController.PreloadSmoke`), and so is every battle sound (`AudioManager.PreloadBattle`, about 80 ms of loading), which used to cost up to 5.5 ms at first use. 18 ms remain in the AI step, once per battle; not pursued.
+- **Ground heights:** the bug under "Also noticed" was real and is fixed. The cache now follows `TerrainField.LayoutVersion` (`TerrainTexturesTests`).
+- Do not time things with `GD.Print` in a captured battle: each line stalled a frame by 25 to 100 ms.
 
 ## In short
 
@@ -139,7 +145,7 @@ Spreading out orders could change battle results slightly, so warming up comes f
 | Simpler meshes for soldiers' shadows only | `RegimentView.cs`, `SkinnedSoldiers.cs` | 1 to 2 ms | None expected at the usual distances |
 | Bake the terrain's slow noise into a texture | `passchendaele_mud_water.gdshader`, `TerrainMeshBuilder.cs` | 1 to 2 ms | None intended; compare film frames |
 
-### Step 3: small trade-offs, each needs your yes
+### Step 3: small trade-offs (declined, not built)
 
 | Fix | Files | Expected gain | What you might notice |
 |---|---|---|---|

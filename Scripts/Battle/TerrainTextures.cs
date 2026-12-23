@@ -7,6 +7,7 @@ public static class TerrainTextures
     private const float HeightHalfW = 70f;
     private const float HeightHalfD = 60f;
     private static float[]? _heightCache;
+    private static int _heightsOf; // the TerrainField.LayoutVersion in the cache
 
     /// <summary>Fast O(1) bilinear cached ground height; falls back to TerrainField outside playfield.</summary>
     public static float SampleHeight(float x, float z)
@@ -14,8 +15,9 @@ public static class TerrainTextures
         if (MathF.Abs(x) > HeightHalfW || MathF.Abs(z) > HeightHalfD)
             return TerrainField.SampleHeight(x, z);
 
-        if (_heightCache is null)
+        if (_heightCache is null || _heightsOf != TerrainField.LayoutVersion)
         {
+            _heightsOf = TerrainField.LayoutVersion;
             _heightCache = new float[HeightGridSize * HeightGridSize];
             for (int gz = 0; gz < HeightGridSize; gz++)
             {

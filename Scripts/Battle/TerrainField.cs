@@ -17,8 +17,12 @@ public static class TerrainField
     public static readonly Crater[] DefaultCraters = BuildCraters();
     public static Crater[] Craters { get; private set; } = DefaultCraters;
 
+    /// <summary>Goes up whenever another battlefield is set, so that caches of its ground know to start afresh.</summary>
+    public static int LayoutVersion { get; private set; }
+
     public static void ApplyLayout(BattlefieldLayout layout)
     {
+        LayoutVersion++;
         ActiveLayout = layout;
         Craters = layout.Craters;
         TrenchLines.SetLines(layout.FireLines, layout.AuxLines);
@@ -27,6 +31,7 @@ public static class TerrainField
 
     public static void ResetDefault()
     {
+        LayoutVersion++;
         ActiveLayout = null;
         Craters = DefaultCraters;
         TrenchLines.ResetDefault();

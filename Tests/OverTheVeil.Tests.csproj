@@ -56,6 +56,7 @@
     <Compile Include="..\Scripts\Battle\PillboxInterior.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattlefieldLayout.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\TerrainField.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\TerrainTextures.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\TerrainMovement.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\FormationLayout.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\SoldierLocomotion.cs" LinkBase="Battle" />

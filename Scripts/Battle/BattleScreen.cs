@@ -189,6 +189,7 @@ public partial class BattleScreen : Node3D
         BuildHud();
         UpdateHud();
         _cues = new BattleCues(_sim, _playerSide);
+        Audio.AudioManager.PreloadBattle();
         Audio.AudioManager.PlayAmbient(Audio.SoundIds.AmbientTrench);
         Audio.AudioManager.PlayMusic(Audio.MusicMood.Battle);
     }
