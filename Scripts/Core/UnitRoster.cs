@@ -19,8 +19,8 @@ public static class UnitRoster
         // ---- Britain ----
         new("gb_tommy", Nation.Britain, "Tommy Riflemen", false, 28, 100, 10, 15, 30, 9, 78, 4.2f, 105, 0, MadMinute, "gb_tommy"),
         new("gb_vickers", Nation.Britain, "Vickers MG Team", false, 6, 125, 10, 48, 42, 4, 70, 2.6f, 150, 0, HeavySuppression, "gb_mg"),
-        new("gb_markiv", Nation.Britain, "Mark IV Landship", false, 1, 1800, 85, 40, 36, 35, 95, 2.2f, 300, 0, TrenchCrosser | WireCrusher | Armored, "gb_tank"),
-        new("gb_mistwalkers", Nation.Britain, "Mist-Walkers", true, 16, 145, 20, 14, 18, 26, 85, 5.4f, 160, 30, ShroudStep, "gb_mistwalker"),
+        new("gb_markiv", Nation.Britain, "Mark IV Landship", false, 1, 1650, 85, 40, 36, 35, 95, 2.2f, 300, 0, TrenchCrosser | WireCrusher | Armored | ArmorPiercing, "gb_tank"),
+        new("gb_mistwalkers", Nation.Britain, "Mist-Walkers", true, 16, 185, 20, 14, 18, 30, 85, 5.4f, 160, 30, ShroudStep, "gb_mistwalker"),
         new("gb_sappers", Nation.Britain, "Tempest Sappers", true, 10, 140, 30, 30, 22, 12, 80, 4.0f, 190, 40, ArcConduit | ArmorPiercing, "gb_sapper"),
 
         // ---- Germany ----
@@ -28,13 +28,13 @@ public static class UnitRoster
         new("de_sturm", Nation.Germany, "Sturmtruppen", false, 18, 135, 25, 22, 18, 22, 88, 5.0f, 175, 0, TrenchRaiders, "de_sturm"),
         new("de_minenwerfer", Nation.Germany, "Minenwerfer Crew", false, 5, 90, 5, 50, 55, 4, 65, 2.2f, 185, 0, HighArcBombard | Indirect | Artillery | ArmorPiercing, "de_mortar"),
         new("de_ironhex", Nation.Germany, "Iron Hex Squads", true, 12, 270, 62, 18, 23, 28, 95, 3.6f, 210, 40, RunicPlate | WireCrusher | Armored, "de_ironhex"),
-        new("de_alchemists", Nation.Germany, "Blight Alchemists", true, 10, 125, 25, 24, 26, 9, 78, 4.0f, 180, 35, ViridianHazard | ArmorPiercing, "de_alchemist"),
+        new("de_alchemists", Nation.Germany, "Blight Alchemists", true, 10, 160, 25, 27, 26, 9, 78, 4.0f, 180, 35, ViridianHazard | ArmorPiercing, "de_alchemist"),
 
         // ---- Austria-Hungary ----
         new("ah_landwehr", Nation.AustriaHungary, "k.u.k. Landwehr", false, 32, 90, 8, 10, 27, 9, 65, 4.3f, 85, 0, MassConscription, "ah_landwehr"),
         new("ah_bosniaks", Nation.AustriaHungary, "Bosniak Assault Bn.", false, 20, 125, 15, 12, 22, 23, 85, 4.8f, 150, 0, FierceResolve, "ah_fez"),
         new("ah_skoda", Nation.AustriaHungary, "Skoda 305mm Mortar", false, 4, 110, 10, 85, 85, 3, 65, 1.5f, 260, 0, FortressBreaker | Indirect | Artillery | ArmorPiercing, "ah_siegemortar"),
-        new("ah_muddead", Nation.AustriaHungary, "Mud-Dead Revenants", true, 24, 70, 15, 0, 0, 14, U, 3.7f, 120, 25, DreadUndying | Unbreakable | Dread, "ah_revenant"),
+        new("ah_muddead", Nation.AustriaHungary, "Mud-Dead Revenants", true, 24, 58, 15, 0, 0, 14, U, 3.7f, 160, 35, DreadUndying | Unbreakable | Dread, "ah_revenant"),
         new("ah_golem", Nation.AustriaHungary, "Prague Golem", true, 1, 2200, 80, 0, 0, 64, U, 2.6f, 280, 60, ColossusTerror | Unbreakable | Terror | WireCrusher | Armored, "ah_golem"),
     };
 

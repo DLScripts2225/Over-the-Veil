@@ -584,7 +584,7 @@ public partial class RegimentView : Node3D
         if (Squad.CorrodedTimer > 0f) status += " [CORRODED]";
         if (Squad.HexSurgeTimer > 0f) status += " [HEX]";
         if (Squad.BlindedTimer > 0f) status += " [BLIND]";
-        string nextBanner = $"{Squad.Def.Name} ({alive}/{Squad.Def.ModelCount}){state}{status}";
+        string nextBanner = $"{Squad.Name} ({alive}/{Squad.FullStrength}){state}{status}";
         if (nextBanner != _lastBannerText)
         {
             _lastBannerText = nextBanner;

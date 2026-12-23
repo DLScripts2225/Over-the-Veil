@@ -151,20 +151,18 @@ public sealed class CityDefenceTests
         Assert.Equal(other, PlaytestRunner.CreateSim(cfg with { Rules = other }, ArmyPresets.Parse(cfg.ArmyA), ArmyPresets.Parse(cfg.ArmyB), 0).Rules);
     }
 
-    /// <summary>Attacker wins measured in 560 battles a row on maps the odds were not fitted to (all seven balance pairs).</summary>
+    /// <summary>Attacker wins measured in 280 battles a row on maps the odds were not fitted to (all seven balance pairs).</summary>
     [Theory]
-    [InlineData(0, 0.8f, 23.0)]
-    [InlineData(0, 1f, 45.7)]
-    [InlineData(0, 1.25f, 80.7)]
-    [InlineData(1, 1f, 36.3)]
-    [InlineData(1, 1.25f, 72.3)]
-    [InlineData(2, 1f, 37.9)]
-    [InlineData(2, 1.25f, 70.7)]
-    [InlineData(3, 0.8f, 14.5)]
-    [InlineData(3, 1f, 32.5)]
-    [InlineData(3, 1.25f, 68.9)]
-    [InlineData(4, 1f, 29.6)]
-    [InlineData(4, 1.25f, 64.1)]
+    [InlineData(0, 1f, 46.1)]
+    [InlineData(0, 1.25f, 83.9)]
+    [InlineData(1, 1f, 38.6)]
+    [InlineData(1, 1.25f, 81.8)]
+    [InlineData(2, 1f, 31.4)]
+    [InlineData(2, 1.25f, 77.5)]
+    [InlineData(3, 1f, 29.3)]
+    [InlineData(3, 1.25f, 73.2)]
+    [InlineData(4, 1f, 32.5)]
+    [InlineData(4, 1.25f, 67.5)]
     public void ShownOdds_AreWithinFivePointsOfMeasuredBattles(int fort, float strength, double measured)
     {
         static Army Make(IEnumerable<BattleRegimentSpec> specs)

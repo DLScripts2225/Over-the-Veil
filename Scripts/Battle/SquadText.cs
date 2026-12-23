@@ -55,5 +55,5 @@ public static class SquadText
         _ => "firing at will",
     };
 
-    public static string Men(SquadState sq) => $"{sq.AliveModels} of {sq.Def.ModelCount}";
+    public static string Men(SquadState sq) => $"{sq.AliveModels} of {sq.FullStrength}";
 }

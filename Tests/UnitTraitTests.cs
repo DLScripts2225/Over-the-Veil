@@ -177,8 +177,8 @@ public sealed class UnitTraitTests
 
         sim.Step(0.05f);
         float dmg = tankHpBefore - tank.TotalHp;
-        // Golem 62 * 1.60 (Colossus vs Armored) * 0.05 = 4.96 (> 3.1 without bonus)
-        Assert.True(dmg >= 4.9f);
+        // Golem 64 * 1.25 (Colossus vs Armored) * 0.05 = 4.0 (3.2 without bonus)
+        Assert.True(dmg >= 3.9f);
         Assert.True(tank.Morale < tank.Def.Morale);
     }
 }

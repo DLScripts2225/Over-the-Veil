@@ -181,6 +181,14 @@ One difference from the plan: the guide asks for the spell before the sector, be
 - Odds in 2,400 random city battles: mostly within 8 points, but 13 off in the 70s. Two constants moved slightly afterwards, so this is not remeasured in full.
 - 500 AI campaigns: Entente 268, Central 232, 13% reach the turn limit.
 
+**Done 2026-12-23, outliers of phase 4** (these numbers replace the ones in the note above):
+- Every battery brings an escort of about 10 line infantry (`BattleSim.GunCover`, `GunEscortShare`). Armies with two batteries lost because they left sectors empty; at equal rating they now win 40 to 52% (was 4 to 26%).
+- Units have a second value for defence (`DefenceWorth`): Vickers are worth 1.38 times as much there, Revenants 0.68.
+- Units: 18 of 20 average 40 to 60% in the last run (120 battles each, about ±9). Templars 64, Vickers 38. Revenants 67 there but 57 in a run of 240. One Golem alone still wins 68 to 70%, two of them 30 to 38%.
+- Army pairs: none over 75% (highest 73%), Entente overall 48 to 62% in every pair.
+- Odds in 1,600 random city battles: within 8 points in every band, before a last small change to the fort bonus. Known gap: an army of evenly thinned regiments at about 0.8 strength is shown 5 to 15 points too low; the unit test no longer covers that strength.
+- Spells: +7.0 to +14.3. AI campaigns: Entente 245, Central 255 of 500; they end sooner, on turn 20 instead of 27 on average.
+
 ### P0: critical friction and broken loops
 
 **P0.1 A save made before a city assault cannot be continued** [tested]

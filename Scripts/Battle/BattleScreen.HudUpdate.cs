@@ -11,7 +11,7 @@ public partial class BattleScreen
 {
     private BattleUnitCard MakeUnitCard(SquadState sq)
     {
-        var card = new BattleUnitCard(sq.Def, sq.Def.Name, () => OnUnitCardClicked(sq.Id));
+        var card = new BattleUnitCard(sq.Def, sq.Name, () => OnUnitCardClicked(sq.Id));
         UiKit.BindHoverTip(card, _hoverCard, () => DescribeSquadTip(sq.Id));
         return card;
     }
@@ -117,7 +117,7 @@ public partial class BattleScreen
             if (sq is not null)
             {
                 string cover = SquadText.Protection(sq, _sim.Rules);
-                _cardLabel.Text = $"{sq.Def.Name}{(sq.Stance == UnitStance.Standard ? "" : ", " + SquadText.Stance(sq.Stance))}. {SquadText.Status(sq)}{(cover.Length > 0 && !sq.IsRouted ? $": {cover}" : "")}.";
+                _cardLabel.Text = $"{sq.Name}{(sq.Stance == UnitStance.Standard ? "" : ", " + SquadText.Stance(sq.Stance))}. {SquadText.Status(sq)}{(cover.Length > 0 && !sq.IsRouted ? $": {cover}" : "")}.";
             }
         }
         else if (_selection.SelectedIds.Count > 1)
@@ -163,7 +163,7 @@ public partial class BattleScreen
         if (sq is null) return "";
         string cover = SquadText.Protection(sq, _sim.Rules);
         string nerve = sq.Def.IsUnbreakable ? "Never breaks." : $"Morale {sq.Morale:0} of {sq.Def.Morale:0} (blue bar), under fire {sq.Suppression:0}% (orange bar).";
-        return $"{sq.Def.Name}, {SquadText.Stance(sq.Stance)}: {SquadText.Men(sq)} left. {SquadText.Status(sq)}{(cover.Length > 0 ? $", {cover}" : "")}. {nerve}";
+        return $"{sq.Name}, {SquadText.Stance(sq.Stance)}: {SquadText.Men(sq)} left. {SquadText.Status(sq)}{(cover.Length > 0 ? $", {cover}" : "")}. {nerve}";
     }
 
     private string DescribeArtilleryTip(string batteryId)

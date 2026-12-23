@@ -321,7 +321,7 @@ public sealed class AsymmetricBattleTests
     [Fact]
     public void HastyTrench_AttackingAiUsesHastyTrenchesInNoMansLand()
     {
-        var rules = new BattleRulesConfig(HastyTrenchMaxUses: 3, HastyTrenchDigSeconds: 12f);
+        var rules = new BattleRulesConfig(HastyTrenchMaxUses: 3, HastyTrenchDigSeconds: 12f, GunEscortShare: 0f); // one squad under test
         var sim = MakeSim(attacker: Alliance.CentralPowers, defender: Alliance.Entente, player: Alliance.Entente, rules: rules);
 
         // Position an attacking infantry squad inside No Man's Land under moderate suppression

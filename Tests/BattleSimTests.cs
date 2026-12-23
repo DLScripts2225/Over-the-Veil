@@ -20,7 +20,7 @@ public sealed class BattleSimTests
             null);
 
         var sim = new BattleSim(setup);
-        Assert.Equal(3, sim.Squads.Count);
+        Assert.Equal(4, sim.Squads.Count); // three regiments and the escort of the guns
         Assert.Equal(4, sim.Objectives.Count);
 
         sim.IssueMove("Entente_0", new Vec2(0f, 0f));

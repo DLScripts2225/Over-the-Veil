@@ -148,7 +148,7 @@ public sealed partial class BattleSim
             {
                 float elanMult = atk.Def.Has(UnitTrait.Elan) ? 1.25f : 1f;
                 float chargeMult = atk.Stance == UnitStance.Charge ? 1.30f : 1f;
-                float colossusMult = (atk.Def.Has(UnitTrait.ColossusTerror) && target.Def.Has(UnitTrait.Armored)) ? 1.60f : 1f;
+                float colossusMult = (atk.Def.Has(UnitTrait.ColossusTerror) && target.Def.Has(UnitTrait.Armored)) ? 1.25f : 1f;
                 if (atk.Def.Has(UnitTrait.ColossusTerror) && target.IsInTrench) DamageTrench(target.GarrisonTrenchId, dt / 5f); // about five seconds to flatten one
 
                 float parapetMult = target.CurrentCover switch

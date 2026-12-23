@@ -134,6 +134,7 @@ public sealed partial class BattleSim
         float sideSign = side == Alliance.Entente ? -1f : 1f;
         Vec2 facing = side == Alliance.Entente ? new Vec2(0f, 1f) : new Vec2(0f, -1f);
         int count = specs.Count;
+        var all = WithEscorts(specs);
 
         float moralePenalty = fatigue switch
         {
@@ -175,16 +176,16 @@ public sealed partial class BattleSim
             float rearBaseZ = sideSign * 36f;
             float supportBaseZ = sideSign * 22f;
 
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < all.Count; i++)
             {
-                var spec = specs[i];
+                var spec = all[i];
                 var def = UnitRoster.Get(spec.UnitId);
                 bool canGarrison = def.CanGarrison;
                 SquadState sq;
                 if (canGarrison && orderedTrenches.Find(t => t.Suits(def)) is { } tr)
                 {
                     orderedTrenches.Remove(tr);
-                    sq = new SquadState($"{side}_{i}", i, side, def, spec.ModelCount, tr.Center, facing)
+                    sq = new SquadState($"{side}_{i}", i < count ? i : -1, side, def, spec.ModelCount, tr.Center, facing)
                     {
                         Order = OrderKind.Garrison,
                         GarrisonTrenchId = tr.Id,
@@ -197,15 +198,16 @@ public sealed partial class BattleSim
                 else if (def.Has(UnitTrait.Artillery))
                 {
                     float x = (artIdx++ - 0.5f) * 14f;
-                    sq = new SquadState($"{side}_{i}", i, side, def, spec.ModelCount, ClampToField(new Vec2(x, rearBaseZ)), facing);
+                    sq = new SquadState($"{side}_{i}", i < count ? i : -1, side, def, spec.ModelCount, ClampToField(new Vec2(x, rearBaseZ)), facing);
                 }
                 else
                 {
                     float x = (supportIdx++ - 0.5f) * 14f;
-                    sq = new SquadState($"{side}_{i}", i, side, def, spec.ModelCount, ClampToField(new Vec2(x, supportBaseZ)), facing);
+                    sq = new SquadState($"{side}_{i}", i < count ? i : -1, side, def, spec.ModelCount, ClampToField(new Vec2(x, supportBaseZ)), facing);
                 }
                 if (!def.IsUnbreakable && moralePenalty > 0f)
                     sq.Morale = Math.Max(20f, sq.Morale - moralePenalty);
+                sq.IsEscort = i >= count;
                 AddSquad(sq);
             }
             return;
@@ -213,15 +215,18 @@ public sealed partial class BattleSim
 
         // Attacker staging deployment across No Man's Land
         float baseZ = sideSign * 26f;
-        for (int i = 0; i < count; i++)
+        var guns = Enumerable.Range(0, count).Where(i => EscortFor(specs[i], Rules) is not null).ToList();
+        for (int i = 0; i < all.Count; i++)
         {
-            var spec = specs[i];
+            var spec = all[i];
             var def = UnitRoster.Get(spec.UnitId);
-            float spread = (i - (count - 1) * 0.5f) * 12f;
+            int place = i < count ? i : guns[i - count]; // an escort stands in front of its battery
+            float spread = (place - (count - 1) * 0.5f) * 12f;
             float z = baseZ + (def.Has(UnitTrait.Artillery) ? sideSign * 10f : 0f);
-            var sq = new SquadState($"{side}_{i}", i, side, def, spec.ModelCount, ClampToField(new Vec2(spread, z)), facing);
+            var sq = new SquadState($"{side}_{i}", i < count ? i : -1, side, def, spec.ModelCount, ClampToField(new Vec2(spread, z)), facing);
             if (!def.IsUnbreakable && moralePenalty > 0f)
                 sq.Morale = Math.Max(20f, sq.Morale - moralePenalty);
+            sq.IsEscort = i >= count;
             AddSquad(sq);
         }
     }

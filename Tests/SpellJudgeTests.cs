@@ -92,6 +92,35 @@ public sealed class SpellJudgeTests
     }
 
     [Fact]
+    public void Vickers_AreWorthMoreInDefence_AndRevenantsInAttack()
+    {
+        var guns = new Regiment("gb_vickers");
+        var dead = new Regiment("ah_muddead");
+        Assert.True(guns.StrengthIn(1914, defending: true) > guns.StrengthIn(1914));
+        Assert.True(dead.StrengthIn(1914, defending: true) < dead.StrengthIn(1914));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ABattery_BringsAnEscortThatHoldsGround_ButIsNoRegiment(bool gunsAttack)
+    {
+        var guns = new BattleRegimentSpec[] { new("de_minenwerfer", 5), new("de_infanterie", 28) };
+        var foe = new BattleRegimentSpec[] { new("fr_poilu", 28) };
+        var (atk, def) = gunsAttack ? (Alliance.CentralPowers, Alliance.Entente) : (Alliance.Entente, Alliance.CentralPowers);
+        var sim = new BattleSim(new BattleSetup("s", "S", atk, def, gunsAttack ? guns : foe, gunsAttack ? foe : guns, null));
+
+        var escort = Assert.Single(sim.Squads, s => s.IsEscort);
+        Assert.Equal("de_infanterie", escort.Def.Id);
+        Assert.Equal(10, escort.AliveModels);
+        Assert.True(escort.Def.CanHoldGround);
+        var outcome = sim.BuildOutcome();
+        Assert.Equal(gunsAttack ? 2 : 1, outcome.AttackerSurvivingModels.Count);
+        Assert.Equal(gunsAttack ? 1 : 2, outcome.DefenderSurvivingModels.Count);
+        Assert.Null(BattleSim.EscortFor(foe[0], sim.Rules));
+    }
+
+    [Fact]
     public void Guns_CountForLessWhenTheirArmyDefends()
     {
         var army = new[] { new Regiment("fr_poilu"), new Regiment("fr_canon75") };

@@ -148,6 +148,11 @@ public sealed class SquadState
     public Vec2? HoldFacing { get; set; }
 
     public int StartingModels { get; }
+
+    /// <summary>Riflemen who came with a battery (see BattleSim.GunCover), not a regiment of the army.</summary>
+    public bool IsEscort { get; set; }
+    public string Name => IsEscort ? "Gun Escort" : Def.Name;
+    public int FullStrength => IsEscort ? StartingModels : Def.ModelCount;
     public int AliveModels { get; set; }
     public float CurrentModelHp { get; set; }
     public float Morale { get; set; }

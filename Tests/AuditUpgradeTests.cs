@@ -187,7 +187,7 @@ public sealed class AuditUpgradeTests
         var atk = new Army("a", "A", Alliance.Entente, Nation.France, "paris");
         atk.Regiments.Add(new Regiment("fr_poilu"));
         var def = new Army("b", "B", Alliance.CentralPowers, Nation.Germany, "metz");
-        def.Regiments.Add(new Regiment("de_infanterie"));
+        def.Regiments.Add(new Regiment("ah_landwehr")); // an even match in the open
 
         int open = AutoResolve.EstimateOdds(atk, def, defenderFortLevel: 0, EuropeTerrainKind.Plains, false).WinChancePercent;
         int fort = AutoResolve.EstimateOdds(atk, def, defenderFortLevel: 2, EuropeTerrainKind.Mountain, true).WinChancePercent;

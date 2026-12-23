@@ -109,6 +109,7 @@ public partial class FieldManualModal : Control
                 "• Frontline Mortars (Infantry Squads): Press Q for Explosive Mortar (hurts and pins everyone near the blast) or E for Smoke Mortar (dense billowing smoke cloud).\n" +
                 "• Smoke Cover Rules: Defenders shooting through smoke suffer ~80% loss of fire and broken long-range targeting, while advancing attackers retain strong effectiveness against known trench positions."),
             ("Heavy Artillery Batteries",
+                "• Gun Escort: Every battery brings a small squad of line infantry. It fights and holds ground like any other squad, and is gone after the battle.\n" +
                 "• Batteries: Light Field Gun (10 shells a salvo), Trench Mortar (14 shells, can breach trenches), Heavy Howitzer (22 shells, can breach trenches).\n" +
                 "• Point Fire: Left-click target. Creeping Barrage / Smoke Barrage: Left-click and drag a barrage corridor. Right-Click or Esc cancels.")
         }),

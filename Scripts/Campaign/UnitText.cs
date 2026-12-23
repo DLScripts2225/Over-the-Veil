@@ -9,7 +9,7 @@ public static class UnitText
 
     private static string Role(UnitDefinition u) =>
         u.Has(UnitTrait.HeavySuppression) ? "machine guns that pin attackers down"
-        : u.Has(UnitTrait.Artillery) ? "artillery that shells from far behind the line"
+        : u.Has(UnitTrait.Artillery) ? "artillery that shells from far behind the line, with a small infantry escort"
         : u.Has(UnitTrait.TrenchCrosser) ? "a tank that crushes wire and shrugs off rifle fire"
         : u.Has(UnitTrait.ColossusTerror) ? "a giant that terrifies men and smashes trenches"
         : u.Has(UnitTrait.Cavalry) ? "fast riders for wide flanking attacks"
