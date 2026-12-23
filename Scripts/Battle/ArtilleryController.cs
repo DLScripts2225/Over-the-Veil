@@ -80,6 +80,7 @@ public partial class ArtilleryController : Node3D
 
         BuildAmmoDepot(Alliance.Entente);
         BuildAmmoDepot(Alliance.CentralPowers);
+        SupplyCartView.Preload();
     }
 
     private void BuildAmmoDepot(Alliance side)

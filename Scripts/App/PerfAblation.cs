@@ -16,6 +16,7 @@ public static class PerfAblation
 
     public static async Task RunAsync(GameStateNode game, BattleScreen battle, float second, string folder)
     {
+        var only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--perf-tests="))?["--perf-tests=".Length..].Split(',') ?? [];
         var sim = battle.GetSim();
         var tree = game.GetTree();
         var viewport = tree.Root.GetViewportRid();
@@ -58,21 +59,21 @@ public static class PerfAblation
 
         var plain = new StandardMaterial3D { AlbedoColor = new Color(0.4f, 0.36f, 0.3f) };
         var own = regiments.Select(g => g.MaterialOverride).ToArray();
-        MeshInstance3D? mask = null;
-        void MaskHud(bool off)
-        {
-            mask?.QueueFree();
-            mask = null;
-            if (off) return;
-            mask = HudMask(battle, tree.Root.GetCamera3D());
-            battle.AddChild(mask);
-        }
+        var detail = regiments.Select(g => g.LodBias).ToArray();
+        var castingAs = casting.Select(g => g.CastShadow).ToArray();
+        var hudMask = battle.GetRtsCamera().Camera.GetChildren().OfType<HudMask>().First();
+        var ground = (ShaderMaterial)((MeshInstance3D)terrain).MaterialOverride;
 
         var tests = new (string Name, Action<bool> Set)[]
         {
             ("baseline", _ => { }),
             ("sun shadows off", on => sun.ShadowEnabled = on),
-            ("soldiers cast no shadow", on => Cast(casting, on)),
+            ("soldiers cast no shadow", on =>
+            {
+                for (int i = 0; i < casting.Length; i++)
+                    if (castingAs[i] == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly) casting[i].Visible = on; // it would be drawn as a second man
+                    else casting[i].CastShadow = on ? castingAs[i] : GeometryInstance3D.ShadowCastingSetting.Off;
+            }),
             ("terrain casts no shadow", on => Cast(new[] { terrain }, on)),
             ("scenery casts no shadow", on => Cast(scenery, on)),
             ("shadow filter: hard", on => RenderingServer.DirectionalSoftShadowFilterSetQuality(on ? RenderingServer.ShadowQuality.SoftMedium : RenderingServer.ShadowQuality.Hard)),
@@ -99,11 +100,12 @@ public static class PerfAblation
             ("3D at half resolution", on => tree.Root.Scaling3DScale = on ? 1f : 0.5f),
             ("mesh LOD threshold 3 px", on => tree.Root.MeshLodThreshold = on ? 1f : 3f),
             ("shadow map 2048", on => RenderingServer.DirectionalShadowAtlasSetSize(on ? GraphicsSettings.CurrentConfig.DirectionalShadowSize : 2048, true)),
-            ("soldiers at a third of the detail", on => { foreach (var g in regiments) g.LodBias = on ? 1f : 0.33f; }),
+            ("soldiers at a third of the detail", on => { for (int i = 0; i < regiments.Length; i++) regiments[i].LodBias = on ? detail[i] : detail[i] * 0.33f; }),
             ("soldiers in a plain material", on => { for (int i = 0; i < regiments.Length; i++) regiments[i].MaterialOverride = on ? own[i] : plain; }),
-            ("nothing drawn behind the HUD panel", MaskHud),
+            ("battle drawn behind the HUD panel too", on => { hudMask.SetProcess(on); hudMask.Visible = on; }),
+            ("ground noise worked out per pixel", on => ground.SetShaderParameter("ground_noise_half", on ? GroundNoise.HalfSize : 0f)),
             ("baseline again", _ => { }),
-        };
+        }.Where(t => only.Length == 0 || t.Name.StartsWith("baseline") || only.Any(o => t.Name.Contains(o))).ToArray();
 
         var text = new StringBuilder("camera,test,frame_ms,gpu_ms,render_cpu_ms,draw_calls,shadow_draw_calls,primitives,shadow_primitives\n");
         GD.Print($"[Perf] frozen at {sim.ElapsedTime:0.0} s: {decals.Length} decals ({shadowDecals.Length} contact, {craterDecals.Length} crater), {lights.Length} lights, {particles.Length} particle systems, {regiments.Length} regiment meshes, {scenery.Length} scenery meshes, {layers.Length} canvas layers");
@@ -131,27 +133,12 @@ public static class PerfAblation
                 text.Append(CultureInfo.InvariantCulture, $"{PerfCamera.Shots[shot].Name},{name},{Median(frame):0.000},{Median(gpu):0.000},{Median(cpu):0.000},")
                     .Append(CultureInfo.InvariantCulture, $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)},{Info(RenderingServer.ViewportRenderInfoType.Shadow, RenderingServer.ViewportRenderInfo.DrawCallsInFrame)},")
                     .Append(CultureInfo.InvariantCulture, $"{Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)},{Info(RenderingServer.ViewportRenderInfoType.Shadow, RenderingServer.ViewportRenderInfo.PrimitivesInFrame)}\n");
+                if (only.Length > 0) game.SaveShot(Path.Combine(folder, $"{PerfCamera.Shots[shot].Name}_{name}.png")); // to compare the pictures
                 set(true);
             }
         }
         File.WriteAllText(Path.Combine(folder, "ablation.csv"), text.ToString());
         GD.Print("[Perf] ablation done");
-    }
-
-    /// <summary>A black sheet just before the lens that hides whatever the bottom HUD panel covers anyway.</summary>
-    private static MeshInstance3D HudMask(BattleScreen battle, Camera3D camera)
-    {
-        var panel = battle.FindChildren("*", nameof(PanelContainer), true, false).OfType<PanelContainer>().Where(p => p.IsVisibleInTree())
-            .Select(p => p.GetGlobalRect()).OrderByDescending(r => r.Area).First();
-        GD.Print($"[Perf] HUD panel {panel} of {battle.GetViewport().GetVisibleRect().Size}");
-        float depth = camera.Near * 1.5f;
-        var corners = new[] { panel.Position, new(panel.End.X, panel.Position.Y), panel.End, new(panel.Position.X, panel.End.Y) };
-        var mesh = new ImmediateMesh();
-        mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles);
-        foreach (int i in new[] { 0, 1, 2, 0, 2, 3 }) mesh.SurfaceAddVertex(camera.ProjectPosition(corners[i], depth));
-        mesh.SurfaceEnd();
-        var black = new StandardMaterial3D { AlbedoColor = Colors.Black, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
-        return new MeshInstance3D { Mesh = mesh, MaterialOverride = black, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
     private static double Median(List<double> values)

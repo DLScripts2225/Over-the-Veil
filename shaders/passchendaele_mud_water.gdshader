@@ -12,6 +12,8 @@ group_uniforms Ground_Tiles;
 // Layers: churned mud, trampled earth, rubble, dead grass (Tools/AssetPipeline/ground). Colour is a tint, alpha is height.
 uniform sampler2DArray ground_colour : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray ground_normal : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D ground_noise : filter_linear, repeat_disable; // the three fbm() values of fragment(), made once by GroundNoise.cs
+uniform float ground_noise_half = 0.0; // metres it reaches from the middle of the field; 0 = work everything out here
 uniform vec3 dead_grass_color : source_color = vec3(0.27, 0.25, 0.20);
 uniform float tile_metres : hint_range(1.0, 12.0) = 4.0;
 uniform float grass_amount : hint_range(0.0, 1.0) = 0.4;
@@ -115,10 +117,17 @@ void vertex() {
 void fragment() {
 	vec2 wp = v_world_pos.xz;
 
-	float macro = fbm(wp * world_scale * 0.25);
-	float height = fbm(wp * world_scale);
-
-	float patches = fbm(wp * 0.11 + vec2(71.0, 13.0));
+	float macro, height, patches;
+	if (max(abs(wp.x), abs(wp.y)) < ground_noise_half - 0.1) {
+		vec3 noise = textureLod(ground_noise, wp / (2.0 * ground_noise_half) + 0.5, 0.0).rgb;
+		macro = noise.r;
+		height = noise.g;
+		patches = noise.b;
+	} else {
+		macro = fbm(wp * world_scale * 0.25);
+		height = fbm(wp * world_scale);
+		patches = fbm(wp * 0.11 + vec2(71.0, 13.0));
+	}
 	float horizon_fade = 1.0 - smoothstep(48.0, 92.0, length(wp));
 
 	// How much of each ground lies here; the higher surface wins, so stones and tufts poke out of the mud.

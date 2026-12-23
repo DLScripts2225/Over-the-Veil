@@ -151,6 +151,7 @@ public partial class BattleScreen
         botPanel.OffsetTop = -168;
         UiKit.StylePanel(botPanel, WarRoomTheme.FrameKind.Brass, padH: 10, padV: 6);
         hud.AddChild(botPanel);
+        _rtsCam.Camera.AddChild(new HudMask(botPanel, _rtsCam.Camera) { Name = "HudMask" });
 
         _hoverCard = new UiKit.HoverTooltipCard { Name = "BattleHoverTooltip" };
         hud.AddChild(_hoverCard);

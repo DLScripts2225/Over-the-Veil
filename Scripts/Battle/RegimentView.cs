@@ -182,7 +182,12 @@ public partial class RegimentView : Node3D
                     InstanceCount = perVariant[v],
                     VisibleInstanceCount = -1,
                 };
-                AddChild(new MultiMeshInstance3D { Multimesh = _variants[v], Layers = 2 }); // decals (cull mask 1) skip soldiers
+                var men = new MultiMeshInstance3D { Multimesh = _variants[v], Layers = 2 }; // decals (cull mask 1) skip soldiers
+                AddChild(men);
+                if (!_isSkinned) continue;
+                // The same men once more, for the sun only: a shadow on mud needs far less detail than the man.
+                men.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                AddChild(new MultiMeshInstance3D { Multimesh = _variants[v], Layers = 2, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly, LodBias = 0.25f });
             }
         }
 

@@ -71,6 +71,7 @@
     <Compile Include="..\Scripts\Battle\SectorSpots.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattlePathfinder.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattleClock.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\BattleRehearsal.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\SoldierMotionFeedback.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BadgeStackSolver.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\Playtest\PlaytestCommander.cs" LinkBase="Battle\Playtest" />

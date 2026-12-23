@@ -137,6 +137,9 @@ public static class TerrainMeshBuilder
     {
         material.SetShaderParameter("ground_colour", GroundTiles.Colour);
         material.SetShaderParameter("ground_normal", GroundTiles.Normal);
+        var scale = material.GetShaderParameter("world_scale");
+        material.SetShaderParameter("ground_noise", GroundNoise.For(scale.VariantType == Variant.Type.Float ? scale.AsSingle() : 0.28f)); // the shader's own default
+        material.SetShaderParameter("ground_noise_half", GroundNoise.HalfSize);
         return material;
     }
 }

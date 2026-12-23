@@ -39,7 +39,7 @@ def load(folder):
 
 def report(folder):
     rows, events, info = load(folder)
-    opening = max(rows[1:WARM_UP], key=lambda r: r['frame_ms'])
+    opening = max(rows[:WARM_UP], key=lambda r: r['frame_ms'])
     rows = rows[WARM_UP:]
     ms = [r['frame_ms'] for r in rows]
     col = lambda k: [r[k] for r in rows]

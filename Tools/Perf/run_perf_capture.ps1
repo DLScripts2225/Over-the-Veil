@@ -2,10 +2,12 @@
 #   .\Tools\Perf\run_perf_capture.ps1                     the whole battle, filmed
 #   .\Tools\Perf\run_perf_capture.ps1 -Name x -NoVideo    without the screen recorder, which costs a little speed itself
 #   .\Tools\Perf\run_perf_capture.ps1 -Name x -Ablate 60  what each effect costs the GPU, on a battle frozen after 60 s
+#   -Tests 'soldiers,MSAA' with -Ablate runs only the effect tests whose names contain one of these
+#   -NoVideo -Look 'fr_cuirassiers,gb_mistwalkers' only takes a close-up of each of these units
 #   -SkipBuild reuses the optimised build of the run before
 # Results go to artifacts/perf_capture/NAME; read them with: python Tools/Perf/analyse.py artifacts/perf_capture/NAME
 # Leave the computer alone meanwhile: the film is of the top left 1920 x 1080 of the main screen.
-param([string]$Name = 'battle', [switch]$NoVideo, [int]$Ablate = 0, [int]$Seconds = 0, [switch]$SkipBuild)
+param([string]$Name = 'battle', [switch]$NoVideo, [int]$Ablate = 0, [int]$Seconds = 0, [switch]$SkipBuild, [string]$Tests = '', [string]$Look = '')
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $out = Join-Path $root "artifacts\perf_capture\$Name"
@@ -28,6 +30,8 @@ if (-not $SkipBuild) {
 $log = Join-Path $out 'game.log'
 $options = @('--path', "`"$root`"", '--resolution', '1920x1080', '--position', '0,0', '--disable-vsync', '--', '--capture-perf-battle', "--perf-out=$Name")
 if ($Ablate) { $options += "--perf-ablate=$Ablate" }
+if ($Tests) { $options += "--perf-tests=`"$Tests`"" }
+if ($Look) { $options += "--perf-look=$Look" }
 if ($Seconds) { $options += "--perf-seconds=$Seconds" }
 $game = Start-Process $godot -ArgumentList $options -RedirectStandardOutput $log -RedirectStandardError (Join-Path $out 'game.err.log') -PassThru -NoNewWindow
 $null = $game.Handle # keeps the exit code readable

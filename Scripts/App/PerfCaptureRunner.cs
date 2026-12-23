@@ -10,7 +10,8 @@ namespace OverTheVeil.App;
 /// Plays one 16 against 16 battle between two computer players at normal speed and High quality with no frame cap, and records how
 /// long every frame takes (`-- --capture-perf-battle`, see Tools/Perf/run_perf_capture.ps1). Options:
 /// `--perf-out=NAME` the folder under artifacts/perf_capture, `--perf-seconds=N` stop early,
-/// `--perf-ablate=N` skip to second N, freeze the battle and measure what each effect costs the GPU instead.
+/// `--perf-ablate=N` skip to second N, freeze the battle and measure what each effect costs the GPU instead,
+/// `--perf-look=UNIT,UNIT` only take a close-up of each of these units.
 /// </summary>
 public static class PerfCaptureRunner
 {
@@ -52,7 +53,8 @@ public static class PerfCaptureRunner
             await game.WaitFrames(30);
             var battle = (BattleScreen)tree.CurrentScene;
 
-            if (Option("ablate") is { } second) await PerfAblation.RunAsync(game, battle, float.Parse(second), folder);
+            if (Option("look") is { } units) await LookAsync(game, battle, units.Split(','), folder);
+            else if (Option("ablate") is { } second) await PerfAblation.RunAsync(game, battle, float.Parse(second), folder);
             else await RecordAsync(game, battle, folder);
             game.State.PendingBattle = null;
         }
@@ -62,6 +64,18 @@ public static class PerfCaptureRunner
             exit = 1;
         }
         game.GetTree().Quit(exit);
+    }
+
+    private static async Task LookAsync(GameStateNode game, BattleScreen battle, string[] units, string folder)
+    {
+        for (int i = 0; i < 90; i++) battle.Tick(); // three seconds in, so that they move
+        foreach (var unit in units)
+        {
+            var at = battle.GetSim().Squads.First(s => s.Def.Id == unit).Position;
+            battle.GetRtsCamera().SetView(new Vector3(at.X, TerrainTextures.SampleHeight(at.X, at.Z) + 1f, at.Z), 11f, 24f, 40f);
+            await game.WaitFrames(30);
+            game.SaveShot(Path.Combine(folder, $"look_{unit}.png"));
+        }
     }
 
     private static async Task RecordAsync(GameStateNode game, BattleScreen battle, string folder)

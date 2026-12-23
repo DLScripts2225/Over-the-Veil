@@ -1,6 +1,31 @@
 # Performance plan: 16 against 16 battle
 
-Measured 2026-12-23. **Status: waiting for approval. None of the fixes below has been made.**
+Measured 2026-12-23. **Status: steps 1 and 2 are done (results just below). Step 3 waits for approval.** Everything from "In short" on describes the game before the fixes.
+
+## Result of steps 1 and 2
+
+The same battle, event for event, filmed the same way (`artifacts/perf_capture/battle_after/battle.mp4`):
+
+| | Before | After |
+|---|---|---|
+| Average FPS | 31.7 | **43.3** |
+| 1% low | 22.6 fps | **32.9 fps** |
+| p95 / p99 frame time | 38.1 / 42.8 ms | 26.9 / 29.4 ms |
+| Average GPU time | 31.2 ms | 22.8 ms |
+| Frames over 33 ms | 2,262 of 8,853 | 6 of 12,084 |
+| Opening frame | 101 ms | 47 ms |
+| Supply cart stalls | 11 of about 30 ms | none (1.3 ms at most) |
+| First crater | 40 ms | no stall |
+
+What was built:
+
+- **Stalls:** one shared cart mesh (`SupplyCartView`), crater textures painted while loading (`DynamicCraterPool`), and a throwaway rehearsal of the first 2.5 seconds while loading (`BattleRehearsal`; a test proves that it leaves the real battle unchanged). 27 ms of the opening frame is still AI.
+- **HUD:** `HudMask`, a mud-coloured sheet behind the bottom panel.
+- **Soldiers:** `discard` only in the Mist-Walkers' shader, rest pose handed over once, two bones a vertex in shadows, lighter meshes for shadows only.
+- **Ground:** its three slow noises come from a texture made while loading (`GroundNoise`).
+- **Dropped:** blending each man's bones once per frame. A prototype showed that it would save only about 1 ms and add work for the processor.
+
+With the HUD mask or the ground texture switched on and off in a frozen battle, the picture above the panel changed no more than between two shots of the same scene. The soldiers were compared by eye. Loading does more work now; how much longer it takes was not measured.
 
 ## In short
 

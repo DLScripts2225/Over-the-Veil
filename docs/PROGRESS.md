@@ -6,8 +6,8 @@ Known gaps (measured 2026-12-23): Templars win about 64% at equal rating, Vicker
 
 ## Log
 <!-- Newest first. Keep 5 entries, max 300 characters each: what changed, what's next. -->
+- 2026-12-23: Performance steps 1 and 2: the 16v16 battle runs at 43 fps instead of 32, 1% low 33 instead of 23, no cart or crater stalls (`HudMask`, `GroundNoise`, `BattleRehearsal`, lighter soldier shader and shadows). Same battle and picture. Tests 352/352. Next: decide on the shadow trade-offs.
 - 2026-12-23: Performance audit of a filmed 16v16 battle: 31.7 fps, 1% low 22.6, limited by the graphics card (soldiers, sun shadows, picture behind the HUD). Added `--capture-perf-battle`. Plan: `docs/PERFORMANCE_PLAN.md`, no fixes made. Tests 351/351. Next: approve the plan.
 - 2026-12-23: Sound and moments (audit phase 5): nine event cues, two map themes and a battle track made in code (`Score`), battle result and war ending screens, one settings window kept in `user://settings.cfg`. Tests 351/351. Not heard yet. Audit phases done. Next: new players try the first hour.
 - 2026-12-23: Balance outliers fixed: batteries bring an infantry escort (`BattleSim.GunCover`), units have a defence value, ratings and odds refitted. No army pair over 75%, 18 of 20 units at 40-60%, AI campaigns 245/255. Tests 334/334. Next: audit phase 5 (sound and moments).
 - 2026-12-23: Spells and units rebalanced (audit phase 4): AI values each spell (`SpellJudge`), all worth +8 to +15 points; ratings and odds refitted, tiredness counts. Still off: gun pairs, Revenants, Mist-Walkers, combined armies. Tests 333/333. Next: audit phase 5 (sound and moments).
-- 2026-12-23: Added StarJack Interactive branding (logo, favicon, footer), all 20 unit portrait cards, Entente/Central crests, 8 glowing spell cards, and `battlefields.md` showcase to the GitHub Pages site. No game code changed. Next: audit phase 4.

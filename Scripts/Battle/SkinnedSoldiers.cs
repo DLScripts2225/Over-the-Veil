@@ -16,8 +16,11 @@ public static class SkinnedSoldiers
     private const float ProneFrom = 1.5f;
     private static readonly string[] FaceSuffix = { "", "_b", "_c" };
     private const string ShaderPath = "res://Assets/Shaders/soldier_skinned.gdshader";
+    private const string MistShaderPath = "res://Assets/Shaders/soldier_skinned_mist.gdshader";
+    private const int MaxBones = 96; // as in the shader; a rider and his horse have 76
     private const string ClipsMeta = "clips";
     private static readonly Dictionary<string, Mesh?> Cache = new();
+    private static readonly Dictionary<string, Vector3[]> RestCache = new();
 
     /// <summary>Which model each unit wears (artillery: its crew), and what shines on it.</summary>
     private static Look? LookOf(UnitDefinition def) => def.VisualTag switch
@@ -114,8 +117,9 @@ public static class SkinnedSoldiers
         string poses = $"{Folder}{loaded.GetMeta("moves").AsString()}_poses.res";
         if (!ResourceLoader.Exists(poses)) return null;
         var clips = loaded.GetMeta(ClipsMeta).AsGodotDictionary<string, Vector3>();
-        var mat = new ShaderMaterial { Shader = GD.Load<Shader>(ShaderPath) };
+        var mat = new ShaderMaterial { Shader = GD.Load<Shader>(look.Mist > 0f ? MistShaderPath : ShaderPath) };
         mat.SetShaderParameter("poses", GD.Load<Texture2D>(poses));
+        mat.SetShaderParameter("rest_joints", RestJoints(poses));
         foreach (var map in new[] { "colour", "normal", "orm" })
             mat.SetShaderParameter(map + "_map", GD.Load<Texture2D>($"{Folder}{model}_{map}.png"));
         static Vector2 Rows(Vector3 clip) => new(clip.X, clip.Y);
@@ -127,8 +131,26 @@ public static class SkinnedSoldiers
         mat.SetShaderParameter("upper_body_from", loaded.GetMeta("upper_body_from").AsSingle());
         mat.SetShaderParameter("glow_colour", look.Glow);
         mat.SetShaderParameter("glow_energy", look.GlowEnergy);
-        mat.SetShaderParameter("mist", look.Mist);
+        if (look.Mist > 0f) mat.SetShaderParameter("mist", look.Mist);
         loaded.SurfaceSetMaterial(0, mat);
         return loaded;
+    }
+
+    /// <summary>Where each joint is at rest: the last row of the poses.</summary>
+    private static Vector3[] RestJoints(string poses)
+    {
+        if (RestCache.TryGetValue(poses, out var joints)) return joints;
+        joints = new Vector3[MaxBones];
+        if (GD.Load<Texture2D>(poses).GetImage() is { } image && !image.IsEmpty()) // empty when nothing is drawn (headless)
+        {
+            int bones = image.GetWidth() / 2;
+            if (bones > MaxBones) throw new InvalidDataException($"{poses} has {bones} bones; the soldier shader takes {MaxBones}.");
+            for (int i = 0; i < bones; i++)
+            {
+                var c = image.GetPixel(i * 2 + 1, image.GetHeight() - 1);
+                joints[i] = new Vector3(c.R, c.G, c.B);
+            }
+        }
+        return RestCache[poses] = joints;
     }
 }

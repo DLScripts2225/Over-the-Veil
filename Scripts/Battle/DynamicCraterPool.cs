@@ -18,6 +18,9 @@ public partial class DynamicCraterPool : Node3D
 
     public override void _Ready()
     {
+        // Painted now: left to the first shell, they stall the battle.
+        DecalTextures.CraterAlbedo();
+        DecalTextures.CraterNormal();
         _rimMm = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,

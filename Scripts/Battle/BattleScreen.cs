@@ -87,6 +87,7 @@ public partial class BattleScreen : Node3D
         var setup = state.PendingBattle ?? CreateFallbackSetup();
         _playerSide = setup.PlayerSide;
 
+        BattleRehearsal.Run(setup); // before the real battle, which then sets up the ground afresh
         _sim = new BattleSim(setup, startPaused: true);
         _sim.BreakthroughRefundTriggered += OnBreakthroughRefund;
         _sim.HastyTrenchConstructed += tr => _field.SpawnHastyTrench(tr);

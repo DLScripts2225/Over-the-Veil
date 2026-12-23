@@ -35,6 +35,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Result and ending screens | Battle/BattleReport, CampaignSim.Advice (`EndingReason`) | Battle/BattleResultModal, Campaign/CampaignEndModal |
 | Player settings | Core/DisplayChoices | App/**PlayerSettings** (`user://settings.cfg`), GraphicsSettings, UI/SettingsModal |
 | Balance playtests | Battle/Playtest/PlaytestRunner, ArmyPresets, PlaytestCommander | Battle/Playtest/PlaytestScreen |
+| Battle speed | Battle/BattleRehearsal (first seconds played on a copy while loading) | Battle/HudMask (nothing drawn behind the bottom panel), GroundNoise (ground shader noise as a texture), SkinnedSoldiers + soldier_skinned.gdshaderinc |
 | Performance capture | Core/PerfProbe (timers, off in normal play) | App/PerfCaptureRunner (`--capture-perf-battle`), PerfRecorder, PerfCamera, PerfAblation (GPU cost per effect). Run: Tools/Perf/run_perf_capture.ps1, analyse.py |
 | Trailer, capture | App/FrontAdvancePlan, SectorAssaultPlan | App/TrailerShotRunner, TrailerBattleShots, TrailerCamera, TrailerConquestShot, TrailerCampaignUiShot, TrailerBattleUiShot, VerifyShotsRunner, MotionProbe, PortraitStudio (`--bake-portraits`: unit portraits from the models). Videos: Tools/Trailer, Tools/build_tutorial_video.py |
 
