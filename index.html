@@ -4,30 +4,9 @@
   <meta charset="UTF-8">
   <title>Over the Veil</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Supernatural World War I strategy — turn-based 1914 Europe campaign + real-time-with-pause trench battles in Godot 4.8 .NET.">
+  <meta name="description" content="1914 Western Front meets cosmic Aether — turn-based European grand strategy paired with real-time-with-pause trench battles.">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/docsify-themeable@0/dist/css/theme-simple-dark.css">
-  <style>
-    :root {
-      --base-background-color: #111318;
-      --sidebar-background: #161922;
-      --theme-color: #d4af37;
-      --link-color: #78a8e0;
-      --code-inline-background: #1f2430;
-      --code-theme-background: #161a24;
-    }
-    .markdown-section img {
-      border-radius: 6px;
-      border: 1px solid #2a3040;
-    }
-    .mermaid {
-      background: #161a24;
-      border: 1px solid #2a3040;
-      border-radius: 6px;
-      padding: 12px;
-      margin: 1em 0;
-      text-align: center;
-    }
-  </style>
+  <link rel="stylesheet" href="assets/theme.css">
 </head>
 <body>
   <div id="app">Loading Over the Veil...</div>
@@ -35,17 +14,19 @@
     window.$docsify = {
       name: 'Over the Veil',
       homepage: 'README.md',
-      loadSidebar: false,
+      loadSidebar: true,
+      loadNavbar: true,
       subMaxLevel: 2,
       auto2top: true,
-      search: 'auto',
-      mermaidConfig: {
-        querySelector: '.mermaid'
+      search: {
+        placeholder: 'Search Over the Veil...',
+        noData: 'No matching pages found.'
       }
     };
   </script>
   <script src="https://cdn.jsdelivr.net/npm/docsify@4/lib/docsify.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/docsify@4/lib/plugins/search.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify@4/lib/plugins/zoom-image.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
   <script>
     mermaid.initialize({ startOnLoad: false, theme: 'dark' });
