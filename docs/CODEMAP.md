@@ -11,7 +11,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Campaign turns, victory, armies | Campaign/**CampaignSim**, CampaignSim.Advice (odds and obstacles shown to the player), CampaignSim.Report + TurnReport (news of the turn), Army, ArmySize, UnitText | Campaign/**CampaignScreen** (CampaignScreen.Hud builds it, CampaignScreen.Turn has keys and End turn), ArmyStrip, TurnReportPanel, ArmyPanelHud, BattleWindow, AttackOddsCard, CampaignEndModal |
 | War dates, year, phase | Core/WarCalendar | Campaign/CampaignScreen (badge), Battle/BattleScreen.HudBuild |
 | Campaign AI | Campaign/CampaignAIManager, CampaignAiOdds (attack and defence judgement) | |
-| Auto-resolve and odds | Campaign/AutoResolve | |
+| Auto-resolve and odds | Campaign/AutoResolve (fitted to playtests under Core/BattleHandoff `BattleRulesConfig`), CityDefence (army and garrison as one force) | |
 | Fort damage carried over from battles, repair | Campaign/FortWorks, BattleSim.Objectives `DefenderWorksDamage` | Campaign/ProvincePanelHud.Cards `FortRepairCard`, CampaignView (ruined city) |
 | Save/load | Campaign/CampaignPersistence, SaveSlots (files, autosave), Core/GameState | App/**GameStateNode** (`Autosave`), Campaign/CampaignScreen.Saves (save, load, leave, End turn), Battle/BattleScreen.Leaving, UI/SaveSlotsModal, ModalCard (+ ConfirmModal) |
 | Campaign movement | Campaign/FreeRoamNav, FreeRoamStepper | Campaign/CampaignArmyController |

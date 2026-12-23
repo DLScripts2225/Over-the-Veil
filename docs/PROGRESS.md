@@ -6,8 +6,8 @@ Known gaps: none against the battle brief. At equal strength (`--match-power=1 -
 
 ## Log
 <!-- Newest first. Keep 5 entries, max 300 characters each: what changed, what's next. -->
+- 2026-12-23: One set of battle rules (`BattleRulesConfig`, 27/32 s) and honest odds, refitted (`AutoResolve`), within 5 points for forts 0-4. An army in its city fights beside the garrison (`CityDefence`), the rest in reserve. AI campaigns 219/181. Tests 319/319. Next: audit phase 3.
 - 2026-12-23: Safe saves (audit phase 1): autosave, 3 slots (`SaveSlots`), questions before retreat, load and End turn, garrison assaults survive loading, captured cities drop old orders, pillbox crash fixed. Tests 295/295. Next: audit phase 2 (one set of battle rules, garrisons join armies).
 - 2026-12-23: Game review in `docs/GAME_REVIEW_AUDIT.md` (bugs reproduced, balance runs, P0-P3 plan). Two-minute tutorial video: `Tools/build_tutorial_video.py`, script in `docs/TUTORIAL_SCRIPT.md`. No game code changed. Next: the audit's P0 fixes.
 - 2026-12-22: Shells wear down empty trenches too; a garrison left in peace repairs its own, sappers and Iron Hex twice as fast (`BattleSim.TrenchRepair`, `TrenchWreckage.Mend`). Attackers win 35/39%, as before. Visuals plan done and archived. Check: `--trailer-shot=review-trench`.
 - 2026-12-22: Turn flow: news of each turn with clickable lines (`TurnReport`, `TurnReportPanel`), a strip of your armies (`ArmyStrip`), End turn counts who can still march, keys Tab, Enter, Space, F1 (`CampaignScreen.Turn`). Rules unchanged. CAMPAIGN_UI is done and archived.
-- 2026-12-22: Battle screen speaks in words: unit and gun cards with portrait, state, men and bars (`BattleUnitCard`, `SquadText`), plain spell prices, mortars and sectors. Rules unchanged. Check: `--trailer-shot=review-battle-ui`. Next: CAMPAIGN_UI step 5.

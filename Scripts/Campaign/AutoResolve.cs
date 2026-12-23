@@ -16,11 +16,21 @@ public sealed record CombatOddsEstimate(
     int FortLevel,
     string TerrainName);
 
-/// <summary>Strength-based campaign battle auto-resolver and combat odds estimator sharing one power model.</summary>
+/// <summary>
+/// Strength-based campaign battle auto-resolver and combat odds estimator sharing one power model.
+/// The numbers are fitted to about 18,000 AI battles under the default <see cref="BattleRulesConfig"/>. Fit them again when its
+/// capture times, or what forts, tiredness or shells do in battle, change.
+/// </summary>
 public static class AutoResolve
 {
+    /// <summary>How sharply strength decides: a quarter more of it wins about four battles in five in the open.</summary>
+    private const float StrengthExponent = 6f;
+
+    /// <summary>The shells an army carries at the start, the supply the odds were fitted with.</summary>
+    private const float FullShellSupply = 120f;
+
     private static float EffectiveStrength(Army army, bool aetherStarved, int warYear) =>
-        Army.CombinedStrength(army.Regiments, warYear, aetherStarved ? 0.90f : 1f);
+        Army.CombinedStrength(army.Regiments, warYear, aetherStarved ? 0.95f : 1f);
 
     public static (float AttackerPower, float DefenderPower) ComputePowers(
         Army attacker,
@@ -32,39 +42,42 @@ public static class AutoResolve
         bool defenderAetherStarved = false,
         int warYear = WarCalendar.StartYear)
     {
-        float atkMunMult = 0.85f + 0.15f * Math.Clamp(attacker.CarriedMunitions / 100f, 0f, 1.5f);
-        float defMunMult = 0.85f + 0.15f * Math.Clamp(defender.CarriedMunitions / 100f, 0f, 1.5f);
-        float atkFatigueMult = attacker.Fatigue switch
-        {
-            ArmyFatigue.Winded => 0.92f,
-            ArmyFatigue.Exhausted => 0.82f,
-            _ => 1.0f,
-        };
-        float defFatigueMult = defender.Fatigue switch
-        {
-            ArmyFatigue.Winded => 0.92f,
-            ArmyFatigue.Exhausted => 0.84f,
-            _ => 1.0f,
-        };
+        // Shells matter more to the attacker, who has to break prepared trenches.
+        float atkMunMult = 0.94f + 0.06f * ShellSupply(attacker);
+        float defMunMult = 0.965f + 0.035f * ShellSupply(defender);
+        float atkFatigueMult = FatigueMult(attacker.Fatigue);
+        float defFatigueMult = FatigueMult(defender.Fatigue);
         float terrainMult = terrain switch
         {
-            EuropeTerrainKind.Mountain => 0.18f,
-            EuropeTerrainKind.Hills => 0.10f,
-            EuropeTerrainKind.River => 0.08f,
-            EuropeTerrainKind.Forest => 0.06f,
+            EuropeTerrainKind.Mountain => 0.065f,
+            EuropeTerrainKind.Hills => 0.05f,
+            EuropeTerrainKind.River => 0.045f,
+            EuropeTerrainKind.Forest => 0.03f,
             _ => 0f,
         };
         int effectiveFort = defenderFortLevel + (defenderEntrenched ? 1 : 0);
-        float defBonus = 1.02f + effectiveFort * 0.12f + terrainMult;
+        // The first works help most: they bring the forward redoubt.
+        float fortMult = effectiveFort > 0 ? 0.05f + 0.025f * effectiveFort : 0f;
+        float defBonus = 1.025f + fortMult + terrainMult;
         float atkPower = Math.Max(1f, EffectiveStrength(attacker, attackerAetherStarved, warYear)) * atkMunMult * atkFatigueMult;
         float defPower = Math.Max(1f, EffectiveStrength(defender, defenderAetherStarved, warYear)) * defMunMult * defFatigueMult * defBonus;
         return (atkPower, defPower);
     }
 
+    private static float ShellSupply(Army army) =>
+        Math.Clamp((float)army.CarriedMunitions / FullShellSupply, 0f, (float)Army.MaxCarriedMunitions / FullShellSupply);
+
+    private static float FatigueMult(ArmyFatigue fatigue) => fatigue switch
+    {
+        ArmyFatigue.Winded => 0.98f,
+        ArmyFatigue.Exhausted => 0.97f,
+        _ => 1f,
+    };
+
     private static float WinProbability(float atkPower, float defPower)
     {
         float ratio = atkPower / MathF.Max(1f, defPower);
-        float pow = MathF.Pow(ratio, 3f);
+        float pow = MathF.Pow(ratio, StrengthExponent);
         return Math.Clamp(pow / (1f + pow), 0.05f, 0.95f);
     }
 

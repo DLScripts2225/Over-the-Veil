@@ -5,7 +5,10 @@ public enum BattleFatigueTier { Fresh, Winded, Exhausted }
 /// <summary>Pure-C# handoff payload between Campaign and Battle layers via GameState.</summary>
 public sealed record BattleRegimentSpec(string UnitId, int ModelCount, float AverageHpRatio = 1f);
 
-/// <summary>Tunable rules for asymmetric Attacker vs. Defender trench battles.</summary>
+/// <summary>
+/// Tunable rules for asymmetric Attacker vs. Defender trench battles. These defaults are the game's rules: the battle screen,
+/// the playtest tool and the odds (fitted to that tool's results) all rest on them, so change a value only here.
+/// </summary>
 public sealed record BattleRulesConfig(
     float FrontSectorCaptureSeconds = 27f,
     float CommandTrenchCaptureSeconds = 32f,
@@ -88,12 +91,19 @@ public sealed record BattleSetup(
     int WarYear = WarCalendar.StartYear,
     string DateLabel = "") // empty = show no date (battles outside a campaign)
 {
+    /// <summary>All men a side brings, reserves included.</summary>
+    public int AttackerMen => Men(AttackerRegiments, AttackerReserves);
+    public int DefenderMen => Men(DefenderRegiments, DefenderReserves);
+    private static int Men(IReadOnlyList<BattleRegimentSpec> line, IReadOnlyList<BattleRegimentSpec>? reserves) =>
+        line.Sum(r => r.ModelCount) + (reserves?.Sum(r => r.ModelCount) ?? 0);
+
     public BattleRole PlayerRole => PlayerSide == AttackerAlliance ? BattleRole.Attacker : BattleRole.Defender;
     public Alliance AiSide => NationInfo.Opponent(PlayerSide);
     public BattleRole AiRole => AiSide == AttackerAlliance ? BattleRole.Attacker : BattleRole.Defender;
     public BattleRole RoleOf(Alliance side) => side == AttackerAlliance ? BattleRole.Attacker : BattleRole.Defender;
 }
 
+/// <summary>How a battle ended. Surviving men are listed per regiment in the order of the setup, its reserves last.</summary>
 public sealed record BattleOutcome(
     bool AttackerWon,
     IReadOnlyList<int> AttackerSurvivingModels,

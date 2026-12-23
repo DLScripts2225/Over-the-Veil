@@ -10,7 +10,9 @@ namespace OverTheVeil.Battle.Playtest;
 ///   --runs=N --seed=N --max-time=SECONDS --no-spells-a --no-spells-b --no-spells
 ///   --attacker=a|b|both        which side attacks (default a)
 ///   --maps=varied|fixed        varied generates a seeded map per run (default fixed)
-///   --terrain=plains|forest|river|hills|mountain  --fort=0..2  --munitions=N
+///   --terrain=plains|forest|river|hills|mountain  --fort=0..4  --munitions=N
+///                              (a city with fort N fights at N+1: its garrison is dug in)
+///   --front-seconds=S --command-seconds=S  try other capture times (default: the game's rules)
 ///   --year=1914..1918          war year, sets artillery accuracy (default 1914)
 ///   --match-power=R            trim men so attacker/defender power = R
 ///   --suite=balance            run all seven balance pairs
@@ -40,7 +42,8 @@ public partial class PlaytestScreen : Node
                 int.Parse(Get(args, "fort", "0")),
                 int.Parse(Get(args, "munitions", "120")),
                 args.TryGetValue("match-power", out var mp) ? float.Parse(mp, inv) : null,
-                int.Parse(Get(args, "year", "1914")));
+                int.Parse(Get(args, "year", "1914")),
+                ParseRules(args));
             bool isBalanceSuite = string.Equals(Get(args, "suite", ""), "balance", StringComparison.OrdinalIgnoreCase);
             if (!isBalanceSuite)
             {
@@ -113,6 +116,18 @@ public partial class PlaytestScreen : Node
             else d[a[2..eq]] = a[(eq + 1)..].Trim('"');
         }
         return d;
+    }
+
+    private static Core.BattleRulesConfig? ParseRules(Dictionary<string, string> args)
+    {
+        if (!args.ContainsKey("front-seconds") && !args.ContainsKey("command-seconds")) return null;
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var rules = new Core.BattleRulesConfig();
+        return rules with
+        {
+            FrontSectorCaptureSeconds = args.TryGetValue("front-seconds", out var front) ? float.Parse(front, inv) : rules.FrontSectorCaptureSeconds,
+            CommandTrenchCaptureSeconds = args.TryGetValue("command-seconds", out var command) ? float.Parse(command, inv) : rules.CommandTrenchCaptureSeconds,
+        };
     }
 
     private static string Get(Dictionary<string, string> d, string key, string fallback) => d.TryGetValue(key, out var v) ? v : fallback;

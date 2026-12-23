@@ -39,7 +39,7 @@ public partial class BattleWindow : PanelContainer
         }
 
         var attacker = sim.ArmyById(clash.AttackerArmyId)!;
-        var defender = sim.ArmyById(clash.DefenderArmyId)!;
+        var defender = sim.PendingDefenders();
         bool attacking = attacker.Owner == sim.PlayerAlliance;
         var (mine, theirs) = attacking ? (attacker, defender) : (defender, attacker);
         var odds = sim.EstimatePendingOdds();

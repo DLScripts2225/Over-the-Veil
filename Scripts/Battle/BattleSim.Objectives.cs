@@ -125,7 +125,8 @@ public sealed partial class BattleSim
             return;
         }
 
-        bool defAlive = false;
+        // A line with fresh men still behind it is not broken yet.
+        bool defAlive = Reserves.Exists(r => r.Side == Setup.DefenderAlliance && !r.Deployed);
         bool atkAlive = false;
         for (int i = 0; i < Squads.Count; i++)
         {
@@ -174,7 +175,9 @@ public sealed partial class BattleSim
     {
         var atkSurv = Squads.Where(s => s.Side == Setup.AttackerAlliance && s.SpecIndex >= 0).OrderBy(s => s.SpecIndex).Select(s => s.AliveModels).ToList();
         var defSurv = Squads.Where(s => s.Side == Setup.DefenderAlliance && s.SpecIndex >= 0).OrderBy(s => s.SpecIndex).Select(s => s.AliveModels).ToList();
-        int startingModels = Setup.AttackerRegiments.Sum(r => r.ModelCount) + Setup.DefenderRegiments.Sum(r => r.ModelCount);
+        if (Setup.AttackerReserves is not null) atkSurv.AddRange(Reserves.Where(r => r.Side == Setup.AttackerAlliance).Select(r => r.MenLeft));
+        if (Setup.DefenderReserves is not null) defSurv.AddRange(Reserves.Where(r => r.Side == Setup.DefenderAlliance).Select(r => r.MenLeft));
+        int startingModels = Setup.AttackerMen + Setup.DefenderMen;
         int survivingModels = atkSurv.Sum() + defSurv.Sum();
         int totalModelsLost = Math.Max(0, startingModels - survivingModels);
         bool atkWon = Winner == Setup.AttackerAlliance;

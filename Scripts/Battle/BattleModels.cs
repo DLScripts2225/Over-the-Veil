@@ -41,6 +41,12 @@ public sealed class ReserveEntry
     public int ModelCount { get; }
     public bool Deployed { get; set; }
 
+    /// <summary>The squad this entry became, once it was called up.</summary>
+    public SquadState? Squad { get; set; }
+
+    /// <summary>Men still alive, in the rear or on the field.</summary>
+    public int MenLeft => Squad?.AliveModels ?? ModelCount;
+
     public ReserveEntry(string id, Alliance side, string unitId, int modelCount)
     {
         Id = id;

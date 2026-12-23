@@ -152,6 +152,11 @@ Effort is in focused sessions.
 
 **Done 2026-12-23:** P0.1, P0.2, P0.3, P0.6, P0.7, P1.6 and P1.7 (phase 1). One difference from the plan: leaving the campaign saves it instead of asking, and asks only if that save fails.
 
+**Done 2026-12-23:** P0.4 and P0.5 (phase 2). Every battle now uses 27 s / 32 s. The old odds were also far too flat: with 1.25 times the strength they showed 65% where attackers won 80%. After the refit all plains cells (forts 0 to 4, strength 0.8, 1 and 1.25, 840 battles each on new maps) are within 4 points. Left for phase 4:
+- Tiredness hardly matters in battle: an exhausted side fights only 2 to 3% weaker.
+- Averages hide the sides: at strength 1.25 supernatural armies win nearly always, gun-heavy ones much less often.
+- In mixed armies against real cities, a favourite shown at 50 to 80% wins 10 to 15 points more often than shown.
+
 ### P0: critical friction and broken loops
 
 **P0.1 A save made before a city assault cannot be continued** [tested]

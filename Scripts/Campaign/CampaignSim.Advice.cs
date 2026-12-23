@@ -8,7 +8,29 @@ public sealed record AttackForecast(Army Defender, CombatOddsEstimate Odds, bool
 // What the player is told before deciding. It follows the same path as the orders themselves, so the two cannot disagree.
 public sealed partial class CampaignSim
 {
-    private sealed record Clash(Army Defender, string CityId, bool IsCityAssault);
+    /// <param name="Defender">The army or garrison the clash is with.</param>
+    /// <param name="Garrison">The city's garrison, when it fights beside a field army.</param>
+    private sealed record Clash(Army Defender, string CityId, bool IsCityAssault, Army? Garrison)
+    {
+        /// <summary>Everyone who defends.</summary>
+        public Army Force { get; } = Garrison is null ? Defender : CityDefence.Join(Defender, Garrison);
+    }
+
+    private Clash MakeClash(Army defender, string cityId, bool isCityAssault)
+    {
+        var city = Provinces.GetCity(cityId);
+        return new Clash(defender, cityId, isCityAssault,
+            isCityAssault && CityDefence.GarrisonJoins(defender, city) ? BuildGarrisonArmy(city) : null);
+    }
+
+    private Clash WaitingClash()
+    {
+        var clash = PendingClash ?? throw new InvalidOperationException("No pending clash.");
+        return MakeClash(ArmyById(clash.DefenderArmyId)!, clash.SectorId, clash.IsCityAssault);
+    }
+
+    /// <summary>Everyone who defends in the battle that is waiting: an army in its own city has the garrison beside it.</summary>
+    public Army PendingDefenders() => WaitingClash().Force;
 
     /// <summary>Who an army meets at the end of a march: an enemy army close by, else the garrison of the city it enters.</summary>
     private Clash? FindClash(Army army, SectorPoint dest, string? snappedCityId)
@@ -27,17 +49,17 @@ public sealed partial class CampaignSim
             bool isCityAssault = Provinces.GetCity(clashCity).OwnerAlliance != army.Owner
                 && (snappedCityId is not null
                     || enemyArmy.WorldPos.DistanceTo(new SectorPoint(cityDef.X, cityDef.Z)) <= CitySnapRadius);
-            return new Clash(enemyArmy, clashCity, isCityAssault);
+            return MakeClash(enemyArmy, clashCity, isCityAssault);
         }
         if (snappedCityId is null) return null;
         var city = Provinces.GetCity(snappedCityId);
-        return city.OwnerAlliance is { } owner && owner != army.Owner ? new Clash(BuildGarrisonArmy(city), snappedCityId, true) : null;
+        return city.OwnerAlliance is { } owner && owner != army.Owner ? MakeClash(BuildGarrisonArmy(city), snappedCityId, true) : null;
     }
 
     private CombatOddsEstimate Odds(Army attacker, Clash clash)
     {
         int fortLevel = clash.IsCityAssault ? Provinces.GetCity(clash.CityId).FortLevel : 0;
-        var def = clash.Defender;
+        var def = clash.Force;
         return AutoResolve.EstimateOdds(
             attacker, def, fortLevel, EuropeMapData.SampleTerrainKind(def.WorldPos.X, def.WorldPos.Z), def.IsEntrenched,
             IsAetherStarved(attacker.Owner), IsAetherStarved(def.Owner), WarYear);
@@ -46,8 +68,8 @@ public sealed partial class CampaignSim
     /// <summary>The attacker's odds in the battle that is waiting to be fought.</summary>
     public CombatOddsEstimate EstimatePendingOdds()
     {
-        var clash = PendingClash ?? throw new InvalidOperationException("No pending clash.");
-        return Odds(ArmyById(clash.AttackerArmyId)!, new Clash(ArmyById(clash.DefenderArmyId)!, clash.SectorId, clash.IsCityAssault));
+        var clash = WaitingClash();
+        return Odds(ArmyById(PendingClash!.AttackerArmyId)!, clash);
     }
 
     /// <summary>The battle that marching on a hostile city or army would bring, or null if nobody would fight.</summary>
@@ -67,12 +89,12 @@ public sealed partial class CampaignSim
                 tired.RestoreState(army.Fatigue, false, null);
                 tired.Regiments.AddRange(army.Regiments);
                 tired.SpendMovement(step.SpentMp, step.HitTurnLimit);
-                return new AttackForecast(now.Defender, Odds(tired, now), true);
+                return new AttackForecast(now.Force, Odds(tired, now), true);
             }
         }
         var near = EuropeMapData.NearestCity(target.X, target.Z);
         string? city = target.DistanceTo(new SectorPoint(near.X, near.Z)) <= CitySnapRadius ? near.Id : null;
-        return FindClash(army, target, city) is { } later ? new AttackForecast(later.Defender, Odds(army, later), false) : null;
+        return FindClash(army, target, city) is { } later ? new AttackForecast(later.Force, Odds(army, later), false) : null;
     }
 
     /// <summary>What a regiment costs this army: a quarter more money outside a city.</summary>

@@ -21,7 +21,8 @@ public sealed record PlaytestConfig(
     int FortLevel = 0,
     int Munitions = 120,
     float? MatchPower = null,
-    int WarYear = WarCalendar.StartYear);
+    int WarYear = WarCalendar.StartYear,
+    BattleRulesConfig? Rules = null); // null = the rules players get
 
 public sealed record RegimentResult(string UnitId, int StartModels, int EndModels, bool Routed);
 
@@ -81,6 +82,7 @@ public static class PlaytestRunner
             DefenderMunitions: cfg.Munitions,
             DefenderFortLevel: cfg.FortLevel,
             BattleSeed: battleSeed,
+            Rules: cfg.Rules,
             WarYear: cfg.WarYear);
         var sim = new BattleSim(setup);
         var a = new PlaytestCommander(Alliance.Entente, cfg.StrategyA, cfg.SpellsA);

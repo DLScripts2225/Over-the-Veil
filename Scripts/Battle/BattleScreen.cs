@@ -13,17 +13,6 @@ namespace OverTheVeil.Battle;
 /// </summary>
 public partial class BattleScreen : Node3D
 {
-    [Export(PropertyHint.Range, "10,15,0.5")] public float FrontSectorCaptureSeconds { get; set; } = 12f;
-    [Export(PropertyHint.Range, "10,20,0.5")] public float CommandTrenchCaptureSeconds { get; set; } = 15f;
-    [Export(PropertyHint.Range, "0.05,0.35,0.01")] public float BreakthroughRefundRatio { get; set; } = 0.15f;
-    [Export] public float MomentumPerRegiment { get; set; } = 25f;
-    [Export] public float CasualtyDrainMultiplier { get; set; } = 1.0f;
-    [Export] public float StalemateTimerSeconds { get; set; } = 900f;
-    [Export(PropertyHint.Range, "1,6,1")] public int HastyTrenchMaxUses { get; set; } = 3;
-    [Export(PropertyHint.Range, "10,15,0.5")] public float HastyTrenchDigSeconds { get; set; } = 12f;
-    [Export(PropertyHint.Range, "0.35,0.75,0.05")] public float HastyTrenchRifleDamageMult { get; set; } = 0.50f;
-    [Export(PropertyHint.Range, "0.60,1.00,0.05")] public float HastyTrenchArtilleryDamageMult { get; set; } = 0.80f;
-
     private BattleSim _sim = null!;
     private BattlefieldGenerator _field = null!;
     private RtsCamera _rtsCam = null!;
@@ -98,26 +87,6 @@ public partial class BattleScreen : Node3D
     {
         var state = GameStateNode.Instance.State;
         var setup = state.PendingBattle ?? CreateFallbackSetup();
-        if (setup.Rules is null)
-        {
-            setup = setup with
-            {
-                Rules = new BattleRulesConfig(
-                    FrontSectorCaptureSeconds: FrontSectorCaptureSeconds,
-                    CommandTrenchCaptureSeconds: CommandTrenchCaptureSeconds,
-                    CaptureZoneRadius: 8.5f,
-                    BreakthroughRefundRatio: BreakthroughRefundRatio,
-                    StalemateTimerSeconds: StalemateTimerSeconds,
-                    MomentumPerRegiment: MomentumPerRegiment,
-                    MinStartingMomentum: 50f,
-                    CasualtyDrainMultiplier: CasualtyDrainMultiplier,
-                    AllowSyntheticReserves: false,
-                    HastyTrenchMaxUses: HastyTrenchMaxUses,
-                    HastyTrenchDigSeconds: HastyTrenchDigSeconds,
-                    HastyTrenchRifleDamageMult: HastyTrenchRifleDamageMult,
-                    HastyTrenchArtilleryDamageMult: HastyTrenchArtilleryDamageMult),
-            };
-        }
         _playerSide = setup.PlayerSide;
 
         _sim = new BattleSim(setup, startPaused: true);
@@ -344,8 +313,8 @@ public partial class BattleScreen : Node3D
             var outcome = _sim.BuildOutcome();
             int atkAlive = outcome.AttackerSurvivingModels.Sum();
             int defAlive = outcome.DefenderSurvivingModels.Sum();
-            int atkStart = _sim.Setup.AttackerRegiments.Sum(r => r.ModelCount);
-            int defStart = _sim.Setup.DefenderRegiments.Sum(r => r.ModelCount);
+            int atkStart = _sim.Setup.AttackerMen;
+            int defStart = _sim.Setup.DefenderMen;
             string resultWord = _sim.Winner == _playerSide ? "Victory:" : "Defeat:";
             _endTitle.Text = $"{resultWord} {outcome.WinReason}\n" +
                 $"Attackers: {atkAlive} of {atkStart} men left, {outcome.AttackerMunitionsRemaining} shells\n" +

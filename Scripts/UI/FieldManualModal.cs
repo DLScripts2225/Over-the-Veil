@@ -71,7 +71,7 @@ public partial class FieldManualModal : Control
                 "• Resting: End Turn restores full MP (80% in hostile territory with 4% attrition; 85% during a Food deficit)."),
             ("Zone of Control, Capture & Resupply",
                 "• Zone of Control (ZoC): Moving within 2.6 units of an enemy army triggers an immediate Battle Clash.\n" +
-                "• City Capture: Every enemy city has a garrison of 3 to 5 regiments, even with no army in it. Beat it to take the city.\n" +
+                "• City Capture: Every enemy city has a garrison of 3 to 5 regiments, even with no army in it. An army standing in its own city fights beside the garrison. Beat them to take the city.\n" +
                 $"• Victory: Capture {Campaign.CampaignSim.VictoryPointsRequired} Victory Points of enemy cities, take {Campaign.CampaignSim.EnemyCapitalsRequired} enemy capitals, or eliminate the enemy. Otherwise the side with more captured Victory Points wins on turn {Campaign.CampaignSim.MaxTurns}.\n" +
                 $"• Field Actions: While in friendly territory, armies can Reinforce Damaged Regiments (up to 1/{Campaign.CampaignSim.TurnsToRebuildRegiment} of full strength per turn) and resupply Carried Munitions. Nearby friendly armies can Merge."),
             ("Before a Battle",

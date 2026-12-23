@@ -189,9 +189,9 @@ public sealed class AuditUpgradeTests
         var def = new Army("b", "B", Alliance.CentralPowers, Nation.Germany, "metz");
         def.Regiments.Add(new Regiment("de_infanterie"));
 
-        var open = AutoResolve.ComputePowers(atk, def, defenderFortLevel: 0, EuropeTerrainKind.Plains, false);
-        var fort = AutoResolve.ComputePowers(atk, def, defenderFortLevel: 2, EuropeTerrainKind.Mountain, true);
-        Assert.True(fort.DefenderPower > open.DefenderPower * 1.4f);
+        int open = AutoResolve.EstimateOdds(atk, def, defenderFortLevel: 0, EuropeTerrainKind.Plains, false).WinChancePercent;
+        int fort = AutoResolve.EstimateOdds(atk, def, defenderFortLevel: 2, EuropeTerrainKind.Mountain, true).WinChancePercent;
+        Assert.True(fort <= open - 15, $"open {open}%, dug in behind a fort in the mountains {fort}%");
 
         int atkMunBefore = atk.CarriedMunitions;
         AutoResolve.Resolve(atk, def, new Random(42), defenderFortLevel: 1, EuropeTerrainKind.Hills);

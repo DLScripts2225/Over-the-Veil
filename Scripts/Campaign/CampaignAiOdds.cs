@@ -11,13 +11,15 @@ public static class CampaignAiOdds
     /// <summary>Lowest win chance at which the AI fights an army that blocks its march.</summary>
     public const int MinBlockedChance = 55;
 
-    /// <summary>Win chance against a city, held by <paramref name="defender"/> or else by its own garrison.</summary>
+    /// <summary>Win chance against a city held by its garrison, together with <paramref name="defender"/> if that army stands in it.</summary>
     public static int WinChance(Army attacker, Army? defender, CityState city, int warYear = WarCalendar.StartYear)
     {
         defender ??= CampaignSim.BuildGarrisonArmy(city);
         bool holdsCity = defender.IsGarrison
             || (city.OwnerAlliance == defender.Owner
                 && defender.WorldPos.DistanceTo(new SectorPoint(city.Def.X, city.Def.Z)) <= CampaignSim.CitySnapRadius);
+        if (holdsCity && CityDefence.GarrisonJoins(defender, city))
+            defender = CityDefence.Join(defender, CampaignSim.BuildGarrisonArmy(city));
         return AutoResolve.EstimateOdds(
             attacker,
             defender,

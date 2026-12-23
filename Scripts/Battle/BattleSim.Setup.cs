@@ -80,6 +80,7 @@ public sealed partial class BattleSim
         sq.CurrentCover = EvaluateCover(sq);
 
         AddSquad(sq);
+        entry.Squad = sq;
         ReinforcementDeployed?.Invoke(sq);
         return sq;
     }

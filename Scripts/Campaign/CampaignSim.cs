@@ -167,7 +167,9 @@ public sealed partial class CampaignSim
             }
             else
             {
-                LastLog = $"{army.Name} intercepts {defender.Name} near {place}!";
+                LastLog = clash.Garrison is null
+                    ? $"{army.Name} intercepts {defender.Name} near {place}!"
+                    : $"{army.Name} assaults {place}, held by {defender.Name} and the garrison!";
             }
             PendingClash = new PendingClash(clash.CityId, army.Id, defender.Id, origin, clash.IsCityAssault);
             return MoveOutcome.BattlePending;
@@ -226,7 +228,10 @@ public sealed partial class CampaignSim
     public CombatOddsEstimate EstimateCombatOdds(Army attacker, Army defender, string? cityId = null)
     {
         string? resolvedCity = cityId ?? defender.GarrisonedCityId;
-        int fortLevel = resolvedCity is not null ? Provinces.GetCity(resolvedCity).FortLevel : 0;
+        var city = resolvedCity is not null ? Provinces.GetCity(resolvedCity) : null;
+        int fortLevel = city?.FortLevel ?? 0;
+        if (city is not null && CityDefence.GarrisonJoins(defender, city))
+            defender = CityDefence.Join(defender, BuildGarrisonArmy(city));
         var terrain = EuropeMapData.SampleTerrainKind(defender.WorldPos.X, defender.WorldPos.Z);
         return AutoResolve.EstimateOdds(
             attacker, defender, fortLevel, terrain, defender.IsEntrenched,
@@ -452,7 +457,7 @@ public sealed partial class CampaignSim
     {
         var clash = PendingClash ?? throw new InvalidOperationException("No pending clash.");
         var atk = ArmyById(clash.AttackerArmyId)!;
-        var def = ArmyById(clash.DefenderArmyId)!;
+        var def = PendingDefenders();
         var city = EuropeMapData.GetCity(clash.SectorId);
         string terrain = EuropeMapData.SampleTerrainKind(def.WorldPos.X, def.WorldPos.Z).ToString().ToLowerInvariant();
         int fortLevel = clash.IsCityAssault ? Provinces.GetCity(clash.SectorId).FortLevel : 0;
@@ -478,7 +483,7 @@ public sealed partial class CampaignSim
             atk.Owner,
             def.Owner,
             atk.Regiments.Select(r => new BattleRegimentSpec(r.UnitId, r.CurrentModels)).ToList(),
-            def.Regiments.Select(r => new BattleRegimentSpec(r.UnitId, r.CurrentModels)).ToList(),
+            CityDefence.Deployed(def),
             outcome => ApplyBattleOutcome(outcome),
             PlayerSide: _state.PlayerAlliance,
             TerrainType: terrain,
@@ -490,6 +495,7 @@ public sealed partial class CampaignSim
             DefenderFatigue: ToTier(def.Fatigue),
             AttackerAetherBonus: atkAetherBonus,
             DefenderAetherBonus: defAetherBonus,
+            DefenderReserves: CityDefence.Reserves(def),
             AttackerName: atk.Name,
             DefenderName: def.Name,
             IsCityAssault: clash.IsCityAssault,
@@ -501,20 +507,22 @@ public sealed partial class CampaignSim
     {
         var clash = PendingClash ?? throw new InvalidOperationException("No pending clash.");
         var atk = ArmyById(clash.AttackerArmyId)!;
-        var def = ArmyById(clash.DefenderArmyId)!;
+        var waiting = WaitingClash();
+        var (def, force) = (waiting.Defender, waiting.Force);
         int fortLevel = clash.IsCityAssault ? Provinces.GetCity(clash.SectorId).FortLevel : 0;
         var terrain = EuropeMapData.SampleTerrainKind(def.WorldPos.X, def.WorldPos.Z);
         float worksLost = FortWorks.FromAssault(atk, WarYear);
         var res = AutoResolve.Resolve(
-            atk, def, _rng, fortLevel, terrain, def.IsEntrenched,
+            atk, force, _rng, fortLevel, terrain, force.IsEntrenched,
             IsAetherStarved(atk.Owner), IsAetherStarved(def.Owner), WarYear);
+        if (waiting.Garrison is not null) CityDefence.Settle(force, def, waiting.Garrison);
         int harvest = Math.Min(10, (res.AttackerLosses + res.DefenderLosses) / 25);
         if (harvest > 0)
         {
             _state.AddResources(atk.Owner, 0, harvest);
             if (!def.IsGarrison) _state.AddResources(def.Owner, 0, harvest);
         }
-        string orderNews = FinalizeClash(atk, def, clash.SectorId, res.AttackerWon, clash.IsCityAssault);
+        string orderNews = FinalizeClash(atk, def, waiting.Garrison, clash.SectorId, res.AttackerWon, clash.IsCityAssault);
         string fortNews = ShellFort(clash, worksLost) + orderNews;
         var (ourLosses, theirLosses) = atk.Owner == _state.PlayerAlliance ? (res.AttackerLosses, res.DefenderLosses) : (res.DefenderLosses, res.AttackerLosses);
         LastLog = TellOutcome(clash, atk, def, res.AttackerWon, $"We lost {ourLosses} men, they lost {theirLosses}.{fortNews}");
@@ -526,19 +534,21 @@ public sealed partial class CampaignSim
         if (PendingClash is null) return;
         var clash = PendingClash;
         var atk = ArmyById(clash.AttackerArmyId)!;
-        var def = ArmyById(clash.DefenderArmyId)!;
+        var waiting = WaitingClash();
+        var (def, force) = (waiting.Defender, waiting.Force);
 
         SyncModels(atk, outcome.AttackerSurvivingModels);
-        SyncModels(def, outcome.DefenderSurvivingModels);
+        SyncModels(force, outcome.DefenderSurvivingModels);
         atk.CarriedMunitions = Math.Max(0, outcome.AttackerMunitionsRemaining);
-        def.CarriedMunitions = Math.Max(0, outcome.DefenderMunitionsRemaining);
+        force.CarriedMunitions = Math.Max(0, outcome.DefenderMunitionsRemaining);
+        if (waiting.Garrison is not null) CityDefence.Settle(force, def, waiting.Garrison);
         if (atk.Fatigue == ArmyFatigue.Fresh) atk.SpendMovement(atk.FreeMp * 0.6f);
         if (def.Fatigue == ArmyFatigue.Fresh) def.SpendMovement(def.FreeMp * 0.6f);
         if (outcome.AttackerAetherHarvest > 0)
             _state.AddResources(atk.Owner, 0, outcome.AttackerAetherHarvest);
         if (!def.IsGarrison && outcome.DefenderAetherHarvest > 0)
             _state.AddResources(def.Owner, 0, outcome.DefenderAetherHarvest);
-        string orderNews = FinalizeClash(atk, def, clash.SectorId, outcome.AttackerWon, clash.IsCityAssault);
+        string orderNews = FinalizeClash(atk, def, waiting.Garrison, clash.SectorId, outcome.AttackerWon, clash.IsCityAssault);
         string fortNews = ShellFort(clash, FortWorks.FromBattle(outcome.DefenderWorksDamage)) + orderNews;
         LastLog = TellOutcome(clash, atk, def, outcome.AttackerWon, $"{outcome.WinReason}.{fortNews}");
     }
@@ -561,7 +571,7 @@ public sealed partial class CampaignSim
     }
 
     /// <summary>Settles the battle, and tells what became of the orders of a city that fell.</summary>
-    private string FinalizeClash(Army atk, Army def, string cityId, bool attackerWon, bool isCityAssault)
+    private string FinalizeClash(Army atk, Army def, Army? besideArmy, string cityId, bool attackerWon, bool isCityAssault)
     {
         string orderNews = "";
         BattlesFought++;
@@ -611,13 +621,14 @@ public sealed partial class CampaignSim
         }
         else
         {
-            if (def.IsGarrison)
+            if ((def.IsGarrison ? def : besideArmy) is { } garrison)
             {
                 var city = Provinces.GetCity(cityId);
                 int maxGarrisonModels = GetGarrisonRegimentIds(city).Sum(id => UnitRoster.Get(id).ModelCount);
-                city.GarrisonHealthRatio = Math.Clamp((float)def.TotalModels / Math.Max(1, maxGarrisonModels), 0.25f, 1.0f);
-                Armies.Remove(def);
+                city.GarrisonHealthRatio = Math.Clamp((float)garrison.TotalModels / Math.Max(1, maxGarrisonModels), 0.25f, 1.0f);
             }
+            // The garrison can hold the city although the army beside it was wiped out.
+            if (def.IsGarrison || def.IsDefeated) Armies.Remove(def);
             if (atk.IsDefeated)
             {
                 Armies.Remove(atk);

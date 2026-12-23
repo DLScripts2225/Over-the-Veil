@@ -27,6 +27,7 @@ public static class PlaytestWatch
             AttackerMunitions: cfg.Munitions,
             DefenderMunitions: cfg.Munitions,
             DefenderFortLevel: cfg.FortLevel,
+            Rules: cfg.Rules,
             BattleSeed: battleSeed,
             WarYear: cfg.WarYear);
     }

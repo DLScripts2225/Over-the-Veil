@@ -33,7 +33,11 @@ public partial class AttackOddsCard : PanelContainer
             _box.AddChild(new MeterBar(odds.WinChancePercent / 100f, ArmyPlate.SideColour(army.Owner), 246f, 9f, ArmyPlate.SideColour(attack.Defender.Owner), 0.5f));
             _box.AddChild(UiParts.Text($"{army.Name}: {odds.AttackerSquads} regiments, {odds.AttackerModels} men"));
             _box.AddChild(UiParts.Text($"{attack.Defender.Name}: {odds.DefenderSquads} regiments, {odds.DefenderModels} men"));
-            _box.AddChild(UiParts.Text(odds.FortLevel > 0 ? $"{odds.TerrainName}, defended by a level {odds.FortLevel} fort" : odds.TerrainName, 13, UiParts.Quiet));
+            int fort = odds.FortLevel - (attack.Defender.IsEntrenched ? 1 : 0); // digging in counts as one level more
+            string ground = odds.TerrainName;
+            if (fort > 0) ground += $", fort level {fort}";
+            if (attack.Defender.IsEntrenched) ground += ", dug in";
+            _box.AddChild(UiParts.Text(ground, 13, UiParts.Quiet));
             if (!attack.ArrivesThisTurn) _box.AddChild(UiParts.Text("Too far to attack this turn.", 13, UiParts.Fair));
         }
         else

@@ -146,7 +146,8 @@ public sealed class CampaignAiTests
         var french = sim.ArmyById("ent_1")!;
         var german = sim.ArmyById("cp_1")!;
         french.Regiments.Clear();
-        french.Regiments.AddRange(new[] { new Regiment("fr_poilu"), new Regiment("fr_canon75") });
+        // About even against one regiment and the garrison of Metz.
+        french.Regiments.AddRange(Enumerable.Range(0, 5).Select(_ => new Regiment("fr_poilu")).Append(new Regiment("fr_canon75")));
         german.Regiments.Clear();
         german.Regiments.Add(new Regiment("de_infanterie"));
         var metz = sim.Provinces.GetCity("metz");
