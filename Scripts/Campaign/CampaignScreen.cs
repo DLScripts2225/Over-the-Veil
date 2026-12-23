@@ -130,6 +130,12 @@ public partial class CampaignScreen : Node3D
                 GetViewport().SetInputAsHandled();
                 return;
             }
+            if (!AnyModalOpen && _reportPanel.Visible)
+            {
+                _reportPanel.Put();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             var action = _selection.HandleEscape(AnyModalOpen);
             switch (action)
             {
@@ -309,13 +315,6 @@ public partial class CampaignScreen : Node3D
         RefreshAll();
     }
 
-    private void OnEndTurn()
-    {
-        if (_armyCtrl.IsAnimating) return;
-        _sim.EndTurn();
-        RefreshAll();
-    }
-
     private void OnRetreatClash()
     {
         _sim.RetreatPendingClash();
@@ -366,6 +365,7 @@ public partial class CampaignScreen : Node3D
         _minimap.QueueRedraw();
         _provinceHud.ShowCity(_selection.SelectedCityId, _sim, a, RefreshAll);
         RefreshArmyPanel();
+        RefreshTurnFlow();
         _battleModal.Refresh(_sim);
         _endCampaignModal.Refresh(_sim);
         SyncModalInputState();

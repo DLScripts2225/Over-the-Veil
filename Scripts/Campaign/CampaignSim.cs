@@ -488,7 +488,8 @@ public sealed partial class CampaignSim
         }
         FinalizeClash(atk, def, clash.SectorId, res.AttackerWon, clash.IsCityAssault);
         string fortNews = ShellFort(clash, worksLost);
-        LastLog = $"{EuropeMapData.GetCity(clash.SectorId).Name}: {(res.AttackerWon ? atk.Name : def.Name)} victorious (losses: {res.AttackerLosses} / {res.DefenderLosses}).{fortNews}";
+        var (ourLosses, theirLosses) = atk.Owner == _state.PlayerAlliance ? (res.AttackerLosses, res.DefenderLosses) : (res.DefenderLosses, res.AttackerLosses);
+        LastLog = TellOutcome(clash, atk, def, res.AttackerWon, $"We lost {ourLosses} men, they lost {theirLosses}.{fortNews}");
         return res;
     }
 
@@ -511,7 +512,7 @@ public sealed partial class CampaignSim
             _state.AddResources(def.Owner, 0, outcome.DefenderAetherHarvest);
         FinalizeClash(atk, def, clash.SectorId, outcome.AttackerWon, clash.IsCityAssault);
         string fortNews = ShellFort(clash, FortWorks.FromBattle(outcome.DefenderWorksDamage));
-        LastLog = $"{EuropeMapData.GetCity(clash.SectorId).Name}: Tactical battle {(outcome.AttackerWon ? "won by attacker" : "held by defender")} ({outcome.WinReason}).{fortNews}";
+        LastLog = TellOutcome(clash, atk, def, outcome.AttackerWon, $"{outcome.WinReason}.{fortNews}");
     }
 
     /// <summary>Leaves the damage of an assault on the city's fort, and says so when its level drops.</summary>
@@ -659,6 +660,8 @@ public sealed partial class CampaignSim
         _recruitedThisTurn.Clear();
         _reinforcedThisTurn.Clear();
         _state.AdvanceTurn();
+        Report = new TurnReport(_state.Turn);
+        var watch = new TurnWatch(this, _state.PlayerAlliance, Report);
 
         bool entDeficit = Economy.ProcessTurn(Alliance.Entente, _state, Provinces, Armies);
         bool cpDeficit = Economy.ProcessTurn(Alliance.CentralPowers, _state, Provinces, Armies);
@@ -666,8 +669,11 @@ public sealed partial class CampaignSim
         var recruits = Provinces.AdvanceTurnQueues((_, alliance) =>
             alliance == Alliance.Entente ? entDeficit : cpDeficit, Armies);
 
+        watch.NoteHunger(_state.PlayerAlliance == Alliance.Entente ? entDeficit : cpDeficit);
+        var arrivals = new List<(string, string, Army)>();
         foreach (var (cityId, unitId) in recruits)
-            SpawnRecruitedUnit(cityId, unitId);
+            if (SpawnRecruitedUnit(cityId, unitId) is { } joined) arrivals.Add((cityId, unitId, joined));
+        watch.NoteHome(arrivals);
 
         foreach (var a in Armies)
         {
@@ -676,6 +682,7 @@ public sealed partial class CampaignSim
             bool deficit = a.Owner == Alliance.Entente ? entDeficit : cpDeficit;
             a.RestForNewTurn(inHostile, deficit);
         }
+        watch.NoteRest();
 
         Ai.RunAiTurn(
             _state,
@@ -692,15 +699,16 @@ public sealed partial class CampaignSim
             (army, uid) => TryRecruit(army.Id, uid),
             army => TryReinforceArmy(army.Id),
             Provinces);
+        watch.NoteEnemy();
 
         CheckCampaignVictory();
         if (!IsCampaignOver) RespawnIfEliminated();
     }
 
-    private void SpawnRecruitedUnit(string cityId, string unitId)
+    private Army? SpawnRecruitedUnit(string cityId, string unitId)
     {
         var cs = Provinces.GetCity(cityId);
-        if (cs.OwnerAlliance is null) return;
+        if (cs.OwnerAlliance is null) return null;
         var alliance = cs.OwnerAlliance.Value;
         var cp = new SectorPoint(cs.Def.X, cs.Def.Z);
 
@@ -708,7 +716,7 @@ public sealed partial class CampaignSim
         if (host is not null)
         {
             host.Regiments.Add(new Regiment(unitId));
-            return;
+            return host;
         }
 
         var nation = FactionInfo.UnitNationOf(cs.OwnerFaction);
@@ -718,6 +726,7 @@ public sealed partial class CampaignSim
         };
         army.Regiments.Add(new Regiment(unitId));
         Armies.Add(army);
+        return army;
     }
 
     private void RespawnIfEliminated()

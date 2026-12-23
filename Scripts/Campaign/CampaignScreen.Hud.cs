@@ -59,13 +59,14 @@ public partial class CampaignScreen
         {
             _fieldManualModal.Open(0);
             SyncModalInputState();
-        }, 38, 34, 13, false, "Open Field Manual"));
+        }, 38, 34, 13, false, "Open the field manual [F1]"));
         topRow.AddChild(UiKit.MakeIconButton(UiIconId.Menu, "Menu", () =>
         {
             _pauseMenuModal.Open();
             SyncModalInputState();
         }, 90, 34, 13, false, "Open Game Menu (Save / Load / Audio / Manual)"));
-        topRow.AddChild(UiKit.MakeIconButton(UiIconId.EndTurn, "End Turn", OnEndTurn, 118, 34, 13, true, "End Turn: Collect income, advance queues, rest armies"));
+        _endTurnButton = UiKit.MakeIconButton(UiIconId.EndTurn, "End turn", OnEndTurn, 196, 34, 13, true);
+        topRow.AddChild(_endTurnButton);
 
         // Top-right docked Strategic Minimap inside 9-slice brass bezel
         var minimapFrame = new PanelContainer();
@@ -97,6 +98,8 @@ public partial class CampaignScreen
         _hoverCard = new UiKit.HoverTooltipCard { Name = "CampaignHoverTooltip" };
         hud.AddChild(_hoverCard);
         _provinceHud.SetHoverCard(_hoverCard);
+
+        BuildTurnFlow(hud);
 
         _oddsCard = new AttackOddsCard();
         hud.AddChild(_oddsCard);

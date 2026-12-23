@@ -31,6 +31,16 @@ public sealed class CampaignSelectionState
         return ArmyClickResult.InspectedEnemy;
     }
 
+    /// <summary>The player's next army that can still march, or simply the next one when all are spent.</summary>
+    public Army? NextArmy(CampaignSim sim, Alliance playerAlliance)
+    {
+        var all = sim.ArmiesOf(playerAlliance).ToList();
+        if (all.Count == 0) return null;
+        int from = all.FindIndex(a => a.Id == SelectedArmyId);
+        var inTurn = Enumerable.Range(1, all.Count).Select(i => all[(from + i + all.Count) % all.Count]).ToList();
+        return inTurn.FirstOrDefault(a => a.CanMove) ?? inTurn[0];
+    }
+
     public void LeftClickCity(string cityId)
     {
         SelectedArmyId = null;

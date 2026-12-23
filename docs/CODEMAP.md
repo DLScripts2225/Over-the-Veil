@@ -8,7 +8,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 |---|---|---|
 | Unit stats | Core/UnitRoster, UnitDefinition, Enums | |
 | Economy, cities, recruiting | Campaign/EconomyManager, ProvinceManager (`BuildCost`), EdictCatalog, ProvinceModels, Core/Resources (`Shortfall`) | Campaign/ProvincePanelHud (header), ProvincePanelHud.Cards (columns), CityBadges (signs on the map) |
-| Campaign turns, victory, armies | Campaign/**CampaignSim**, CampaignSim.Advice (odds and obstacles shown to the player), Army, ArmySize, UnitText | Campaign/**CampaignScreen** (CampaignScreen.Hud builds it), ArmyPanelHud, BattleWindow, AttackOddsCard, CampaignEndModal |
+| Campaign turns, victory, armies | Campaign/**CampaignSim**, CampaignSim.Advice (odds and obstacles shown to the player), CampaignSim.Report + TurnReport (news of the turn), Army, ArmySize, UnitText | Campaign/**CampaignScreen** (CampaignScreen.Hud builds it, CampaignScreen.Turn has keys and End turn), ArmyStrip, TurnReportPanel, ArmyPanelHud, BattleWindow, AttackOddsCard, CampaignEndModal |
 | War dates, year, phase | Core/WarCalendar | Campaign/CampaignScreen (badge), Battle/BattleScreen.HudBuild |
 | Campaign AI | Campaign/CampaignAIManager, CampaignAiOdds (attack and defence judgement) | |
 | Auto-resolve and odds | Campaign/AutoResolve | |

@@ -13,7 +13,7 @@ public partial class QuickStartModal : Control
 
     public override void _Ready()
     {
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Visible = false;
         MouseFilter = MouseFilterEnum.Ignore;
 
@@ -54,7 +54,8 @@ public partial class QuickStartModal : Control
         AddBullet(bodyBox, "Camera:", "WASD to pan, Scroll to zoom smoothly between Strategic Europe and 3D terrain, Q / E to rotate.");
         AddBullet(bodyBox, "Select:", "Left-click cities to construct/recruit, Left-click armies to command, Left-click empty ground or press Esc to deselect.");
         AddBullet(bodyBox, "Move & Attack:", "Select an army, then Right-click terrain or enemy forces to march and engage.");
-        AddBullet(bodyBox, "First Turn Checklist:", "1) Click a city to queue a building,  2) Move an army toward the front,  3) Click End Turn.");
+        AddBullet(bodyBox, "First Turn Checklist:", "1) Click a city to queue a building,  2) Move an army toward the front,  3) Click End turn.");
+        AddBullet(bodyBox, "Keys:", "Tab next army, Space back to the selection, Enter end turn, F1 field manual.");
 
         var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         btnRow.AddThemeConstantOverride("separation", 16);
@@ -121,7 +122,7 @@ public partial class PauseMenuModal : Control
 
     public override void _Ready()
     {
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Visible = false;
         MouseFilter = MouseFilterEnum.Ignore;
 

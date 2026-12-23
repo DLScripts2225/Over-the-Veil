@@ -1,6 +1,6 @@
 # Campaign map: clearer screen and army markers
 
-Status: steps 1 to 4 are done (findings 1-12, 15, 16); 5 waits for the user's go-ahead. Written 2026-12-22 from the code and from `--trailer-shot=review-campaign-ui`,
+Status: all five steps are done. Written 2026-12-22 from the code and from `--trailer-shot=review-campaign-ui`,
 which films every state of the screen (start, army, odds, army sizes, shelled city, capital, battle). Film it again after each step.
 Do one step per conversation.
 
@@ -65,7 +65,7 @@ one button. City panel: header split into owner, order bar, garrison and fort; r
 queues with turns left. Battle window: both armies side by side with portraits, one odds bar, terrain and fort as icons.
 Words instead of codes. Split `CampaignScreen.cs` (763 lines) into HUD, army panel and battle window first.
 
-### 5. Turn flow (medium)
+### 5. Turn flow (medium) - done
 A turn report after End Turn: battles, cities won and lost, forts damaged, units arrived, food short; clicking a line goes there.
 A strip of the player's armies under the top bar. "3 armies can still move" on End Turn. Keys: Tab next army, Enter end turn,
 Space centre on the selection, F1 manual.

@@ -29,7 +29,7 @@ public partial class ArmyPanelHud : Control
     {
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsPreset(LayoutPreset.TopLeft);
-        Position = new Vector2(16f, 64f);
+        Position = new Vector2(16f, ArmyStrip.Top + ArmyStrip.ChipHeight + 6f);
         var row = UiParts.Row(6, _panel, _recruitPanel);
         AddChild(row);
         foreach (var (panel, box) in new[] { (_panel, _box), (_recruitPanel, _recruitBox) })

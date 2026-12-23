@@ -7,6 +7,37 @@ namespace OverTheVeil.App;
 /// <summary>Films the campaign screen with its interface in every state a player meets, to review it before and after a change.</summary>
 public static class TrailerCampaignUiShot
 {
+    // The next turns: the report, a line of it clicked, and the armies called up with the keys as a player would.
+    private static async Task TurnsAsync(GameStateNode game, CampaignScreen screen, CampaignView view)
+    {
+        var sim = game.EnsureCampaign();
+        void Press(Key key)
+        {
+            foreach (bool down in new[] { true, false }) screen.GetViewport().PushInput(new InputEventKey { Keycode = key, Pressed = down }, true);
+        }
+        for (int turn = 0; turn < 4 && !sim.IsCampaignOver; turn++)
+        {
+            Press(Key.Enter);
+            GD.Print($"[Trailer] turn {game.State.Turn}: {string.Join(" / ", sim.Report!.News.Select(n => n.Text))}");
+            if (sim.PendingClash is not null)
+            {
+                sim.ResolvePendingAuto();
+                screen.RefreshAll();
+            }
+            await TrailerShotRunner.Film(game, $"report{turn}", 40, _ => { });
+        }
+        Press(Key.Tab);
+        await TrailerShotRunner.Film(game, "next_army", 40, _ => { });
+        Press(Key.F1);
+        await TrailerShotRunner.Film(game, "manual", 30, _ => { });
+        Press(Key.F1);
+        Press(Key.Escape);
+        await TrailerShotRunner.Film(game, "put_away", 30, _ => { });
+        Press(Key.Escape); // lets go of the army
+        Press(Key.Escape);
+        await TrailerShotRunner.Film(game, "menu", 30, _ => { });
+    }
+
     public static async Task RunAsync(GameStateNode game)
     {
         game.State.StartNewCampaign(Alliance.Entente);
@@ -100,7 +131,9 @@ public static class TrailerCampaignUiShot
             }
             screen.RefreshAll();
             await Show("battle_full", "metz", 22f);
+            sim.ResolvePendingAuto();
         }
-        GD.Print($"[Trailer] pending clash: {sim.PendingClash is not null}");
+        screen.RefreshAll();
+        await TurnsAsync(game, screen, view);
     }
 }

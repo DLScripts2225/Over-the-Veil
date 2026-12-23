@@ -30,8 +30,13 @@ public partial class FieldManualModal : Control
                 "• Left-Click Enemy Army: Inspects only — Left-Click NEVER moves your army.\n" +
                 "• Left-Click Empty Ground: Deselects the active army and closes the Province panel.\n" +
                 "• Right-Click (with friendly army selected): Marches to terrain, enters/captures a city, or intercepts/attacks an enemy army."),
+            ("Turns, Report & Keys",
+                "• The row under the top bar holds your armies: green bar men, blue bar how far they can still march. Click one to go there; spent armies are dim.\n" +
+                "• End turn says how many armies can still march. The report under the map then tells what the turn brought. Click a line to go there.\n" +
+                "• Keys: Tab next army that can march, Space back to the selected army or city, Enter end turn, F1 this manual, WASD move, Q and E turn."),
             ("Layered Esc Key",
                 "• If a modal (Quick-Start, Field Manual, Pause Menu, Battle Prompt) is open → closes it.\n" +
+                "• Else if the turn report is open → puts it away.\n" +
                 "• Else if an army is selected or the Province panel is open → deselects / closes it.\n" +
                 "• Else (nothing selected) → opens the Pause / Game Menu.")
         }),
@@ -109,7 +114,7 @@ public partial class FieldManualModal : Control
 
     public override void _Ready()
     {
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Visible = false;
         MouseFilter = MouseFilterEnum.Ignore;
 

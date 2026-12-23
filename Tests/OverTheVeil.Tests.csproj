@@ -28,6 +28,8 @@
     <Compile Include="..\Scripts\Campaign\AutoResolve.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\CampaignSim.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\CampaignSim.Advice.cs" LinkBase="Campaign" />
+    <Compile Include="..\Scripts\Campaign\CampaignSim.Report.cs" LinkBase="Campaign" />
+    <Compile Include="..\Scripts\Campaign\TurnReport.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\ArmySize.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\EdictCatalog.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\CampaignSelectionState.cs" LinkBase="Campaign" />
