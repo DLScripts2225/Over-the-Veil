@@ -5,18 +5,22 @@
   <title>Over the Veil — StarJack Interactive</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="1914 Western Front meets cosmic Aether — turn-based European grand strategy paired with real-time-with-pause trench battles by StarJack Interactive.">
-  <link rel="icon" type="image/png" href="assets/branding/starjack-logo.png">
+  <link rel="icon" type="image/png" href="./assets/branding/starjack-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=IBM+Plex+Mono:wght@500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/docsify-themeable@0/dist/css/theme-simple-dark.css">
-  <link rel="stylesheet" href="assets/theme.css">
+  <link rel="stylesheet" href="./assets/theme.css">
 </head>
 <body>
   <div id="app">Loading Over the Veil...</div>
   <script>
     window.$docsify = {
-      name: '<img src="assets/branding/starjack-logo.png" alt="StarJack Interactive" class="otv-sidebar-logo"><span>Over the Veil</span>',
+      name: '<img src="./assets/branding/starjack-logo.png" alt="StarJack Interactive" class="otv-sidebar-logo" onerror="this.style.display=\'none\'"><span>Over the Veil</span>',
       homepage: 'README.md',
       loadSidebar: true,
       loadNavbar: true,
+      relativePath: false,
       subMaxLevel: 2,
       auto2top: true,
       search: {
@@ -36,11 +40,11 @@
         var footer = [
           '<footer class="otv-footer">',
           '  <div class="otv-footer-brand">',
-          '    <img src="assets/branding/starjack-logo.png" alt="StarJack Interactive">',
+          '    <img src="./assets/branding/starjack-logo.png" alt="StarJack Interactive" onerror="this.style.display=\'none\'">',
           '    <span>Over the Veil — Developed by <strong>StarJack Interactive</strong></span>',
           '  </div>',
           '  <div class="otv-footer-links">',
-          '    <a href="https://github.com/dlscripts2225/Over-the-Veil/releases">Play / Download</a>',
+          '    <a href="#/">Home</a>',
           '    <a href="#/field-guide">Field Guide</a>',
           '    <a href="#/battlefields">Battlefields</a>',
           '    <a href="#/tech/build-and-export">Developer Docs</a>',

@@ -6,7 +6,7 @@ Every clash across the Western Front unfolds on distinct terrain shaped by ridge
 
 ## Vimy Ridge
 
-![Vimy Ridge](docs/images/vimy_ridge.png)
+![Vimy Ridge](./assets/screenshots/vimy_ridge.png)
 <p class="otv-caption">Contested high ground laced with craters, shell bursts, and luminous Aether wards.</p>
 
 A broad, scarred ridge where open approaches punish careless charges while elevated positions reward well-timed artillery barrages and coordinated pushes.
@@ -20,7 +20,7 @@ A broad, scarred ridge where open approaches punish careless charges while eleva
 
 ## Passchendaele Bog
 
-![Passchendaele Bog](docs/images/passchendaele_bog.png)
+![Passchendaele Bog](./assets/screenshots/passchendaele_bog.png)
 <p class="otv-caption">Waterlogged shell holes and churning mud dividing the opposing trench lines.</p>
 
 Endless rain and relentless shelling have turned No Man's Land into a treacherous expanse of flooded craters. Heavy advances slow to a crawl, making timing and morale decisive.
@@ -34,7 +34,7 @@ Endless rain and relentless shelling have turned No Man's Land into a treacherou
 
 ## Verdun Redoubt
 
-![Verdun Redoubt](docs/images/verdun_redoubt.png)
+![Verdun Redoubt](./assets/screenshots/verdun_redoubt.png)
 <p class="otv-caption">Fortified concrete redoubts, layered wire, and sweeping sightlines across broken ground.</p>
 
 A brutal fortress battlefield built to grind assaults to dust. Thick strongpoints and overlapping lines of fire force attackers to bring siege ordnance, wire-crushers, or supernatural shock troops.

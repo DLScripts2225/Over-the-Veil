@@ -2,7 +2,7 @@
 
 **Over the Veil** plays in two connected rhythms: a **turn-based campaign** across 1914 Europe, and **real-time-with-pause trench battles** when armies collide.
 
-![1914 Europe Campaign Map](docs/images/campaign_map.png)
+![1914 Europe Campaign Map](./assets/screenshots/campaign_map.png)
 <p class="otv-caption">The strategic theater of 1914 Europe — manage provinces, raise armies, and push the front line.</p>
 
 ---
@@ -19,7 +19,7 @@
 
 ## 2. Tactical Trench Battles
 
-![Vimy Ridge Trench Battle](docs/images/vimy_ridge.png)
+![Vimy Ridge Trench Battle](./assets/screenshots/vimy_ridge.png)
 <p class="otv-caption">Fight across three Front Sectors and the Command Trench using cover, artillery, and Aether magic.</p>
 
 Battles are **real-time with pause** — pause whenever you need to plan an assault, call in artillery, or cast a spell.
