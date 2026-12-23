@@ -20,6 +20,24 @@ public static class SoundIds
     public const string SpellRaise = "spell_raise";
     public const string SpellDread = "spell_dread";
 
+    // Event cues, written in Score
+    public const string Victory = "cue_victory";
+    public const string Defeat = "cue_defeat";
+    public const string SectorTaken = "cue_sector_taken";
+    public const string SectorLost = "cue_sector_lost";
+    public const string Rout = "cue_rout";
+    public const string Whistle = "cue_whistle";
+    public const string Melee = "cue_melee";
+    public const string NewTurn = "cue_new_turn";
+    public const string Warning = "cue_warning";
+
+    public const string MusicMapRoom = "music_map_room";
+    public const string MusicLongRoad = "music_long_road";
+    public const string MusicBattle = "music_battle";
+
+    public static readonly IReadOnlyList<string> Cues = new[] { Victory, Defeat, SectorTaken, SectorLost, Rout, Whistle, Melee, NewTurn, Warning };
+    public static readonly IReadOnlyList<string> CampaignMusic = new[] { MusicMapRoom, MusicLongRoad };
+
     public static readonly IReadOnlyList<string> All = new[]
     {
         UiClick, RifleVolley, MgBurst, ArtilleryFire, ArtilleryImpact,
@@ -51,6 +69,7 @@ public sealed class AudioMixerState
     private float _master = 0.85f;
     private float _sfx = 0.90f;
     private float _ambient = 0.55f;
+    private float _music = 0.50f;
 
     public float MasterVolume
     {
@@ -70,10 +89,18 @@ public sealed class AudioMixerState
         set => _ambient = Math.Clamp(value, 0f, 1f);
     }
 
+    public float MusicVolume
+    {
+        get => _music;
+        set => _music = Math.Clamp(value, 0f, 1f);
+    }
+
     public bool Muted { get; set; }
 
     public float EffectiveSfxLinear => Muted ? 0f : _master * _sfx;
     public float EffectiveAmbientLinear => Muted ? 0f : _master * _ambient;
+
+    public float EffectiveMusicLinear => Muted ? 0f : _master * _music;
 
     public static float LinearToDb(float linear) =>
         linear <= 0.0001f ? -80f : 20f * MathF.Log10(linear);

@@ -73,15 +73,13 @@ public partial class BattleScreen : Node3D
     private Label _dangerLabel = null!;
     private Label _aetherLabel = null!;
     private Label _cardLabel = null!;
-    private PanelContainer _endModal = null!;
-    private Label _endTitle = null!;
     private PauseMenuModal _pauseMenuModal = null!;
     private FieldManualModal _fieldManualModal = null!;
     private float _preModalSpeed = 1f;
     private bool _pausedByModal;
 
     private bool AnyBattleModalOpen =>
-        _pauseMenuModal.Visible || _fieldManualModal.Visible || _confirmModal.Visible || _endModal.Visible;
+        _pauseMenuModal.Visible || _fieldManualModal.Visible || _confirmModal.Visible || _resultModal.Visible;
 
     public override void _Ready()
     {
@@ -185,7 +183,9 @@ public partial class BattleScreen : Node3D
 
         BuildHud();
         UpdateHud();
+        _cues = new BattleCues(_sim, _playerSide);
         Audio.AudioManager.PlayAmbient(Audio.SoundIds.AmbientTrench);
+        Audio.AudioManager.PlayMusic(Audio.MusicMood.Battle);
     }
 
     private void OnReinforcementDeployed(SquadState sq)
@@ -309,41 +309,8 @@ public partial class BattleScreen : Node3D
             UpdateHud();
         }
 
-        if (_sim.IsFinished && !_endModal.Visible)
-        {
-            var outcome = _sim.BuildOutcome();
-            int atkAlive = outcome.AttackerSurvivingModels.Sum();
-            int defAlive = outcome.DefenderSurvivingModels.Sum();
-            int atkStart = _sim.Setup.AttackerMen;
-            int defStart = _sim.Setup.DefenderMen;
-            string resultWord = _sim.Winner == _playerSide ? "Victory:" : "Defeat:";
-            _endTitle.Text = $"{resultWord} {outcome.WinReason}\n" +
-                $"Attackers: {atkAlive} of {atkStart} men left, {outcome.AttackerMunitionsRemaining} shells\n" +
-                $"Defenders: {defAlive} of {defStart} men left, {outcome.DefenderMunitionsRemaining} shells";
-            _endModal.Visible = true;
-        }
-    }
-
-    private void FinishBattle(bool useWinner)
-    {
-        var state = GameStateNode.Instance.State;
-        if (state.PendingBattle?.OnCompleted is not null)
-        {
-            var outcome = useWinner
-                ? _sim.BuildOutcome()
-                : _sim.BuildOutcome() with
-                {
-                    AttackerWon = _sim.Setup.AttackerAlliance != _playerSide,
-                    WinReason = "Tactical Withdrawal",
-                };
-            state.PendingBattle.OnCompleted(outcome);
-            state.PendingBattle = null;
-            SceneRouter.GoToCampaign(this);
-        }
-        else
-        {
-            state.PendingBattle = null;
-            SceneRouter.GoToMainMenu(this);
-        }
+        if (_resultModal.Visible) return;
+        PlayDueCues(dt);
+        if (_sim.IsFinished) ShowResult(_sim.BuildOutcome());
     }
 }

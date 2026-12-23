@@ -7,7 +7,21 @@ public static class ProceduralAudioFactory
 {
     private const int SampleRate = 22050;
 
-    public static AudioStream LoadOrSynthesize(string id)
+    public static AudioStream LoadOrSynthesize(string id) =>
+        LoadFile(id) ?? (SoundIds.Cues.Contains(id) ? FromPcm(Score.Cue(id), stereo: false, loop: false) : Synthesize(id));
+
+    public static AudioStreamWav FromPcm(byte[] pcm, bool stereo, bool loop) => new()
+    {
+        Format = AudioStreamWav.FormatEnum.Format16Bits,
+        MixRate = SynthTrack.SampleRate,
+        Stereo = stereo,
+        Data = pcm,
+        LoopMode = loop ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled,
+        LoopEnd = loop ? pcm.Length / (stereo ? 4 : 2) : 0,
+    };
+
+    /// <summary>A recording in Assets/Audio takes the place of the synthesized sound.</summary>
+    public static AudioStream? LoadFile(string id)
     {
         try
         {
@@ -23,8 +37,7 @@ public static class ProceduralAudioFactory
         {
             // Fall back to synthesized placeholder if an external file fails to load
         }
-
-        return Synthesize(id);
+        return null;
     }
 
     private static AudioStreamWav Synthesize(string id)

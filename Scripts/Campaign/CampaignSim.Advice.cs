@@ -43,6 +43,18 @@ public sealed partial class CampaignSim
 
     /// <param name="Defender">The army or garrison the clash is with.</param>
     /// <param name="Garrison">The city's garrison, when it fights beside a field army.</param>
+    /// <summary>Why the war is over, as the player sees it.</summary>
+    public string EndingReason()
+    {
+        if (Winner is not { } winner) return "";
+        bool won = winner == PlayerAlliance;
+        int points = EnemyVictoryPointsCapturedBy(winner), capitals = EnemyCapitalsCapturedBy(winner);
+        if (capitals >= EnemyCapitalsRequired) return won ? $"You have taken {capitals} enemy capitals." : $"The enemy has taken {capitals} capitals.";
+        if (points >= VictoryPointsRequired) return won ? $"Your conquests are worth {points} victory points." : $"The enemy's conquests are worth {points} victory points.";
+        if (_state.Turn >= MaxTurns) return won ? "Time ran out, and you had conquered more." : "Time ran out, and the enemy had conquered more.";
+        return won ? "The enemy has no city and no army left." : "You have no city and no army left.";
+    }
+
     private sealed record Clash(Army Defender, string CityId, bool IsCityAssault, Army? Garrison)
     {
         /// <summary>Everyone who defends.</summary>

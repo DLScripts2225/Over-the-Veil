@@ -27,6 +27,7 @@ public partial class BattleScreen
                 }
                 if (_pauseMenuModal.Visible)
                 {
+                    if (_pauseMenuModal.CloseSettings()) return;
                     _pauseMenuModal.Close();
                     OnBattleModalClosed();
                     return;
@@ -45,7 +46,7 @@ public partial class BattleScreen
                     CancelHastyTrenchPlacement();
                     return;
                 }
-                if (!_endModal.Visible)
+                if (!_resultModal.Visible)
                     OpenBattleModal(() => _pauseMenuModal.Open());
                 return;
             }

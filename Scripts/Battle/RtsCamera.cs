@@ -5,6 +5,8 @@ namespace OverTheVeil.Battle;
 /// <summary>RTS tactical camera: WASD pan, wheel zoom, middle-mouse orbit/tilt.</summary>
 public partial class RtsCamera : Node3D
 {
+    private const float DriftDegreesPerSecond = 1.6f;
+
     public Camera3D Camera { get; private set; } = null!;
 
     private Vector3 _focus = Vector3.Zero;
@@ -21,6 +23,9 @@ public partial class RtsCamera : Node3D
     }
 
     public Vector3 Focus => _focus;
+
+    /// <summary>Circles the field slowly by itself and takes no orders, for the result of a battle.</summary>
+    public bool IsDrifting { get; set; }
 
     public void PanTo(float x, float z)
     {
@@ -41,6 +46,12 @@ public partial class RtsCamera : Node3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
+        if (IsDrifting)
+        {
+            _yawDeg += DriftDegreesPerSecond * dt;
+            ApplyTransform();
+            return;
+        }
         Vector2 input = Vector2.Zero;
         if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up)) input.Y -= 1f;
         if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) input.Y += 1f;
@@ -62,6 +73,7 @@ public partial class RtsCamera : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (IsDrifting) return;
         if (@event is InputEventMouseButton mb)
         {
             if (mb.ButtonIndex == MouseButton.Middle)

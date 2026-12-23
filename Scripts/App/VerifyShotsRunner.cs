@@ -97,8 +97,75 @@ public static class VerifyShotsRunner
         }
         game.SaveShot(Path.Combine(outDir, "verdun_redoubt.png"));
 
-        GD.Print($"[VerifyShots] Captured 5 verification screenshots to {outDir}");
+        await ShootMomentsAsync(game, outDir);
+
+        GD.Print($"[VerifyShots] Captured the verification screenshots to {outDir}");
         game.GetTree().Quit(0);
+    }
+
+    /// <summary>The settings, the result of a battle and the end of a war, also at the largest interface size.</summary>
+    private static async Task ShootMomentsAsync(GameStateNode game, string outDir)
+    {
+        var root = game.GetTree().Root;
+        async Task Shoot(string name)
+        {
+            foreach (float scale in new[] { 1f, DisplayChoices.InterfaceScales[^1] })
+            {
+                root.ContentScaleFactor = scale;
+                await game.WaitFrames(8);
+                game.SaveShot(Path.Combine(outDir, scale > 1f ? $"{name}_large.png" : $"{name}.png"));
+            }
+            root.ContentScaleFactor = 1f;
+        }
+
+        // The settings come back from their file, and a damaged entry keeps its default.
+        var mixer = game.Audio.Mixer;
+        string check = Path.Combine(outDir, "settings_check.cfg");
+        (float music, float master, float effects) = (mixer.MusicVolume, mixer.MasterVolume, mixer.SfxVolume);
+        (mixer.MusicVolume, mixer.Muted) = (0.31f, true);
+        PlayerSettings.Write(check);
+        (mixer.MusicVolume, mixer.Muted) = (music, false);
+        PlayerSettings.Read(check);
+        bool kept = mixer is { Muted: true } && MathF.Abs(mixer.MusicVolume - 0.31f) < 0.001f;
+        File.WriteAllText(check, $"[sound]\nmusic={music.ToString(System.Globalization.CultureInfo.InvariantCulture)}\neffects=\"oops\"\n[display]\ninterface_scale=99.0\n");
+        PlayerSettings.Read(check);
+        bool safe = !mixer.Muted && mixer.SfxVolume == effects && mixer.MasterVolume == master && PlayerSettings.InterfaceScale == DisplayChoices.InterfaceScales[^1];
+        if (kept && safe) GD.Print("[VerifyShots] Settings are kept, and damaged entries are harmless.");
+        else GD.PushError($"[VerifyShots] Settings check failed: kept {kept}, safe {safe}.");
+
+        var berlin = GameStateNode.MakeReviewBattleSetup(100, "Berlin", "plains") with { SectorId = "berlin", IsCityAssault = true, OnCompleted = _ => { } };
+        game.State.PendingBattle = berlin;
+        SceneRouter.GoToBattle(game);
+        await game.WaitFrames(20);
+        if (game.GetTree().CurrentScene is BattleScreen battle)
+        {
+            await Shoot("battle_hud");
+            var sim = battle.GetSim();
+            foreach (var squad in sim.Squads.Where(s => s.Side == Alliance.Entente)) sim.IssueAssault(squad.Id, sim.Objectives[^1].Position);
+            sim.IsPaused = false;
+            for (int i = 0; i < 1200 && !sim.IsFinished; i++) battle.Tick();
+            await game.WaitFrames(5);
+            if (!sim.IsFinished) battle.ShowResult(sim.BuildOutcome() with { AttackerWon = true, WinReason = "Defenders Broken" });
+            await Shoot("battle_result");
+        }
+
+        game.State.PendingBattle = null;
+        SceneRouter.GoToCampaign(game);
+        await game.WaitFrames(20);
+        if (game.GetTree().CurrentScene is CampaignScreen campaign && game.Campaign is { } war)
+        {
+            await Shoot("campaign_hud");
+            foreach (var city in war.Provinces.Cities.Where(c => c.VictoryPoints >= 5)) city.OwnerFaction = CampaignFaction.Germany;
+            war.CheckCampaignVictory();
+            campaign.RefreshAll();
+            await Shoot("campaign_end");
+        }
+
+        SceneRouter.GoToMainMenu(game);
+        await game.WaitFrames(12);
+        await Shoot("main_menu");
+        if (game.GetTree().CurrentScene is UI.MainMenu menu) menu.GetNode<UI.SettingsModal>("SettingsModal").Open();
+        await Shoot("settings");
     }
 
     private static async Task ProbeShadersAsync(GameStateNode game, BattleScreen battle, Shader mudShader, Shader spellShader)

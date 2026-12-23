@@ -189,6 +189,12 @@ One difference from the plan: the guide asks for the spell before the sector, be
 - Odds in 1,600 random city battles: within 8 points in every band, before a last small change to the fort bonus. Known gap: an army of evenly thinned regiments at about 0.8 strength is shown 5 to 15 points too low; the unit test no longer covers that strength.
 - Spells: +7.0 to +14.3. AI campaigns: Entente 245, Central 255 of 500; they end sooner, on turn 20 instead of 27 on average.
 
+**Done 2026-12-23:** P1.10, P2.4 and P2.1 (phase 5). Choices and gaps:
+- Cues and music are written in C# (`Score`, `SynthTrack`), with formulas taken from the trailer's score, so nothing is downloaded. A file with the same id in `Assets/Audio` replaces any of them.
+- The rout cue is heard only for your own squads. A retreat now shows the result screen too.
+- Interface size goes from 80% to 110%: at 120% the End turn button and two spells left the screen.
+- Checked by tests, screenshots and by starting the game: levels, lengths, a loop without a jump, both moods playing, settings surviving a save and load. **Not checked:** how the sounds and music are to the ear, and switching full screen and window size by hand.
+
 ### P0: critical friction and broken loops
 
 **P0.1 A save made before a city assault cannot be continued** [tested]

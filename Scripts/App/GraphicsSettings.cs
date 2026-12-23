@@ -7,7 +7,7 @@ namespace OverTheVeil.App;
 /// <summary>Persists and applies runtime graphics quality presets (Low / Medium / High / Ultra).</summary>
 public static class GraphicsSettings
 {
-    private const string SettingsUserPath = "user://graphics_settings.json";
+    private const string SettingsUserPath = "user://graphics_settings.json"; // from before user://settings.cfg, only read;
 
     private sealed record SettingsDto(string Quality);
 
@@ -22,7 +22,8 @@ public static class GraphicsSettings
         try
         {
             string path = ProjectSettings.GlobalizePath(SettingsUserPath);
-            if (File.Exists(path))
+            if (PlayerSettings.StoredQuality is { } stored) quality = stored;
+            else if (File.Exists(path))
             {
                 var dto = JsonSerializer.Deserialize<SettingsDto>(File.ReadAllText(path));
                 if (dto is not null && Enum.TryParse<GraphicsQuality>(dto.Quality, ignoreCase: true, out var parsed))
@@ -43,29 +44,8 @@ public static class GraphicsSettings
         var cfg = GraphicsPresets.Get(quality);
         ApplyGlobal(cfg, tree);
 
-        if (save)
-        {
-            try
-            {
-                string path = ProjectSettings.GlobalizePath(SettingsUserPath);
-                string? dir = Path.GetDirectoryName(path);
-                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                File.WriteAllText(path, JsonSerializer.Serialize(new SettingsDto(quality.ToString())));
-            }
-            catch (Exception ex)
-            {
-                GD.PushWarning($"[GraphicsSettings] Could not save settings: {ex.Message}");
-            }
-        }
-
+        if (save) PlayerSettings.Save();
         Changed?.Invoke(cfg);
-    }
-
-    public static GraphicsQuality Cycle(SceneTree? tree = null)
-    {
-        var next = GraphicsPresets.Next(Current);
-        SetQuality(next, tree, save: true);
-        return next;
     }
 
     private static void ApplyGlobal(GraphicsPresetConfig cfg, SceneTree? tree)

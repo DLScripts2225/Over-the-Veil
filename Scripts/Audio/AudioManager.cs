@@ -2,7 +2,7 @@ using Godot;
 
 namespace OverTheVeil.Audio;
 
-/// <summary>Pooled, headless-safe 3D spatial and 2D UI/ambient audio manager.</summary>
+/// <summary>Pooled, headless-safe 3D spatial and 2D UI/ambient audio manager. Music is in AudioManager.Music.cs.</summary>
 public partial class AudioManager : Node
 {
     private const int Pool3DSize = 24;
@@ -50,6 +50,7 @@ public partial class AudioManager : Node
 
         _ambient = new AudioStreamPlayer();
         AddChild(_ambient);
+        ReadyMusic();
         ApplyVolumes();
     }
 
@@ -86,12 +87,26 @@ public partial class AudioManager : Node
         Instance.ApplyVolumes();
     }
 
-    public static bool ToggleMute()
+    public static void SetMusicVolume(float v)
     {
-        if (Instance is null) return false;
-        Instance.Mixer.Muted = !Instance.Mixer.Muted;
+        if (Instance is null) return;
+        Instance.Mixer.MusicVolume = v;
         Instance.ApplyVolumes();
-        return Instance.Mixer.Muted;
+    }
+
+    public static void SetMuted(bool muted)
+    {
+        if (Instance is null) return;
+        Instance.Mixer.Muted = muted;
+        Instance.ApplyVolumes();
+    }
+
+    /// <summary>An event the player must not miss: the music makes room for it.</summary>
+    public static void PlayCue(string id)
+    {
+        if (Instance is null) return;
+        Instance.PlayUiInternal(id, 0f);
+        Instance._duckFor = id is SoundIds.Victory or SoundIds.Defeat ? 4f : 1.4f;
     }
 
     private void PlayUiInternal(string id, float pitchJitter)
@@ -150,6 +165,7 @@ public partial class AudioManager : Node
         foreach (var p in _pool3D) if (p is not null) p.VolumeDb = sfxDb;
         foreach (var p in _pool2D) if (p is not null) p.VolumeDb = sfxDb;
         if (_ambient is not null) _ambient.VolumeDb = ambDb;
+        ApplyMusicVolume();
     }
 
     private AudioStream GetStream(string id)
@@ -176,6 +192,9 @@ public partial class AudioManager : Node
         SoundIds.MgBurst => 140,
         SoundIds.ArtilleryFire => 180,
         SoundIds.ArtilleryImpact => 120,
+        SoundIds.Melee => 450,
+        SoundIds.Whistle => 1200,
+        SoundIds.Warning or SoundIds.Rout => 1500,
         _ => 60,
     };
 }

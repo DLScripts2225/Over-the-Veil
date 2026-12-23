@@ -18,6 +18,8 @@ public partial class CampaignScreen : Node3D
     private ProvincePanelHud _provinceHud = null!;
     private readonly CampaignSelectionState _selection = new();
 
+    private CampaignCues _cues = null!;
+
     private Label _turnBadge = null!;
     private Label _goalBadge = null!;
     private Label _treasuryVal = null!;
@@ -51,6 +53,8 @@ public partial class CampaignScreen : Node3D
     {
         _sim = GameStateNode.Instance.EnsureCampaign();
         Audio.AudioManager.PlayAmbient(Audio.SoundIds.AmbientWarRoom);
+        Audio.AudioManager.PlayMusic(Audio.MusicMood.Campaign);
+        _cues = new CampaignCues(_sim);
 
         _view = new CampaignView();
         _view.CityClicked += OnCityClicked;
@@ -134,7 +138,10 @@ public partial class CampaignScreen : Node3D
                     if (_confirmModal.Visible) _confirmModal.Close();
                     else if (_slotsModal.Visible) _slotsModal.Close();
                     else if (_fieldManualModal.Visible) _fieldManualModal.Close();
-                    else if (_pauseMenuModal.Visible) _pauseMenuModal.Close();
+                    else if (_pauseMenuModal.Visible)
+                    {
+                        if (!_pauseMenuModal.CloseSettings()) _pauseMenuModal.Close();
+                    }
                     else if (_quickStartModal.Visible) _quickStartModal.Close();
                     else if (_battleModal.Visible && _sim.CanCancelPendingClash) OnRetreatClash();
                     SyncModalInputState();
@@ -356,6 +363,7 @@ public partial class CampaignScreen : Node3D
         RefreshTurnFlow();
         _battleModal.Refresh(_sim);
         _endCampaignModal.Refresh(_sim);
+        if (_cues.Next(_sim) is { } cue) Audio.AudioManager.PlayCue(cue);
         SyncModalInputState();
     }
 }

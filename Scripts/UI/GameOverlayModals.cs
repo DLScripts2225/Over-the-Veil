@@ -118,8 +118,7 @@ public partial class PauseMenuModal : Control
     private Button? _saveBtn;
     private Button? _loadBtn;
     private Button? _guideBtn;
-    private Button? _muteBtn;
-    private Button? _graphicsBtn;
+    private readonly SettingsModal _settings = new() { Name = "SettingsModal" };
 
     public override void _Ready()
     {
@@ -170,23 +169,18 @@ public partial class PauseMenuModal : Control
         box.AddChild(_saveBtn);
         _loadBtn = MakeMenuBtn("Load Campaign", () => LoadRequested?.Invoke());
         box.AddChild(_loadBtn);
-        _muteBtn = MakeMenuBtn(Audio.AudioManager.Instance?.Mixer.Muted == true ? "Unmute Audio" : "Mute Audio", () =>
+        box.AddChild(MakeMenuBtn("Settings", () =>
         {
-            bool muted = Audio.AudioManager.ToggleMute();
-            if (_muteBtn is not null) _muteBtn.Text = muted ? "Unmute Audio" : "Mute Audio";
-        });
-        box.AddChild(_muteBtn);
-        _graphicsBtn = MakeMenuBtn($"Graphics: {App.GraphicsSettings.Current}", () =>
-        {
-            var next = App.GraphicsSettings.Cycle(GetTree());
-            if (_graphicsBtn is not null) _graphicsBtn.Text = $"Graphics: {next}";
-        });
-        box.AddChild(_graphicsBtn);
+            center.Visible = false;
+            _settings.Open();
+        }));
+        _settings.Closed += () => center.Visible = true;
         box.AddChild(MakeMenuBtn("Return to Main Menu", () =>
         {
             Close();
             MainMenuRequested?.Invoke();
         }));
+        AddChild(_settings);
     }
 
     private static Button MakeMenuBtn(string text, Action onPressed)
@@ -204,6 +198,14 @@ public partial class PauseMenuModal : Control
         if (_guideBtn is not null) _guideBtn.Visible = true;
     }
 
+    /// <summary>Goes back from the settings to the menu. False if they were not open.</summary>
+    public bool CloseSettings()
+    {
+        if (!_settings.Visible) return false;
+        _settings.Close();
+        return true;
+    }
+
     public void SetSaveVisible(bool visible)
     {
         if (_saveBtn is not null) _saveBtn.Visible = visible;
@@ -212,10 +214,6 @@ public partial class PauseMenuModal : Control
 
     public void Open()
     {
-        if (_muteBtn is not null)
-            _muteBtn.Text = Audio.AudioManager.Instance?.Mixer.Muted == true ? "Unmute Audio" : "Mute Audio";
-        if (_graphicsBtn is not null)
-            _graphicsBtn.Text = $"Graphics: {App.GraphicsSettings.Current}";
         Visible = true;
         MouseFilter = MouseFilterEnum.Stop;
     }

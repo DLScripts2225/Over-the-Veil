@@ -29,8 +29,11 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Battlefield | Battle/BattlefieldLayout, BattleTrees + BattleSim.Trees (woods cover, felling), BattleSim.Wire (cuttable wire), StructurePlacer + BattleSim.Structures (pillboxes and buildings: garrison, damage, collapse), BattleSim.TrenchRepair (empty-trench damage, repair), PillboxInterior, TrenchLines, TrenchCrossings, TerrainField, TerrainMovement | Battle/BattlefieldGenerator, WireView, TerrainMeshBuilder, TrenchBuilder, TrenchKit, TrenchWreckage (damage and repair shown from trench Integrity), WreckPose, TreeView, ScatterBuilder, StructureView + StructureModels, BlastVfx (shell bursts, dust) on PuffPool, App/StructureModelImporter, Assets/Shaders/masonry.gdshader, Tools/AssetPipeline/structures (Blender), GroundTiles, App/GroundTileImporter, shaders/passchendaele_mud_water.gdshader (all ground), Tools/AssetPipeline/ground (Blender), BattleAtmosphere |
 | Combat effects | | Battle/**CombatVfx**, CombatLightPool, BattleParticles, DynamicCraterPool |
 | Magic | Magic/AetherPool, SpellBook (casting is in Battle/BattleSim.MortarsAndSpells) | Magic/SpellVfx (reticle, active spells), SpellEffect, SpellLook (colours, light), SpellPuffs, SpellShapes, Assets/Shaders/spell_ground + spell_glow.gdshader |
-| UI, menus | | UI/WarRoomTheme, UiKit, IconFactory, MainMenu, GameOverlayModals, FieldManualModal, UnitBadgeOverlay, UiParts |
-| Audio | Audio/AudioSettings | Audio/AudioManager, ProceduralAudioFactory |
+| UI, menus | | UI/WarRoomTheme, UiKit, IconFactory, MainMenu, GameOverlayModals (pause menu), FieldManualModal, UnitBadgeOverlay, UiParts |
+| Audio, music | Audio/AudioSettings (ids, volumes), Score (written cues and music), SynthTrack (instruments) | Audio/AudioManager, AudioManager.Music (moods, fades), ProceduralAudioFactory |
+| When a cue sounds | Battle/BattleCues, Campaign/CampaignCues | Battle/BattleScreen.Result, Campaign/CampaignScreen (`RefreshAll`) |
+| Result and ending screens | Battle/BattleReport, CampaignSim.Advice (`EndingReason`) | Battle/BattleResultModal, Campaign/CampaignEndModal |
+| Player settings | Core/DisplayChoices | App/**PlayerSettings** (`user://settings.cfg`), GraphicsSettings, UI/SettingsModal |
 | Balance playtests | Battle/Playtest/PlaytestRunner, ArmyPresets, PlaytestCommander | Battle/Playtest/PlaytestScreen |
 | Trailer, capture | App/FrontAdvancePlan, SectorAssaultPlan | App/TrailerShotRunner, TrailerBattleShots, TrailerCamera, TrailerConquestShot, TrailerCampaignUiShot, TrailerBattleUiShot, VerifyShotsRunner, MotionProbe, PortraitStudio (`--bake-portraits`: unit portraits from the models). Videos: Tools/Trailer, Tools/build_tutorial_video.py |
 
@@ -46,7 +49,8 @@ Go straight to the file for a task instead of listing or searching folders. Path
   - `.Morale` `OnModelsLost` `UpdateMoraleAndSuppression`
   - `.Objectives` `UpdateObjectives` `CheckVictory` `BuildOutcome`
 - BattleScreen is one partial class too:
-  - `BattleScreen.cs` fields, `_Ready` `_Process` `OpenBattleModal` `FinishBattle`
+  - `BattleScreen.cs` fields, `_Ready` `_Process` `OpenBattleModal`
+  - `.Result` `PlayDueCues` `ShowResult` `FinishBattle`
   - `.HudBuild` `BuildHud` (one long method: grep the control name)
   - `.HudUpdate` `UpdateHud` `MakeUnitCardButton` `DescribeSquadTip`
   - `.Input` `_UnhandledInput` `BoxSelectOverlay`

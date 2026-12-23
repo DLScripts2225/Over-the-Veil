@@ -8,6 +8,9 @@ public abstract partial class ModalCard : Control
     /// <summary>Raised whenever the card goes away, whatever the answer was.</summary>
     public event Action? Closed;
 
+    /// <summary>How much of the screen behind the card is taken away.</summary>
+    protected virtual float BackdropDarkness => 0.68f;
+
     protected VBoxContainer Box { get; private set; } = null!;
 
     public override void _Ready()
@@ -16,7 +19,7 @@ public abstract partial class ModalCard : Control
         Visible = false;
         MouseFilter = MouseFilterEnum.Ignore;
 
-        var backdrop = new ColorRect { Color = new Color(0.03f, 0.04f, 0.06f, 0.68f), MouseFilter = MouseFilterEnum.Ignore };
+        var backdrop = new ColorRect { Color = new Color(0.03f, 0.04f, 0.06f, BackdropDarkness), MouseFilter = MouseFilterEnum.Ignore };
         backdrop.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(backdrop);
         var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };

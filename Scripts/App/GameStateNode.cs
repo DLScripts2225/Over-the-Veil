@@ -84,7 +84,7 @@ public partial class GameStateNode : Node
             foreach (var e in errors) GD.PushError($"[Roster] {e}");
 
         UI.WarRoomTheme.Apply();
-        GraphicsSettings.Load(GetTree());
+        PlayerSettings.Load(GetTree());
 
         if (OS.GetCmdlineUserArgs().Contains("--capture-shots") || OS.GetCmdlineArgs().Contains("--capture-shots"))
             _ = VerifyShotsRunner.RunAsync(this);

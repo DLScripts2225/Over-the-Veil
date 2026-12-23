@@ -330,21 +330,8 @@ public partial class BattleScreen
 
         BuildCoach(hud);
 
-        // End modal
-        _endModal = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(420, 180) };
-        _endModal.SetAnchorsPreset(Control.LayoutPreset.Center);
-        _endModal.OffsetLeft = -210;
-        _endModal.OffsetRight = 210;
-        _endModal.OffsetTop = -90;
-        _endModal.OffsetBottom = 90;
-        hud.AddChild(_endModal);
-
-        var endBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        endBox.AddThemeConstantOverride("separation", 16);
-        _endModal.AddChild(endBox);
-        _endTitle = UiKit.MakeLabel("", 28, UiKit.Parchment);
-        endBox.AddChild(_endTitle);
-        endBox.AddChild(MakeBattleButton("Return to Campaign", () => FinishBattle(true), 240, 44, 18));
+        _resultModal = new BattleResultModal { Name = "BattleResultModal" };
+        hud.AddChild(_resultModal);
 
         _fieldManualModal = new FieldManualModal { Name = "BattleFieldManualModal" };
         _fieldManualModal.Closed += OnBattleModalClosed;

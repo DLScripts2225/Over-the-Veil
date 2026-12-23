@@ -31,6 +31,7 @@
     <Compile Include="..\Scripts\Campaign\CampaignSim.Advice.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\CampaignSim.Report.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\TurnReport.cs" LinkBase="Campaign" />
+    <Compile Include="..\Scripts\Campaign\CampaignCues.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\ArmySize.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\EdictCatalog.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\CampaignSelectionState.cs" LinkBase="Campaign" />
@@ -40,6 +41,8 @@
     <Compile Include="..\Scripts\Battle\ArtillerySystem.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\SquadText.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattleCoach.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\BattleCues.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\BattleReport.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\ArtilleryDispersion.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\UnitAnimationMap.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattleAi.cs" LinkBase="Battle" />
@@ -77,5 +80,7 @@
     <Compile Include="..\Scripts\Magic\AetherPool.cs" LinkBase="Magic" />
     <Compile Include="..\Scripts\Magic\SpellBook.cs" LinkBase="Magic" />
     <Compile Include="..\Scripts\Audio\AudioSettings.cs" LinkBase="Audio" />
+    <Compile Include="..\Scripts\Audio\SynthTrack.cs" LinkBase="Audio" />
+    <Compile Include="..\Scripts\Audio\Score.cs" LinkBase="Audio" />
   </ItemGroup>
 </Project>

@@ -12,18 +12,21 @@ namespace OverTheVeil.UI;
 public partial class MainMenu : Control
 {
     private readonly SaveSlotsModal _slots = new() { Name = "SaveSlotsModal" };
+    private readonly SettingsModal _settings = new() { Name = "SettingsModal" };
     private readonly ConfirmModal _confirm = new() { Name = "ConfirmModal" };
 
     public override void _UnhandledInput(InputEvent @event)
     {
         if (@event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
         if (_confirm.Visible) _confirm.Close();
+        else if (_settings.Visible) _settings.Close();
         else _slots.Close();
     }
 
     public override void _Ready()
     {
         Audio.AudioManager.PlayAmbient(Audio.SoundIds.AmbientWarRoom);
+        Audio.AudioManager.PlayMusic(Audio.MusicMood.Campaign);
         AddChild(new TitleBackdropView { Name = "TitleBackdropView" });
 
         var root = new VBoxContainer();
@@ -129,12 +132,18 @@ public partial class MainMenu : Control
 
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
 
+        var settingsBtn = UiKit.MakeButton("Settings", _settings.Open, 580);
+        settingsBtn.CustomMinimumSize = new Vector2(580, 44);
+        settingsBtn.AddThemeFontSizeOverride("font_size", 17);
+        column.AddChild(settingsBtn);
+
         var quitBtn = UiKit.MakeButton("Quit to Desktop", () => GetTree().Quit(), 580);
         quitBtn.CustomMinimumSize = new Vector2(580, 44);
         quitBtn.AddThemeFontSizeOverride("font_size", 17);
         column.AddChild(quitBtn);
 
         AddChild(_slots);
+        AddChild(_settings);
         AddChild(_confirm);
     }
 

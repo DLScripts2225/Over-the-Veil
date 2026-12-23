@@ -6,8 +6,8 @@ Known gaps (measured 2026-12-23): Templars win about 64% at equal rating, Vicker
 
 ## Log
 <!-- Newest first. Keep 5 entries, max 300 characters each: what changed, what's next. -->
+- 2026-12-23: Sound and moments (audit phase 5): nine event cues, two map themes and a battle track made in code (`Score`), battle result and war ending screens, one settings window kept in `user://settings.cfg`. Tests 351/351. Not judged by ear yet. Next: audit phase 6.
 - 2026-12-23: Balance outliers fixed: batteries bring an infantry escort (`BattleSim.GunCover`), units have a defence value, ratings and odds refitted. No army pair over 75%, 18 of 20 units at 40-60%, AI campaigns 245/255. Tests 334/334. Next: audit phase 5 (sound and moments).
 - 2026-12-23: Spells and units rebalanced (audit phase 4): AI values each spell (`SpellJudge`), all worth +8 to +15 points; ratings and odds refitted, tiredness counts. Still off: gun pairs, Revenants, Mist-Walkers, combined armies. Tests 333/333. Next: audit phase 5 (sound and moments).
 - 2026-12-23: Added StarJack Interactive branding (logo, favicon, footer), all 20 unit portrait cards, Entente/Central crests, 8 glowing spell cards, and `battlefields.md` showcase to the GitHub Pages site. No game code changed. Next: audit phase 4.
 - 2026-12-23: Redesigned GitHub Pages as a player-first showcase (`README.md`, `how-to-play.md`, `field-guide.md`, `gallery.md`, `assets/theme.css`, `_sidebar.md`, `_navbar.md`, `zoom-image`) and moved dev docs to `tech/`. No game code changed. Next: audit phase 4.
-- 2026-12-23: Overhauled `README.md` from live code (campaign, battle, Aether, 4 nations/8 spells, 20-unit roster, build/export/troubleshooting, playtests, trailer reshoot, Mermaid diagrams) with 5 fresh screenshots in `docs/images/`. Tests 327/327. Next: audit phase 4.

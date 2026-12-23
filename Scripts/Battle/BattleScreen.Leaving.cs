@@ -18,7 +18,7 @@ public partial class BattleScreen
             : _sim.Setup.PlayerRole == BattleRole.Attacker ? " The attack fails, and your army goes back to where it came from."
             : _sim.Setup.IsCityAssault ? $" {_sim.Setup.SectorName} falls to the enemy."
             : " The enemy takes the field, and your army falls back to your nearest city.";
-        OpenBattleModal(() => _confirmModal.Ask("GIVE UP THIS BATTLE?", $"It counts as a defeat.{cost}", "Retreat", () => FinishBattle(false), "Fight on"));
+        OpenBattleModal(() => _confirmModal.Ask("GIVE UP THIS BATTLE?", $"It counts as a defeat.{cost}", "Retreat", Retreat, "Fight on"));
     }
 
     private void AskToLeave()

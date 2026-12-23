@@ -130,8 +130,13 @@ public partial class CombatVfx : Node3D
         {
             foreach (var sq in sim.Squads)
             {
-                if (!sq.IsAlive || sq.FireFlashTimer <= 0f || sq.LastFireWasMelee || sq.LastFireTargetId is null)
+                if (!sq.IsAlive || sq.FireFlashTimer <= 0f || sq.LastFireTargetId is null)
                     continue;
+                if (sq.LastFireWasMelee)
+                {
+                    Audio.AudioManager.PlaySfx3D(Audio.SoundIds.Melee, new Vector3(sq.Position.X, TerrainTextures.SampleHeight(sq.Position.X, sq.Position.Z) + 1f, sq.Position.Z));
+                    continue;
+                }
 
                 var target = sim.GetSquad(sq.LastFireTargetId);
                 if (target is null || !target.IsAlive) continue;
