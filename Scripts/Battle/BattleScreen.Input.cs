@@ -150,18 +150,7 @@ public partial class BattleScreen
                 }
                 else if (_dragging)
                 {
-                    _dragging = false;
-                    _dragEnd = mb.Position;
-                    _boxOverlay.QueueRedraw();
-                    _selection.HandleClickOrBox(_sim, _playerSide, _rtsCam.Camera, _dragStart, _dragEnd, Input.IsKeyPressed(Key.Shift));
-
-                    // If an artillery battery was clicked, also focus it in ArtilleryController
-                    if (_selection.SelectedIds.Count == 1)
-                    {
-                        var sq = _sim.GetSquad(_selection.SelectedIds.First());
-                        if (sq is not null && sq.Def.Has(UnitTrait.Artillery))
-                            _artilleryCtrl.SelectBattery(sq.Id, ArtilleryFireMode.PointBombardment);
-                    }
+                    FinishSelection(mb.Position);
                 }
             }
             else if (mb.ButtonIndex == MouseButton.Right)
@@ -180,19 +169,15 @@ public partial class BattleScreen
                     if (hit is not null)
                     {
                         _rightDragging = true;
+                        _rightDragStart = mb.Position;
                         _rightDragStartGround = hit.Value;
-                        _rightDragCurrentGround = hit.Value;
                     }
                 }
                 else if (_rightDragging)
                 {
+                    OrderPlanner.Issue(_sim, PlanAt(mb.Position));
                     _rightDragging = false;
                     _orderPreview.HidePreview();
-                    var deltaGround = _rightDragCurrentGround - _rightDragStartGround;
-                    if (deltaGround.Length > 1.2f)
-                        _unitCtrl.IssueFormationDrag(_sim, _selection.SelectedIds, _rightDragStartGround, _rightDragCurrentGround);
-                    else
-                        _unitCtrl.IssueRightClickOrder(_sim, _playerSide, _rtsCam.Camera, mb.Position, _selection.SelectedIds);
                 }
             }
         }
@@ -241,11 +226,10 @@ public partial class BattleScreen
                 var hit = TerrainRaycaster.RayGround(_rtsCam.Camera, mm.Position);
                 if (hit is not null)
                 {
-                    _rightDragCurrentGround = hit.Value;
-                    var deltaGround = _rightDragCurrentGround - _rightDragStartGround;
-                    if (deltaGround.Length > 1.2f)
+                    var deltaGround = hit.Value - _rightDragStartGround;
+                    if (IsRightDrag(mm.Position))
                     {
-                        float spacing = UnitController.ComputeFormationSpacing(deltaGround.Length, _selection.SelectedIds.Count);
+                        float spacing = OrderPlanner.LineSpacing(deltaGround.Length, _selection.SelectedIds.Count);
                         _orderPreview.ShowPreview(_rightDragStartGround, deltaGround.Normalized(), Math.Max(6f, _selection.SelectedIds.Count * spacing));
                     }
                     else

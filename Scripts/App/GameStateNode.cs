@@ -88,6 +88,8 @@ public partial class GameStateNode : Node
 
         if (OS.GetCmdlineUserArgs().Contains("--capture-shots") || OS.GetCmdlineArgs().Contains("--capture-shots"))
             _ = VerifyShotsRunner.RunAsync(this);
+        else if (OrderShotRunner.Requested())
+            _ = OrderShotRunner.RunAsync(this);
         else if (OS.GetCmdlineUserArgs().Contains("--capture-screenshots"))
             _ = CaptureScreenshotsAsync();
         else if (PerfCaptureRunner.Requested())

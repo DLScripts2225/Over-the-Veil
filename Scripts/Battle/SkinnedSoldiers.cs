@@ -99,13 +99,22 @@ public static class SkinnedSoldiers
     /// </summary>
     public static Transform3D FallenTransform(Vector3 at, float yaw, float height, float progress)
     {
-        const float reach = 0.8f;
         float lie = Mathf.SmoothStep(0.25f, 0.85f, progress);
+        return new Transform3D((GroundTilt(at, lie) * Basis.FromEuler(new Vector3(0f, yaw, 0f))).Scaled(Vector3.One * height), at + Vector3.Up * 0.03f * lie);
+    }
+
+    /// <summary>A man lying in a shell hole lies along its side, and one who kneels leans into it a little.</summary>
+    public static Basis LeanOnSlope(Vector3 at, float down) =>
+        down < 0.05f ? Basis.Identity : GroundTilt(at, down > 1f ? Mathf.Lerp(0.35f, 1f, down - 1f) : 0.35f * down);
+
+    /// <summary>Tilts something upright towards the slope it is on: 0 not at all, 1 flat against it.</summary>
+    private static Basis GroundTilt(Vector3 at, float lie)
+    {
+        const float reach = 0.8f;
         float slopeX = (TerrainTextures.SampleHeight(at.X + reach, at.Z) - TerrainTextures.SampleHeight(at.X - reach, at.Z)) / (2f * reach);
         float slopeZ = (TerrainTextures.SampleHeight(at.X, at.Z + reach) - TerrainTextures.SampleHeight(at.X, at.Z - reach)) / (2f * reach);
         var normal = new Vector3(-Math.Clamp(slopeX, -0.7f, 0.7f) * lie, 1f, -Math.Clamp(slopeZ, -0.7f, 0.7f) * lie).Normalized();
-        var tilt = normal.Y > 0.9999f ? Basis.Identity : new Basis(new Quaternion(Vector3.Up, normal));
-        return new Transform3D((tilt * Basis.FromEuler(new Vector3(0f, yaw, 0f))).Scaled(Vector3.One * height), at + Vector3.Up * 0.03f * lie);
+        return normal.Y > 0.9999f ? Basis.Identity : new Basis(new Quaternion(Vector3.Up, normal));
     }
 
     /// <summary>Every unit that moves alike shares one texture of poses, named in the model.</summary>

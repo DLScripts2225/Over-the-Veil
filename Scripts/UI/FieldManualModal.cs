@@ -100,7 +100,9 @@ public partial class FieldManualModal : Control
                 "• Left-Click / Drag Marquee Box to select squads; Shift+Click toggles; Double-Click selects all squads of the same type.\n" +
                 "• Control Groups: Ctrl+1..9 saves a group; 1..9 recalls it.\n" +
                 "• Right-Click: Move to ground, attack enemy squad, garrison friendly trench, or assault enemy trench.\n" +
-                "• Right-Click + Drag: Sets custom formation width and facing direction."),
+                "• Right-Click + Drag: Sets custom formation width and facing direction.\n" +
+                "• Cover: Before you right-click, each squad's new place shows how much less harm rifles would do there: red in the open, amber for light cover, green for good cover. The label at the cursor adds the figure for shells.\n" +
+                $"• Shell Holes: Riflemen sent into one lie and kneel around its rim and suffer {(1f - Rules.ShellHoleRifleDamageMult) * 100f:0}% less from rifles and half as much from shells. Woods and walls take off {(1f - Rules.WoodsRifleDamageMult) * 100f:0}% more. Trenches and pillboxes are best."),
             ("Tactical Pause, Trench Warfare & Stances",
                 "• Start Paused: Every trench battle begins in Tactical Pause. Issue move, garrison, assault, and mortar orders freely — ground lines and markers preview all queued plans. Press SPACE or click PLAY to begin.\n" +
                 "• Stances: Hold Fire, Dug-In (defensive cover), Charge, Fall Back, and Over the Top! (vaults parapets to assault forward).\n" +
@@ -111,6 +113,7 @@ public partial class FieldManualModal : Control
             ("Heavy Artillery Batteries",
                 "• Gun Escort: Every battery brings a small squad of line infantry. It fights and holds ground like any other squad, and is gone after the battle.\n" +
                 "• Batteries: Light Field Gun (10 shells a salvo), Trench Mortar (14 shells, can breach trenches), Heavy Howitzer (22 shells, can breach trenches).\n" +
+                "• Firing: Select a battery, then press One spot, Creeping or Smoke. Selecting it alone never fires; right-click moves it.\n" +
                 "• Point Fire: Left-click target. Creeping Barrage / Smoke Barrage: Left-click and drag a barrage corridor. Right-Click or Esc cancels.")
         }),
         ("5. The Veil & Spells", new[]

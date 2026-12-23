@@ -126,10 +126,18 @@ public partial class ArtilleryController : Node3D
         });
     }
 
-    public void SelectBattery(string? squadId, ArtilleryFireMode mode = ArtilleryFireMode.PointBombardment)
+    /// <summary>Shows a battery's range without arming it; null shows none.</summary>
+    public void FocusBattery(string? squadId)
     {
         SelectedBatteryId = squadId;
-        ArmedMode = squadId is null ? ArtilleryFireMode.None : mode;
+        UpdateRangeArc();
+    }
+
+    /// <summary>Arms a battery: the next click on the field fires.</summary>
+    public void ArmBattery(string squadId, ArtilleryFireMode mode)
+    {
+        SelectedBatteryId = squadId;
+        ArmedMode = mode;
         _draggingCorridor = false;
         ClearCorridorPreview();
         UpdateRangeArc();

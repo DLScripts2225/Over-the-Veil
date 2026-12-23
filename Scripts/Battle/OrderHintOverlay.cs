@@ -1,0 +1,109 @@
+using Godot;
+using OverTheVeil.Core;
+using OverTheVeil.UI;
+
+namespace OverTheVeil.Battle;
+
+/// <summary>
+/// Shows what a right-click would do before it is given: the ground each squad would take with the cover it would
+/// have there, and the order in words beside the cursor.
+/// </summary>
+public partial class OrderHintOverlay : Control
+{
+    private const int RingPoints = 28;
+    private readonly BattleSim _sim;
+    private readonly RtsCamera _camera;
+    private readonly Font _font = WarRoomTheme.Serif(bold: false), _bold = WarRoomTheme.Serif(bold: true);
+    private readonly Vector2[] _ring = new Vector2[RingPoints + 1];
+    private OrderPlan _plan = OrderPlan.Nothing;
+    private Vector2 _cursor;
+
+    public OrderHintOverlay(BattleSim sim, RtsCamera camera)
+    {
+        (_sim, _camera) = (sim, camera);
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Ignore;
+    }
+
+    public void Display(OrderPlan plan, Vector2 cursor)
+    {
+        if (plan.Intent == OrderIntent.None && _plan.Intent == OrderIntent.None) return;
+        (_plan, _cursor) = (plan, cursor);
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        if (_plan.Intent == OrderIntent.None) return;
+        if (_plan.Intent != OrderIntent.Attack)
+            foreach (var spot in _plan.Spots) DrawSpot(spot);
+        var (title, detail) = Words();
+        DrawLabel(title, detail);
+    }
+
+    /// <summary>Red in the open, amber for light cover, green for good cover.</summary>
+    private static Color CoverColour(int percent) => percent >= 40 ? UiParts.Good : percent >= 10 ? UiParts.Fair : UiParts.Bad;
+
+    private void DrawSpot(PlannedSpot spot)
+    {
+        if (_sim.GetSquad(spot.SquadId) is not { } squad) return;
+        bool storm = _plan.Intent == OrderIntent.Assault;
+        var colour = storm ? UiParts.Bad : CoverColour(spot.Cover.RiflePercent);
+        var facing = _plan.Facing ?? new Vec2(0f, 1f);
+        var right = new Vec2(facing.Z, -facing.X);
+        float across = squad.FootprintHalfWidth + 0.4f, along = squad.FootprintHalfDepth + 0.4f;
+        if (spot.TrenchId is null && ShellHole.Suits(squad.Def) && ShellHole.At(_sim, spot.At) is { } hole) across = along = hole.Radius;
+        for (int i = 0; i <= RingPoints; i++)
+        {
+            var (sin, cos) = MathF.SinCos(i * MathF.Tau / RingPoints);
+            if (!OnScreen(spot.At + right * (cos * across) + facing * (sin * along), 0.1f, out _ring[i])) return;
+        }
+        DrawPolyline(_ring, new Color(0f, 0f, 0f, 0.45f), 4f, true);
+        DrawPolyline(_ring, new Color(colour, 0.95f), 2f, true);
+        if (storm || !OnScreen(spot.At, 0.4f, out var centre)) return;
+        string text = $"{spot.Cover.RiflePercent}% cover";
+        float width = _bold.GetStringSize(text, HorizontalAlignment.Left, -1f, 14).X;
+        var at = centre + new Vector2(-width * 0.5f, 5f);
+        DrawStringOutline(_bold, at, text, HorizontalAlignment.Left, -1f, 14, 6, new Color(0.04f, 0.04f, 0.05f, 0.9f));
+        DrawString(_bold, at, text, HorizontalAlignment.Left, -1f, 14, colour.Lightened(0.25f));
+    }
+
+    private bool OnScreen(Vec2 at, float lift, out Vector2 point)
+    {
+        var world = new Vector3(at.X, TerrainTextures.SampleHeight(at.X, at.Z) + lift, at.Z);
+        bool ahead = !_camera.Camera.IsPositionBehind(world);
+        point = ahead ? _camera.Camera.UnprojectPosition(world) : default;
+        return ahead;
+    }
+
+    private (string Title, string Detail) Words()
+    {
+        var spots = _plan.Spots;
+        string who = spots.Count == 1 ? "" : $" with {spots.Count} squads";
+        if (_plan.Intent == OrderIntent.Attack) return ($"Attack {_sim.GetSquad(_plan.EnemyId!)?.Name}{who}", "");
+        if (_plan.Intent == OrderIntent.Assault) return ($"Storm this trench{who}", "No cover on the way");
+
+        string title = spots.Count > 1 ? $"{(_plan.Intent == OrderIntent.Garrison ? "Man the trenches" : "Move")}{who}"
+            : $"Move: {char.ToLowerInvariant(spots[0].Cover.Place[0])}{spots[0].Cover.Place[1..]}";
+        string rifles = Range(spots.Min(s => s.Cover.RiflePercent), spots.Max(s => s.Cover.RiflePercent));
+        string shells = Range(spots.Min(s => s.Cover.ShellPercent), spots.Max(s => s.Cover.ShellPercent));
+        return (title, $"Cover: {rifles} from rifles, {shells} from shells");
+    }
+
+    private static string Range(int low, int high) => low == high ? $"{low}%" : $"{low} to {high}%";
+
+    private void DrawLabel(string title, string detail)
+    {
+        float width = _bold.GetStringSize(title, HorizontalAlignment.Left, -1f, 14).X;
+        if (detail.Length > 0) width = MathF.Max(width, _font.GetStringSize(detail, HorizontalAlignment.Left, -1f, 12).X);
+        var size = new Vector2(width + 16f, detail.Length > 0 ? 40f : 24f);
+        var at = _cursor + new Vector2(20f, 22f);
+        if (at.X + size.X > Size.X - 6f) at.X = _cursor.X - size.X - 14f;
+        if (at.Y + size.Y > Size.Y - 6f) at.Y = _cursor.Y - size.Y - 14f;
+        var box = new Rect2(at, size);
+        DrawRect(box, new Color(0.06f, 0.07f, 0.09f, 0.9f), true);
+        DrawRect(box, WarRoomTheme.Brass, false, 1f);
+        DrawString(_bold, at + new Vector2(8f, 17f), title, HorizontalAlignment.Left, -1f, 14, UiKit.Parchment);
+        if (detail.Length > 0) DrawString(_font, at + new Vector2(8f, 33f), detail, HorizontalAlignment.Left, -1f, 12, WarRoomTheme.BrassBright);
+    }
+}

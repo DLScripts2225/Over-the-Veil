@@ -17,12 +17,13 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Campaign movement | Campaign/FreeRoamNav, FreeRoamStepper | Campaign/CampaignArmyController |
 | Map geography | Campaign/**EuropeMapData** | Campaign/**EuropeTerrainBuilder**, **CampaignView**, Campaign*Builder, CampaignCityClusters, MapRelief (drawn heights), MapModels, ArmyMarker, ArmyHeavyPiece, ArmyPlate (sign over an army), MapLabels, MapTerritory (owners and front, painted for the ground shader), MapReachOverlay (movement area, enemy reach), NationalFlags |
 | Campaign ↔ battle handoff | Core/BattleHandoff | App/SceneRouter |
-| Battle rules | Battle/BattleSim (state, tick) + BattleSim.*.cs parts below, BattleModels, SquadText (a squad's state in words) | Battle/BattleScreen + BattleScreen.*.cs parts below, BattleUnitCard, UnitController |
+| Battle rules | Battle/BattleSim (state, tick) + BattleSim.*.cs parts below, BattleModels, SquadText (a squad's state in words) | Battle/BattleScreen + BattleScreen.*.cs parts below, BattleUnitCard, UnitController (stance buttons) |
+| Selecting and ordering | Battle/**OrderPlanner** (what a right-click does; preview and order share it), OrderRoute (drawn route), BattleSim.CoverFigures (what cover is worth: combat, texts, preview) | Battle/BattleScreen.Pointer (cursor, hover), BattleScreen.Input, BattleSelectionManager, RegimentView.Picking, OrderHintOverlay (cover at the destination), BattleOrderOverlay (order lines), App/OrderShotRunner (`--capture-orders`) |
 | Guide to a first battle | Battle/BattleCoach (steps, texts) | Battle/BattleCoachPanel, BattleScreen.Coach, App/BattleGuideMemory (seen once per player) |
 | Battle AI | Battle/**AiSquadDirector** (sector assignments), **BattleAi** (targets, artillery), SpellJudge (what each spell is worth now), BattleSim.GunCover (gun escorts), BattleSim.CounterBattery (when a battery is spotted, gun pits) | |
 | Artillery | Battle/**ArtillerySystem**, ArtilleryDispersion (accuracy by war year) | Battle/**ArtilleryController** |
 | Routes and spacing | Battle/BattlePathfinder, RouteBarriers, SquadMarch, SquadSlotPlanner, SquadSpacing, SectorSpots | |
-| Individual soldiers | Battle/SquadSoldiers, **SoldierLocomotion**, SoldierGround, FormationLayout | Battle/**RegimentView** |
+| Individual soldiers | Battle/SquadSoldiers, ShellHole (places round the rim), **SoldierLocomotion**, SoldierGround, FormationLayout | Battle/**RegimentView** |
 | Human soldiers (motion capture) | Battle/BattleSim.GoToGround (prone and kneeling rule) | Battle/**SkinnedSoldiers**, Assets/Shaders/soldier_skinned.gdshader, App/SoldierModelImporter, Tools/AssetPipeline/soldiers (Blender) |
 | Guns, crews, machines | | Battle/RegimentView.Guns, GunBatteryView, MachineGunView, SupplyCartView, MachineModels, Assets/Shaders/machine.gdshader, App/MachineModelImporter |
 | Unit models | Battle/SoldierGear | Battle/UnitMeshBuilder, SoldierMeshBuilder, AetherUnitBuilder, MarkIvTankVisuals, MarkIvTrack, GolemRig, HeavyUnitMotion, UnitMaterials |

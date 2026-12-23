@@ -26,8 +26,10 @@ public partial class BattleScreen
         var hud = new CanvasLayer();
         AddChild(hud);
 
-        var badgeOverlay = new UnitBadgeOverlay(_sim, _rtsCam, _selection.SelectedIds, () => _clock.Alpha) { Name = "UnitBadgeOverlay" };
-        hud.AddChild(badgeOverlay);
+        _badges = new UnitBadgeOverlay(_sim, _rtsCam, _selection.SelectedIds, () => _clock.Alpha) { Name = "UnitBadgeOverlay" };
+        hud.AddChild(_badges);
+        _orderHint = new OrderHintOverlay(_sim, _rtsCam) { Name = "OrderHintOverlay" };
+        hud.AddChild(_orderHint);
 
         _boxOverlay = new BoxSelectOverlay(this);
         _boxOverlay.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -228,7 +230,8 @@ public partial class BattleScreen
             {
                 CancelFrontlineMortar();
                 _armedSpellId = null;
-                _artilleryCtrl.SelectBattery(batId, ArtilleryFireMode.PointBombardment);
+                _artilleryCtrl.CancelMode();
+                SelectSquads(new[] { batId });
             });
             card.GuiInput += ev =>
             {

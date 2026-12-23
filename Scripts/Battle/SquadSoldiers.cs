@@ -52,6 +52,13 @@ public sealed class SquadSoldiers
     private Vec2 _heldAt;
     private int _holdSide = 1;
     private float _engagedTimer;
+    private float? _enemyYaw;
+    private TerrainField.Crater? _hole;
+    private float _holeYaw;
+    private float[]? _holeDown;
+
+    /// <summary>The men are settled around the rim of a shell hole.</summary>
+    public bool InShellHole => _hole is not null;
 
     /// <summary>Everyone on foot or horseback, armoured or not. Only vehicles, guns and the Golem move as one block.</summary>
     public static bool MovesAsMen(UnitDefinition def) =>
@@ -79,6 +86,8 @@ public sealed class SquadSoldiers
         Locomotion.SyncAliveCount(Math.Min(Squad.AliveModels, Locomotion.Capacity), Squad.Facing.X, Squad.Facing.Z, Died, Revived);
         ChoosePlaces(sim);
         FaceTheEnemy(sim);
+        Locomotion.PlaceDown = InShellHole ? _holeDown : null;
+        if (InShellHole) Locomotion.FaceYaw = null; // each man keeps to his part of the rim
 
         bool moving = Squad.CurrentSpeed > 0.15f && !Squad.IsInTrench;
         bool crouched = Squad.CurrentCover != CoverState.Open || (Squad.Suppression >= 45f && !Squad.Def.Has(UnitTrait.Unbreakable));
@@ -110,6 +119,8 @@ public sealed class SquadSoldiers
     {
         Locomotion.Trail = null;
         Locomotion.PackedTight = false;
+        var held = _hole;
+        _hole = null;
         if (Squad.BuriedTimer > 0f) return; // under the rubble, where the roof caught them
         if (Squad.IsInTrench && sim.Trenches.Find(t => t.Id == Squad.GarrisonTrenchId) is { } segment)
         {
@@ -125,7 +136,7 @@ public sealed class SquadSoldiers
             return;
         }
         Locomotion.PackedTight = Squad.March.Blend > 0.5f;
-        if (HoldOnTrenchFloor(sim)) return;
+        if (HoldOnTrenchFloor(sim) || HoldShellHole(sim, held)) return;
         Locomotion.Trail = Squad.March;
         if (_trenchSlots is not null) _needsNewPlaces = true;
         _trenchSlots = null;
@@ -166,7 +177,34 @@ public sealed class SquadSoldiers
         return true;
     }
 
-    private const string HeldFloor = "held-floor";
+    private const string HeldFloor = "held-floor", HeldHole = "held-hole";
+
+    /// <summary>Riflemen halted in a shell hole gather round its rim, and shift round it when they are engaged from another side.</summary>
+    private bool HoldShellHole(BattleSim sim, TerrainField.Crater? held)
+    {
+        if (Squad.March.IsTravelling || Squad.IsRouted || Squad.HasGarrisonOrder || !ShellHole.Suits(Squad.Def)) return false;
+        // A new hole beside theirs does not tempt them out of it.
+        if (held is { } old && Squad.Position.DistanceTo(new Vec2(old.X, old.Z)) > old.Radius) held = null;
+        if ((held ?? ShellHole.At(sim, Squad.Position)) is not { } hole) return false;
+        var front = Squad.HoldFacing ?? new Vec2(0f, Squad.Side == Alliance.Entente ? 1f : -1f);
+        float yaw = _enemyYaw ?? MathF.Atan2(front.X, front.Z);
+        bool fresh = held is null || _trenchId != HeldHole || MathF.Abs(MathF.IEEERemainder(yaw - _holeYaw, MathF.Tau)) > 0.8f;
+        if (fresh)
+        {
+            _holeYaw = yaw;
+            _trenchId = HeldHole;
+            (_trenchSlots, _holeDown) = ShellHole.Places(hole, new Vec2(MathF.Sin(yaw), MathF.Cos(yaw)), Locomotion.Capacity, _seed);
+            for (int i = 0; i < _trenchSlots.Length; i++)
+            {
+                float x = _trenchSlots[i].X, z = _trenchSlots[i].Z;
+                SoldierGround.ClearPlace(new Vec2(hole.X, hole.Z), _holdSide, ref x, ref z);
+                _trenchSlots[i] = _trenchSlots[i] with { X = x, Z = z };
+            }
+        }
+        _hole = hole;
+        Locomotion.UpdateWorldTargets(_trenchSlots!, fresh);
+        return true;
+    }
 
     /// <summary>
     /// Line and column share the same numbered places, so changing between them is a smooth reshaping:
@@ -271,11 +309,13 @@ public sealed class SquadSoldiers
         if (enemy is null)
         {
             Locomotion.FaceYaw = null;
+            if (!InShellHole) _enemyYaw = null; // in a hole they keep watching where the last fight was
             return;
         }
         var to = enemy.Position - Squad.Position;
         if (to.LengthSq < 1f) return;
         float yaw = MathF.Atan2(to.X, to.Z);
+        _enemyYaw = yaw;
         if (Locomotion.FaceYaw is { } old && MathF.Abs(MathF.Atan2(MathF.Sin(yaw - old), MathF.Cos(yaw - old))) < 0.35f) return;
         Locomotion.FaceYaw = yaw;
     }

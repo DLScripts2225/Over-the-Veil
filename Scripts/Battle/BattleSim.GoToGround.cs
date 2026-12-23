@@ -29,16 +29,7 @@ public sealed partial class BattleSim
         }
     }
 
-    /// <summary>Share of rifle damage that still reaches a squad because of its posture. Craters already count as cover.</summary>
-    private float PostureRifleMult(SquadState target)
-    {
-        if (target.Stance == UnitStance.DugIn) return 0.65f;
-        if (target.Stance == UnitStance.Charge) return 1.15f;
-        return target.IsGoneToGround && target.CurrentCover == CoverState.Open ? Rules.GroundRifleDamageMult : 1f;
-    }
-
     /// <summary>Share of shell damage that still reaches a squad lying or kneeling in the open, or guns in their pit. A crater already protects better.</summary>
     public static float PostureShellMult(SquadState target, BattleRulesConfig rules) =>
-        target.IsInGunPit && target.CurrentCover == CoverState.Open ? rules.GunPitDamageMult
-        : target.IsGoneToGround && target.CurrentCover == CoverState.Open ? rules.GroundArtilleryDamageMult : 1f;
+        PostureShellMult(target.IsInGunPit, target.IsGoneToGround, target.CurrentCover, rules);
 }

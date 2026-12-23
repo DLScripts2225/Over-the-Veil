@@ -38,8 +38,7 @@ public sealed partial class BattleSim
             {
                 var tr = Trenches[i];
                 if (tr.Id == sq.GarrisonTrenchId && !tr.IsDestroyed)
-                    return tr.Pillbox is { } box ? box.Stage >= StructureStage.Breached ? CoverState.BreachedPillbox : CoverState.Pillbox
-                        : tr.IsHasty ? CoverState.HastyTrench : CoverState.Trench;
+                    return CoverOf(tr);
             }
         }
         if (IsInAnyCrater(sq.Position.X, sq.Position.Z) || IsInRubble(sq.Position)) return CoverState.Crater;
@@ -175,17 +174,10 @@ public sealed partial class BattleSim
                     || atk.Def.Has(UnitTrait.Indirect)
                     || atk.Def.Has(UnitTrait.HighArcBombard)
                     || (atk.Def.Has(UnitTrait.TrenchRaiders) && dist <= 7f));
-                float coverMult = 1f;
-                if (!ignoresCover)
-                {
-                    if (target.CurrentCover == CoverState.Pillbox) coverMult = 0.22f;
-                    else if (target.CurrentCover is CoverState.Trench or CoverState.BreachedPillbox) coverMult = 0.35f;
-                    else if (target.CurrentCover == CoverState.HastyTrench) coverMult = Rules.HastyTrenchRifleDamageMult;
-                    else if (target.CurrentCover == CoverState.Crater) coverMult = 0.68f;
-                    if (target.IsInGunPit) coverMult = MathF.Min(coverMult, Rules.GunPitDamageMult);
-                }
-                coverMult *= PostureRifleMult(target);
-                if (!atk.Def.Has(UnitTrait.Indirect) && !atk.Def.Has(UnitTrait.HighArcBombard)) coverMult *= WoodsRifleMult(target);
+                float coverMult = ignoresCover ? 1f : FrontCoverMult(target.CurrentCover, target.IsInGunPit, target.IsGoneToGround, Rules);
+                coverMult *= PostureRifleMult(target.Stance, target.IsGoneToGround, target.CurrentCover, Rules);
+                if (!atk.Def.Has(UnitTrait.Indirect) && !atk.Def.Has(UnitTrait.HighArcBombard))
+                    coverMult *= ScreenRifleMult(target.IsInWoods || target.IsByWalls, target.CurrentCover, Rules);
 
                 bool obscured = Artillery.IsObscuredBySmoke(atk.Position, target.Position);
                 if (!obscured)

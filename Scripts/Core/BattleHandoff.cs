@@ -67,6 +67,8 @@ public sealed record BattleRulesConfig(
     float GoToGroundSeconds = 1.5f,
     float GroundRifleDamageMult = 0.80f,
     float WoodsRifleDamageMult = 0.85f,
+    float CraterRifleDamageMult = 0.68f,     // crossing a shell hole, or standing in one
+    float ShellHoleRifleDamageMult = 0.55f,  // halted in it, lying and kneeling against the rim
     float GroundArtilleryDamageMult = 0.85f,
     // Spells
     float ArcTempestDamage = 145f,

@@ -60,32 +60,12 @@ public sealed partial class BattleSim
         s.CurrentCover = EvaluateCoverFor(s);
     }
 
-    public void IssueGarrisonGroup(IEnumerable<string> squadIds, TrenchSegment primaryTrench)
+    /// <summary>Mans several trenches at once. Squads that change places leave first, so they can swap.</summary>
+    public void IssueGarrisons(IReadOnlyList<(string SquadId, string TrenchId)> orders)
     {
-        var ids = squadIds.ToList();
-        if (ids.Count == 0) return;
-
-        var available = Trenches
-            .Where(t => !t.IsDestroyed && t.Side == primaryTrench.Side && (t.OccupantSquadId is null || ids.Contains(t.OccupantSquadId)))
-            .OrderBy(t => t.Center.DistanceTo(primaryTrench.Center))
-            .ToList();
-
-        foreach (var id in ids)
-        {
-            if (GetSquad(id) is { } man && available.Find(t => t.Suits(man.Def)) is { } free)
-            {
-                available.Remove(free);
-                IssueGarrison(id, free.Id);
-            }
-            else
-            {
-                var sq = GetSquad(id);
-                if (sq is null) continue;
-                var facing = primaryTrench.Side == Alliance.Entente ? new Vec2(0f, 1f) : new Vec2(0f, -1f);
-                var spot = SlotPlanner.ReserveSpot(id, primaryTrench.Center, facing, sq.FootprintHalfWidth, sq.FootprintHalfDepth, this, $"garrison_{primaryTrench.Id}");
-                IssueMove(id, spot, keepSlotReservation: true);
-            }
-        }
+        foreach (var (squadId, trenchId) in orders)
+            if (GetSquad(squadId) is { IsCombatEffective: true } s && s.GarrisonTrenchId != trenchId) LeaveTrench(s);
+        foreach (var (squadId, trenchId) in orders) IssueGarrison(squadId, trenchId);
     }
 
     public void IssueAssault(string squadId, Vec2 targetPos, bool keepSlotReservation = false)

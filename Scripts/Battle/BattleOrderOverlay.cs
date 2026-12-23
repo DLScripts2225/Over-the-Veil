@@ -9,7 +9,10 @@ namespace OverTheVeil.Battle;
 /// </summary>
 public partial class BattleOrderOverlay : Node3D
 {
-    private const int MaxEntries = 48;
+    private const int MaxEntries = 48, MaxPieces = 3000;
+    private const float PieceLength = 1.2f;
+    private readonly List<RoutePiece> _pieces = new();
+    private float _alpha = 1f;
 
     private MultiMeshInstance3D _moveLines = null!;
     private MultiMeshInstance3D _moveRings = null!;
@@ -27,9 +30,9 @@ public partial class BattleOrderOverlay : Node3D
         var box = new BoxMesh { Size = new Vector3(1f, 0.025f, 1f) };
         var reticle = new PlaneMesh { Size = new Vector2(2f, 2f) };
 
-        _moveLines = CreatePool("MoveLines", box, moveMat);
+        _moveLines = CreatePool("MoveLines", box, moveMat, MaxPieces);
         _moveRings = CreatePool("MoveRings", reticle, MakeReticleMat(new Color(0.68f, 0.86f, 0.52f, 0.82f)));
-        _atkLines = CreatePool("AtkLines", box, atkMat);
+        _atkLines = CreatePool("AtkLines", box, atkMat, MaxPieces);
         _atkRings = CreatePool("AtkRings", reticle, MakeReticleMat(new Color(0.98f, 0.42f, 0.24f, 0.86f)));
         _heRings = CreatePool("HeRings", reticle, MakeReticleMat(new Color(1.0f, 0.62f, 0.22f, 0.88f)));
         _smokeRings = CreatePool("SmokeRings", reticle, MakeReticleMat(new Color(0.76f, 0.84f, 0.90f, 0.80f)));
@@ -39,7 +42,7 @@ public partial class BattleOrderOverlay : Node3D
         _artilleryRings = CreatePool("ArtilleryRings", reticle, artilleryMat);
     }
 
-    private MultiMeshInstance3D CreatePool(string name, Mesh mesh, Material mat)
+    private MultiMeshInstance3D CreatePool(string name, Mesh mesh, Material mat, int size = MaxEntries)
     {
         var mmi = new MultiMeshInstance3D
         {
@@ -51,7 +54,7 @@ public partial class BattleOrderOverlay : Node3D
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                 Mesh = mesh,
-                InstanceCount = MaxEntries,
+                InstanceCount = size,
                 VisibleInstanceCount = 0,
             },
         };
@@ -80,27 +83,28 @@ public partial class BattleOrderOverlay : Node3D
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
     };
 
-    public void Sync(BattleSim sim, Alliance playerSide, IReadOnlySet<string> selectedIds)
+    public void Sync(BattleSim sim, Alliance playerSide, IReadOnlySet<string> selectedIds, float alpha)
     {
+        _alpha = alpha;
         int ml = 0, mr = 0, al = 0, ar = 0, hr = 0, sr = 0, gr = 0;
 
         foreach (var sq in sim.Squads)
         {
             if (sq.Side != playerSide || !sq.IsCombatEffective) continue;
             bool sel = selectedIds.Contains(sq.Id);
-            float w = sel ? 0.11f : 0.065f;
+            float w = sel ? 0.14f : 0.065f, end = sel ? 1.2f : 0.85f;
 
             if (sq.Order is OrderKind.Move or OrderKind.Garrison or OrderKind.Assault && sq.Position.DistanceTo(sq.TargetPos) > 0.6f)
             {
                 if (sq.Order == OrderKind.Assault)
                 {
-                    SetLine(_atkLines.Multimesh, ref al, sq.Position, sq.TargetPos, w);
-                    SetRing(_atkRings.Multimesh, ref ar, sq.TargetPos, 0.85f);
+                    SetRoute(_atkLines.Multimesh, ref al, sq, sq.TargetPos, w);
+                    SetRing(_atkRings.Multimesh, ref ar, sq.TargetPos, end);
                 }
                 else
                 {
-                    SetLine(_moveLines.Multimesh, ref ml, sq.Position, sq.TargetPos, w);
-                    SetRing(_moveRings.Multimesh, ref mr, sq.TargetPos, 0.85f);
+                    SetRoute(_moveLines.Multimesh, ref ml, sq, sq.TargetPos, w);
+                    SetRing(_moveRings.Multimesh, ref mr, sq.TargetPos, end);
                 }
             }
             else if (sq.Order == OrderKind.Attack && sq.TargetSquadId is not null)
@@ -108,8 +112,8 @@ public partial class BattleOrderOverlay : Node3D
                 var tgt = sim.GetSquad(sq.TargetSquadId);
                 if (tgt is not null && tgt.IsAlive)
                 {
-                    SetLine(_atkLines.Multimesh, ref al, sq.Position, tgt.Position, w);
-                    SetRing(_atkRings.Multimesh, ref ar, tgt.Position, 0.85f);
+                    SetRoute(_atkLines.Multimesh, ref al, sq, tgt.Position, w);
+                    SetRing(_atkRings.Multimesh, ref ar, tgt.Position, end);
                 }
             }
 
@@ -164,17 +168,19 @@ public partial class BattleOrderOverlay : Node3D
         mm.SetInstanceTransform(idx++, new Transform3D(basis, new Vector3(pos.X, y, pos.Z)));
     }
 
-    private static void SetLine(MultiMesh mm, ref int idx, Vec2 from, Vec2 to, float width)
+    /// <summary>The way the squad will really walk, laid along the ground from where it is drawn now.</summary>
+    private void SetRoute(MultiMesh mm, ref int idx, SquadState sq, Vec2 goal, float width)
     {
-        if (idx >= MaxEntries) return;
-        float dist = from.DistanceTo(to);
-        if (dist < 0.25f) return;
-        float mx = (from.X + to.X) * 0.5f;
-        float mz = (from.Z + to.Z) * 0.5f;
-        float my = TerrainTextures.SampleHeight(mx, mz) + 0.12f;
-        float yaw = MathF.Atan2(to.X - from.X, to.Z - from.Z);
-        var basis = new Basis(Vector3.Up, yaw).Scaled(new Vector3(width, 1f, dist));
-        mm.SetInstanceTransform(idx++, new Transform3D(basis, new Vector3(mx, my, mz)));
+        var from = sq.PrevPosition + (sq.Position - sq.PrevPosition) * _alpha;
+        _pieces.Clear();
+        OrderRoute.Trace(from, sq.Waypoints, sq.WaypointIndex, goal, TerrainTextures.SampleHeight, PieceLength, 0.3f, _pieces);
+        foreach (var p in _pieces)
+        {
+            if (idx >= MaxPieces) return;
+            var along = new Vector3(p.AlongX, p.AlongY, p.AlongZ);
+            var across = Vector3.Up.Cross(along).Normalized() * width;
+            mm.SetInstanceTransform(idx++, new Transform3D(new Basis(across, Vector3.Up, along), new Vector3(p.X, p.Y, p.Z)));
+        }
     }
 
     private static void SetRing(MultiMesh mm, ref int idx, Vec2 pos, float radius)

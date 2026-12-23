@@ -43,10 +43,6 @@ public sealed partial class BattleSim
         return best;
     }
 
-    /// <summary>Share of rifle damage that still reaches a squad among trees. A trench is better cover, and the two do not add up.</summary>
-    private float WoodsRifleMult(SquadState target) =>
-        (target.IsInWoods || target.IsByWalls) && target.CurrentCover is (CoverState.Open or CoverState.Crater) ? Rules.WoodsRifleDamageMult : 1f;
-
     private void FellTrees(float x, float z, float craterRadius)
     {
         float reach = craterRadius + BlastBeyondCrater;

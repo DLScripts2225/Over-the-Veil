@@ -70,6 +70,8 @@ public sealed class SoldierLocomotion
     public float? FaceYaw { get; set; }
     /// <summary>How the squad has gone to ground: not at all, front men prone and the rest kneeling, or everyone prone.</summary>
     public GroundPosture Posture { get; set; }
+    /// <summary>How far down the man in each place goes (1 kneeling, 2 lying) when the place decides it, as in a shell hole.</summary>
+    public float[]? PlaceDown { get; set; }
     private const float GetDownRate = 1.6f, GetUpRate = 3.2f; // postures per second
 
     /// <summary>Men walk around trench walls and pillboxes instead of through them.</summary>
@@ -437,6 +439,7 @@ public sealed class SoldierLocomotion
             float down = sol.Speed > 0.35f ? 0f : Posture switch
             {
                 GroundPosture.AllProne => 2f,
+                GroundPosture.Mixed when PlaceDown is { } low && slot < low.Length => low[slot],
                 GroundPosture.Mixed => slot < Capacity / 2 ? 2f : 1f, // the front ranks lie down so the men behind can fire over them
                 _ => 0f,
             };

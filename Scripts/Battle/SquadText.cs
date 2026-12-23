@@ -13,40 +13,39 @@ public static class SquadText
         : sq.IsRepairing ? $"Repairing trench, {sq.TrenchCondition * 100f:0}%"
         : Place(sq);
 
-    public static string Place(SquadState sq) => sq.CurrentCover switch
+    public static string Place(SquadState sq) =>
+        sq.CurrentCover == CoverState.Trench && sq.TrenchCondition < 0.5f ? "In a battered trench"
+        : Place(sq.CurrentCover, sq.IsInGunPit, sq.IsGoneToGround, sq.IsInWoods, sq.IsByWalls);
+
+    /// <summary>The same words for the place a squad is in and for one it is about to be sent to.</summary>
+    public static string Place(CoverState cover, bool gunPit, bool down, bool woods, bool walls) => cover switch
     {
         CoverState.Pillbox => "In a pillbox",
         CoverState.BreachedPillbox => "In a broken pillbox",
-        CoverState.Trench => sq.TrenchCondition < 0.5f ? "In a battered trench" : "In a trench",
+        CoverState.Trench => "In a trench",
         CoverState.HastyTrench => "In a dug trench",
-        CoverState.Crater => "In a crater",
-        _ when sq.IsInGunPit => "In a gun pit",
-        _ when sq.IsGoneToGround => "Lying low",
-        _ when sq.IsInWoods => "In the woods",
-        _ when sq.IsByWalls => "Behind walls",
+        _ when gunPit => "In a gun pit",
+        CoverState.Crater => "In a shell hole",
+        _ when woods => "In the woods",
+        _ when walls => "Behind walls",
+        _ when down => "Lying low",
         _ => "In the open",
     };
 
     /// <summary>How much less the squad suffers where it is, from rifles to its front and from shells nearby; empty in the open.</summary>
     public static string Protection(SquadState sq, BattleRulesConfig rules)
     {
-        static string Less(float rifle, float shell) =>
-            $"{rifle:0}% less harm from rifles{(shell > 0f ? $", {shell:0}% less from shells" : "")}";
-        static float Cut(float multiplier) => (1f - multiplier) * 100f;
-        float shells = Cut(BattleSim.ArtilleryCoverMultipliers(sq.CurrentCover, rules: rules).DamageMult);
-        return sq.CurrentCover switch
-        {
-            CoverState.Pillbox => Less(78f, shells),
-            CoverState.BreachedPillbox => Less(65f, shells),
-            CoverState.Trench => Less(65f, shells),
-            CoverState.HastyTrench => Less(Cut(rules.HastyTrenchRifleDamageMult), shells),
-            CoverState.Crater => Less(sq.IsInGunPit ? MathF.Max(32f, Cut(rules.GunPitDamageMult)) : 32f, shells),
-            _ when sq.IsInGunPit => Less(Cut(rules.GunPitDamageMult), Cut(rules.GunPitDamageMult)),
-            _ when sq.IsGoneToGround => Less(Cut(rules.GroundRifleDamageMult), Cut(rules.GroundArtilleryDamageMult)),
-            _ when sq.IsInWoods || sq.IsByWalls => Less(Cut(rules.WoodsRifleDamageMult), 0f),
-            _ => "",
-        };
+        var (rifle, shell) = BattleSim.HarmMults(sq, rules);
+        return Protection(BattleSim.Percent(rifle), BattleSim.Percent(shell));
     }
+
+    public static string Protection(int riflePercent, int shellPercent) => (riflePercent, shellPercent) switch
+    {
+        (0, 0) => "",
+        (_, 0) => $"{riflePercent}% less harm from rifles",
+        (0, _) => $"{shellPercent}% less harm from shells",
+        _ => $"{riflePercent}% less harm from rifles, {shellPercent}% less from shells",
+    };
 
     public static string Stance(UnitStance stance) => stance switch
     {

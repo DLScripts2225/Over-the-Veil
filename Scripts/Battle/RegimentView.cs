@@ -212,10 +212,9 @@ public partial class RegimentView : Node3D
         }
 
         // Painted ground ring (decal) instead of a floating neon torus.
-        _selectionRing.Size = new Vector3(5.8f, 5f, 5.8f);
+        _ringColour = accent.Lightened(0.2f);
         _selectionRing.TextureAlbedo = DecalTextures.Reticle();
         _selectionRing.TextureEmission = DecalTextures.Reticle();
-        _selectionRing.Modulate = new Color(accent.Lightened(0.2f), 0.85f);
         _selectionRing.EmissionEnergy = 0.35f;
         _selectionRing.AlbedoMix = 0.5f;
         _selectionRing.CullMask = 1;
@@ -565,8 +564,7 @@ public partial class RegimentView : Node3D
         if (!(_isAnimatedInfantry && !_isRigged))
             for (int i = alive; i < _attachments.Count; i++) _attachments[i].Visible = false;
 
-        _selectionRing.Visible = Squad.IsAlive && selected;
-        _selectionRing.Position = center;
+        FitRing(selected, center);
         if (!UseWorldLabels)
         {
             if (_banner is not null) _banner.Visible = false;
@@ -663,6 +661,7 @@ public partial class RegimentView : Node3D
                 var rot = Basis.FromEuler(new Vector3(kickPitch + flinchPitch + s.LeanZ, pose.Heading, flinchRoll + s.LeanX))
                     .Scaled(new Vector3(s.HeightScale, s.HeightScale * breath, s.HeightScale));
                 if (_isSkinned) rot = Basis.FromEuler(new Vector3(0f, pose.Heading, 0f)).Scaled(Vector3.One * s.HeightScale); // the shader moves him
+                if (_isSkinned && _soldiers.InShellHole) rot = SkinnedSoldiers.LeanOnSlope(_soldierWorldPos[i], sol.DownWeight) * rot;
                 var xf = new Transform3D(rot, _soldierWorldPos[i] + new Vector3(0f, bob, 0f));
                 _variants[v].SetInstanceTransform(instIdx, xf);
                 _variants[v].SetInstanceCustomData(instIdx, _isSkinned

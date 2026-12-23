@@ -45,6 +45,14 @@ public partial class UnitBadgeOverlay : Control
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
+    /// <summary>The squad whose badge covers a point on the screen, if any.</summary>
+    public SquadState? BadgeAt(Vector2 at)
+    {
+        for (int i = _entries.Count - 1; i >= 0; i--) // the last one drawn lies on top
+            if (_entries[i].Squad.IsAlive && _entries[i].Rect.HasPoint(at)) return _entries[i].Squad;
+        return null;
+    }
+
     public override void _Process(double delta)
     {
         _lastDt = (float)Math.Min(0.05, delta);
@@ -250,7 +258,7 @@ public partial class UnitBadgeOverlay : Control
         if (sq.CurrentCover == CoverState.BreachedPillbox) return "Broken";
         if (sq.CurrentCover == CoverState.Trench) return "Trench";
         if (sq.CurrentCover == CoverState.HastyTrench) return "Dug trench";
-        if (sq.CurrentCover == CoverState.Crater) return "Crater";
+        if (sq.CurrentCover == CoverState.Crater) return "Shell hole";
         return "";
     }
 

@@ -4,7 +4,7 @@ namespace OverTheVeil.Battle;
 
 /// <summary>
 /// Accurate terrain raymarching + bisection against TerrainTextures.SampleHeight so recessed trenches
-/// and crater slopes are clicked reliably, plus screen-space proximity picking fallback for squads.
+/// and crater slopes are clicked reliably. Squads are picked by their men: RegimentView.Closeness.
 /// </summary>
 public static class TerrainRaycaster
 {
@@ -49,29 +49,5 @@ public static class TerrainRaycaster
 
         var fallback = new Plane(Vector3.Up, 0f).IntersectsRay(origin, dir);
         return fallback is null ? null : new Vec2(fallback.Value.X, fallback.Value.Z);
-    }
-
-    public static SquadState? PickSquadScreenOrWorld(
-        Camera3D camera,
-        Vector2 screenPos,
-        IEnumerable<SquadState> candidates,
-        float maxScreenPx = 38f)
-    {
-        SquadState? best = null;
-        float bestPx = maxScreenPx;
-
-        foreach (var sq in candidates)
-        {
-            float gy = TerrainTextures.SampleHeight(sq.Position.X, sq.Position.Z);
-            var wp = new Vector3(sq.Position.X, gy + 0.9f, sq.Position.Z);
-            if (camera.IsPositionBehind(wp)) continue;
-            float dPx = camera.UnprojectPosition(wp).DistanceTo(screenPos);
-            if (dPx < bestPx)
-            {
-                bestPx = dPx;
-                best = sq;
-            }
-        }
-        return best;
     }
 }

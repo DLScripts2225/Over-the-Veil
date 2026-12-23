@@ -13,10 +13,10 @@ public partial class BattleScreen
     {
         CancelFrontlineMortar();
         _armedSpellId = null;
-        string? batId = _artilleryCtrl.SelectedBatteryId
-            ?? _sim.Squads.FirstOrDefault(s => s.Side == _playerSide && s.Def.Has(UnitTrait.Artillery) && s.IsCombatEffective)?.Id;
+        string? batId = _sim.Squads.Where(s => s.Side == _playerSide && s.Def.Has(UnitTrait.Artillery) && s.IsCombatEffective)
+            .OrderBy(s => s.Id == _artilleryCtrl.SelectedBatteryId ? 0 : _selection.SelectedIds.Contains(s.Id) ? 1 : 2).FirstOrDefault()?.Id;
         if (batId is not null)
-            _artilleryCtrl.SelectBattery(batId, mode);
+            _artilleryCtrl.ArmBattery(batId, mode);
     }
 
     private SquadState? GetSelectedMortarSquad() => _selection.SelectedIds

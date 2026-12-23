@@ -52,7 +52,6 @@ public partial class BattleScreen : Node3D
     private Vector2 _dragEnd;
     private bool _rightDragging;
     private Vec2 _rightDragStartGround;
-    private Vec2 _rightDragCurrentGround;
     private Control _boxOverlay = null!;
 
     private Label _topLabel = null!;
@@ -294,10 +293,11 @@ public partial class BattleScreen : Node3D
         using (PerfProbe.Time(PerfSection.CombatVfx)) _combatVfx.UpdateFromSim(_sim, dt);
         float alpha = _clock.Alpha;
         float battleTime = _clock.VisualTime;
+        UpdatePointer(dt);
         using (PerfProbe.Time(PerfSection.Views))
             foreach (var v in _views)
                 v.Sync(_selection.SelectedIds.Contains(v.Squad.Id) || _artilleryCtrl.SelectedBatteryId == v.Squad.Id, simDt, battleTime, alpha);
-        using (PerfProbe.Time(PerfSection.OrderOverlay)) _orderOverlay.Sync(_sim, _playerSide, _selection.SelectedIds);
+        using (PerfProbe.Time(PerfSection.OrderOverlay)) _orderOverlay.Sync(_sim, _playerSide, _selection.SelectedIds, alpha);
         using (PerfProbe.Time(PerfSection.FieldSync)) _field.SyncDamage(simDt);
         _field.UpdateObjectiveVisuals(battleTime);
 

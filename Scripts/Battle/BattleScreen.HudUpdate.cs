@@ -116,14 +116,16 @@ public partial class BattleScreen
             var sq = _sim.GetSquad(_selection.SelectedIds.First());
             if (sq is not null)
             {
-                string cover = SquadText.Protection(sq, _sim.Rules);
-                _cardLabel.Text = $"{sq.Name}{(sq.Stance == UnitStance.Standard ? "" : ", " + SquadText.Stance(sq.Stance))}. {SquadText.Status(sq)}{(cover.Length > 0 && !sq.IsRouted ? $": {cover}" : "")}.";
+                bool guns = sq.Def.Has(UnitTrait.Artillery);
+                string cover = guns ? "" : SquadText.Protection(sq, _sim.Rules);
+                _cardLabel.Text = $"{sq.Name}{(sq.Stance == UnitStance.Standard ? "" : ", " + SquadText.Stance(sq.Stance))}. {SquadText.Status(sq)}{(cover.Length > 0 && !sq.IsRouted ? $": {cover}" : "")}.{(guns ? " To fire, press One spot, Creeping or Smoke." : "")}";
             }
         }
         else if (_selection.SelectedIds.Count > 1)
         {
             _cardLabel.Text = $"{_selection.SelectedIds.Count} squads selected. Right-click or drag to move them, or choose a stance.";
         }
+        else _cardLabel.Text = "Click or drag to select. Right-click to move, right-drag to set the front.";
 
         foreach (var (id, card) in _unitCards)
         {
@@ -172,6 +174,6 @@ public partial class BattleScreen
         if (sq is null) return "";
         var spec = ArtillerySystem.SpecFor(sq.Def);
         string ord = _sim.Artillery.GetLoadedOrdnance(batteryId) == ArtilleryOrdnance.Smoke ? "smoke" : "explosive";
-        return $"{spec.BatteryClass}, loaded with {ord} shells. Fires {spec.MinRange:0} to {spec.MaxRange:0} metres and uses {spec.MunitionsPerSalvo} shells a salvo. Click to aim, right-click to change shells. Salvos on the same spot grow more accurate.";
+        return $"{spec.BatteryClass}, loaded with {ord} shells. Fires {spec.MinRange:0} to {spec.MaxRange:0} metres and uses {spec.MunitionsPerSalvo} shells a salvo. Click to select, then press a fire button to aim. Right-click to change shells. Salvos on the same spot grow more accurate.";
     }
 }

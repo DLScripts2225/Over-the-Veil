@@ -161,6 +161,78 @@ public sealed class SquadSlotPlanner
         return bestSpot;
     }
 
+    /// <summary>Holds a planned spot for a squad, so later groups keep clear of it.</summary>
+    public void Pin(SquadState s, Vec2 anchor, Vec2 spot) => _bySquad[s.Id] = new Reservation
+    {
+        SquadId = s.Id, GroupKey = "order", Anchor = anchor, Spot = spot, HalfWidth = s.FootprintHalfWidth, HalfDepth = s.FootprintHalfDepth,
+    };
+
+    /// <summary>
+    /// Spots for squads sent somewhere together, in the order given: rows centred on the anchor, or the capture ground of
+    /// an objective, each spot going to the squad nearest to it. Only a plan; nothing stays reserved.
+    /// </summary>
+    public Vec2[] PlanGroup(IReadOnlyList<SquadState> squads, Vec2 anchor, Vec2 facing, BattleSim sim)
+    {
+        var before = _bySquad.ToArray();
+        foreach (var s in squads) _bySquad.Remove(s.Id);
+        var fwd = facing.Normalized();
+        var right = new Vec2(fwd.Z, -fwd.X);
+        var order = Enumerable.Range(0, squads.Count).OrderBy(i => squads[i].Position.X * right.X + squads[i].Position.Z * right.Z).ToArray();
+        var spots = new Vec2[squads.Count];
+        float halfWidth = squads.Max(s => s.FootprintHalfWidth), halfDepth = squads.Max(s => s.FootprintHalfDepth);
+        bool atObjective = SectorSpots.ObjectiveAt(sim, anchor) is not null;
+        int perRow = squads.Count <= 6 ? 3 : 4, rows = (squads.Count + perRow - 1) / perRow;
+        for (int n = 0; n < squads.Count; n++)
+        {
+            var s = squads[order[n]];
+            Vec2 at = anchor;
+            if (!atObjective)
+            {
+                int row = n / perRow, inRow = Math.Min(perRow, squads.Count - row * perRow);
+                at = anchor + right * ((n % perRow - (inRow - 1) * 0.5f) * (halfWidth * 2f + LateralGap))
+                    + fwd * (((rows - 1) * 0.5f - row) * (halfDepth * 2f + DepthGap));
+                at = ClampAndNudge(at, halfWidth, halfDepth, sim);
+            }
+            if (!atObjective) at = NearestClear(s, at, fwd, right, sim) ?? at;
+            else at = ReserveSpot(s.Id, at, fwd, s.FootprintHalfWidth, s.FootprintHalfDepth, sim, "order");
+            spots[order[n]] = at;
+            Pin(s, anchor, at);
+        }
+        _bySquad.Clear();
+        foreach (var (id, r) in before) _bySquad[id] = r;
+
+        // Swap places wherever that saves walking, between squads that take up about the same ground.
+        for (bool changed = true; changed;)
+        {
+            changed = false;
+            for (int a = 0; a < spots.Length; a++)
+                for (int b = a + 1; b < spots.Length; b++)
+                {
+                    Vec2 pa = squads[a].Position, pb = squads[b].Position;
+                    if (MathF.Abs(squads[a].FootprintHalfWidth - squads[b].FootprintHalfWidth) > 0.5f
+                        || MathF.Abs(squads[a].FootprintHalfDepth - squads[b].FootprintHalfDepth) > 0.5f
+                        || pa.DistanceTo(spots[b]) + pb.DistanceTo(spots[a]) + 0.05f >= pa.DistanceTo(spots[a]) + pb.DistanceTo(spots[b])) continue;
+                    (spots[a], spots[b]) = (spots[b], spots[a]);
+                    changed = true;
+                }
+        }
+        return spots;
+    }
+
+    /// <summary>The spot itself if nobody else holds it, or else the free ground nearest to it.</summary>
+    private Vec2? NearestClear(SquadState s, Vec2 wanted, Vec2 fwd, Vec2 right, BattleSim sim)
+    {
+        if (IsClear(wanted, s.FootprintHalfWidth, s.FootprintHalfDepth, fwd, right, s.Id, sim)) return wanted;
+        for (float r = 1.5f; r <= 24f; r += 1.5f)
+            for (int i = 0; i < 16; i++)
+            {
+                var (sin, cos) = MathF.SinCos(i * MathF.Tau / 16f);
+                var at = ClampAndNudge(wanted + right * (cos * r) + fwd * (sin * r), s.FootprintHalfWidth, s.FootprintHalfDepth, sim);
+                if (IsClear(at, s.FootprintHalfWidth, s.FootprintHalfDepth, fwd, right, s.Id, sim)) return at;
+            }
+        return null;
+    }
+
     private bool IsClear(Vec2 candidate, float hw, float hd, Vec2 fwd, Vec2 right, string selfId, BattleSim sim)
     {
         // Reject overlaps with structures

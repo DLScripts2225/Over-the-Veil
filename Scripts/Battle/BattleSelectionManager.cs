@@ -4,8 +4,8 @@ using OverTheVeil.Core;
 namespace OverTheVeil.Battle;
 
 /// <summary>
-/// Manages battle unit selection: left-click single squad, 2D marquee box select,
-/// Shift+Click add/remove, double-click same-type select, and Ctrl+1..9 / 1..9 control groups.
+/// The selected squads: a click takes one, a box takes every squad with a man in it, Shift adds or removes,
+/// a double-click takes all of the same type, and Ctrl+1..9 / 1..9 keep and recall groups.
 /// </summary>
 public sealed class BattleSelectionManager
 {
@@ -17,46 +17,19 @@ public sealed class BattleSelectionManager
     private int _lastGroupKey = -1;
     private double _lastGroupTapTime;
 
-    public void HandleClickOrBox(
-        BattleSim sim,
-        Alliance playerSide,
-        Camera3D camera,
-        Vector2 dragStart,
-        Vector2 dragEnd,
-        bool shiftHeld)
+    /// <summary>Takes squads that fled or fell out of the selection, so no order counts on them.</summary>
+    public void DropLost(BattleSim sim) => SelectedIds.RemoveWhere(id => sim.GetSquad(id) is not { IsCombatEffective: true });
+
+    public void Box(IEnumerable<string> ids, bool shiftHeld)
     {
-        bool isBox = dragStart.DistanceTo(dragEnd) > 12f;
-        var rect = new Rect2(dragStart, dragEnd - dragStart).Abs();
-
         if (!shiftHeld) SelectedIds.Clear();
+        SelectedIds.UnionWith(ids);
+    }
 
-        if (isBox)
-        {
-            foreach (var sq in sim.Squads.Where(s => s.Side == playerSide && s.IsCombatEffective))
-            {
-                float gy = TerrainTextures.SampleHeight(sq.Position.X, sq.Position.Z);
-                var wp = new Vector3(sq.Position.X, gy + 0.8f, sq.Position.Z);
-                if (!camera.IsPositionBehind(wp) && rect.HasPoint(camera.UnprojectPosition(wp)))
-                    SelectedIds.Add(sq.Id);
-            }
-            return;
-        }
-
-        // Single click: screen-space pick first, then world-ray fallback
-        var candidates = sim.Squads.Where(s => s.Side == playerSide && s.IsCombatEffective).ToList();
-        var picked = TerrainRaycaster.PickSquadScreenOrWorld(camera, dragEnd, candidates, 52f);
-        if (picked is null)
-        {
-            var hit = TerrainRaycaster.RayGround(camera, dragEnd);
-            if (hit.HasValue)
-            {
-                picked = candidates
-                    .Where(s => s.Position.DistanceTo(hit.Value) < 6.5f)
-                    .OrderBy(s => s.Position.DistanceTo(hit.Value))
-                    .FirstOrDefault();
-            }
-        }
-
+    /// <param name="picked">The squad under the cursor, or null for a click on empty ground.</param>
+    public void Click(BattleSim sim, SquadState? picked, bool shiftHeld)
+    {
+        if (!shiftHeld) SelectedIds.Clear();
         if (picked is null) return;
 
         double now = Time.GetTicksMsec() / 1000.0;
@@ -66,20 +39,10 @@ public sealed class BattleSelectionManager
 
         if (doubleClick)
         {
-            foreach (var sq in candidates.Where(s => s.Def.Id == picked.Def.Id))
+            foreach (var sq in sim.Squads.Where(s => s.Side == picked.Side && s.IsCombatEffective && s.Def.Id == picked.Def.Id))
                 SelectedIds.Add(sq.Id);
-            return;
         }
-
-        if (shiftHeld)
-        {
-            if (!SelectedIds.Add(picked.Id))
-                SelectedIds.Remove(picked.Id);
-        }
-        else
-        {
-            SelectedIds.Add(picked.Id);
-        }
+        else if (!SelectedIds.Add(picked.Id) && shiftHeld) SelectedIds.Remove(picked.Id);
     }
 
     public void HandleNumberKey(int num, bool ctrlHeld, BattleSim sim, RtsCamera cam)
