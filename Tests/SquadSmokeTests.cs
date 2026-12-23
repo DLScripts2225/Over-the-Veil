@@ -13,7 +13,8 @@ public class SquadSmokeTests
             "smoke", "Smoke", Alliance.Entente, Alliance.CentralPowers,
             mine.Select(u => new BattleRegimentSpec(u, UnitRoster.Get(u).ModelCount)).ToArray(),
             new BattleRegimentSpec[] { new("de_infanterie", 28) }, null,
-            PlayerSide: Alliance.Entente, TerrainType: "plains", AttackerMunitions: 0, DefenderMunitions: 0, BattleSeed: 1916));
+            PlayerSide: Alliance.Entente, TerrainType: "plains", AttackerMunitions: 0, DefenderMunitions: 0, BattleSeed: 1916,
+            Rules: new BattleRulesConfig(SquadSmokeCharges: 2))); // two, so that the cooldown can be tested too
         sim.AiOverride = (_, _) => { };
         return sim;
     }

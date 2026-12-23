@@ -18,13 +18,13 @@ public sealed record CombatOddsEstimate(
 
 /// <summary>
 /// Strength-based campaign battle auto-resolver and combat odds estimator sharing one power model.
-/// The numbers are fitted to about 30,000 AI battles under the default <see cref="BattleRulesConfig"/>. Fit them again when its
+/// The numbers are fitted to AI battles under the default <see cref="BattleRulesConfig"/>. Fit them again when its
 /// capture times, or what forts, tiredness or shells do in battle, change.
 /// </summary>
 public static class AutoResolve
 {
-    /// <summary>How sharply strength decides: a tenth more of it wins about two battles in three in the open.</summary>
-    private const float StrengthExponent = 8.4f;
+    /// <summary>How sharply strength decides: a fifth more of it wins about three battles in four in the open.</summary>
+    private const float StrengthExponent = 6.64f;
 
     /// <summary>The shells an army carries at the start, the supply the odds were fitted with.</summary>
     private const float FullShellSupply = 120f;
@@ -43,22 +43,22 @@ public static class AutoResolve
         int warYear = WarCalendar.StartYear)
     {
         // Shells matter more to the attacker, who has to break prepared trenches.
-        float atkMunMult = 0.96f + 0.04f * ShellSupply(attacker);
-        float defMunMult = 0.99f + 0.01f * ShellSupply(defender);
+        float atkMunMult = 0.95f + 0.05f * ShellSupply(attacker);
+        float defMunMult = 0.987f + 0.013f * ShellSupply(defender);
         float atkFatigueMult = FatigueMult(attacker.Fatigue, defending: false);
         float defFatigueMult = FatigueMult(defender.Fatigue, defending: true);
         float terrainMult = terrain switch
         {
-            EuropeTerrainKind.Mountain => 0.047f,
-            EuropeTerrainKind.Hills => 0.034f,
-            EuropeTerrainKind.River => 0.035f,
-            EuropeTerrainKind.Forest => 0.02f,
+            EuropeTerrainKind.Mountain => 0.059f,
+            EuropeTerrainKind.Hills => 0.043f,
+            EuropeTerrainKind.River => 0.044f,
+            EuropeTerrainKind.Forest => 0.025f,
             _ => 0f,
         };
         int effectiveFort = defenderFortLevel + (defenderEntrenched ? 1 : 0);
         // The first works help most: they bring the forward redoubt.
-        float fortMult = effectiveFort > 0 ? 0.03f + 0.0145f * effectiveFort : 0f;
-        float defBonus = 1.034f + fortMult + terrainMult;
+        float fortMult = effectiveFort > 0 ? 0.032f + 0.015f * effectiveFort : 0f;
+        float defBonus = 1.0145f + fortMult + terrainMult;
         float atkPower = Math.Max(1f, EffectiveStrength(attacker, attackerAetherStarved, warYear, defending: false)) * atkMunMult * atkFatigueMult;
         float defPower = Math.Max(1f, EffectiveStrength(defender, defenderAetherStarved, warYear, defending: true)) * defMunMult * defFatigueMult * defBonus;
         return (atkPower, defPower);
@@ -70,8 +70,8 @@ public static class AutoResolve
     /// <summary>Tired men suffer most when they have to cross open ground; behind a parapet it matters less.</summary>
     private static float FatigueMult(ArmyFatigue fatigue, bool defending) => fatigue switch
     {
-        ArmyFatigue.Winded => defending ? 0.99f : 0.977f,
-        ArmyFatigue.Exhausted => defending ? 0.983f : 0.956f,
+        ArmyFatigue.Winded => defending ? 0.987f : 0.971f,
+        ArmyFatigue.Exhausted => defending ? 0.979f : 0.945f,
         _ => 1f,
     };
 

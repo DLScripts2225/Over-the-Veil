@@ -70,13 +70,14 @@ public sealed record BattleRulesConfig(
     float CraterRifleDamageMult = 0.68f,     // crossing a shell hole, or standing in one
     float ShellHoleRifleDamageMult = 0.55f,  // halted in it, lying and kneeling against the rim
     float GroundArtilleryDamageMult = 0.85f,
-    // Smoke grenades of the attacking infantry: smaller and shorter than a mortar's 9.5 m and 18 s
-    int SquadSmokeCharges = 2,
+    // Smoke grenades of the attacking infantry: smaller and shorter than a mortar's 9.5 m and 18 s. Used at every chance they
+    // are worth about as much as an ordinary spell (7 points of win rate); two of 8 m and 15 s were worth 13.
+    int SquadSmokeCharges = 1,
     float SquadSmokeCooldown = 25f,
     float SquadSmokeRange = 20f,
     float SquadSmokeWalk = 15f,              // how far out of range a squad still walks up to throw
-    float SquadSmokeRadius = 8f,
-    float SquadSmokeDuration = 15f,
+    float SquadSmokeRadius = 7f,
+    float SquadSmokeDuration = 12f,
     float SquadSmokeFlightSeconds = 1.2f,
     // Spells
     float ArcTempestDamage = 145f,

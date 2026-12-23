@@ -153,16 +153,16 @@ public sealed class CityDefenceTests
 
     /// <summary>Attacker wins measured in 280 battles a row on maps the odds were not fitted to (all seven balance pairs).</summary>
     [Theory]
-    [InlineData(0, 1f, 46.1)]
-    [InlineData(0, 1.25f, 83.9)]
-    [InlineData(1, 1f, 38.6)]
-    [InlineData(1, 1.25f, 81.8)]
-    [InlineData(2, 1f, 31.4)]
-    [InlineData(2, 1.25f, 77.5)]
-    [InlineData(3, 1f, 29.3)]
-    [InlineData(3, 1.25f, 73.2)]
-    [InlineData(4, 1f, 32.5)]
-    [InlineData(4, 1.25f, 67.5)]
+    [InlineData(0, 1f, 47.5)]
+    [InlineData(0, 1.25f, 83.2)]
+    [InlineData(1, 1f, 38.9)]
+    [InlineData(1, 1.25f, 78.6)]
+    [InlineData(2, 1f, 36.4)]
+    [InlineData(2, 1.25f, 76.4)]
+    [InlineData(3, 1f, 33.6)]
+    [InlineData(3, 1.25f, 68.9)]
+    [InlineData(4, 1f, 30.0)]
+    [InlineData(4, 1.25f, 68.6)]
     public void ShownOdds_AreWithinFivePointsOfMeasuredBattles(int fort, float strength, double measured)
     {
         static Army Make(IEnumerable<BattleRegimentSpec> specs)
