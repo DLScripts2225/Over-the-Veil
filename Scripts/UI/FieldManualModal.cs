@@ -88,7 +88,8 @@ public partial class FieldManualModal : Control
                 "• Right-Click + Drag: Sets custom formation width and facing direction."),
             ("Tactical Pause, Trench Warfare & Stances",
                 "• Start Paused: Every trench battle begins in Tactical Pause. Issue move, garrison, assault, and mortar orders freely — ground lines and markers preview all queued plans. Press SPACE or click PLAY to begin.\n" +
-                "• Stances: Hold Fire, Dug-In (defensive cover), Charge, Fall Back, and Over the Top! (vaults parapets to assault forward)."),
+                "• Stances: Hold Fire, Dug-In (defensive cover), Charge, Fall Back, and Over the Top! (vaults parapets to assault forward).\n" +
+                "• Trench Damage: Shells wear trenches down, held or empty, until they are blown in and useless. A squad left in peace in a damaged trench repairs it; Tempest Sappers and Iron Hex squads work twice as fast. A blown-in trench or a broken pillbox cannot be repaired during the battle."),
             ("Frontline Mortars & Smoke Vision",
                 "• Frontline Mortars (Infantry Squads): Press Q for Explosive Mortar (hurts and pins everyone near the blast) or E for Smoke Mortar (dense billowing smoke cloud).\n" +
                 "• Smoke Cover Rules: Defenders shooting through smoke suffer ~80% loss of fire and broken long-range targeting, while advancing attackers retain strong effectiveness against known trench positions."),

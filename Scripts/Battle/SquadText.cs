@@ -10,13 +10,14 @@ public static class SquadText
         sq.IsRouted ? "Fleeing"
         : sq.IsDiggingHastyTrench ? $"Digging, {sq.DigProgress * 100f:0}% done"
         : sq.IsPinned ? "Pinned down"
+        : sq.IsRepairing ? $"Repairing trench, {sq.TrenchCondition * 100f:0}%"
         : Place(sq);
 
     public static string Place(SquadState sq) => sq.CurrentCover switch
     {
         CoverState.Pillbox => "In a pillbox",
         CoverState.BreachedPillbox => "In a broken pillbox",
-        CoverState.Trench => "In a trench",
+        CoverState.Trench => sq.TrenchCondition < 0.5f ? "In a battered trench" : "In a trench",
         CoverState.HastyTrench => "In a dug trench",
         CoverState.Crater => "In a crater",
         _ when sq.IsGoneToGround => "Lying low",

@@ -245,6 +245,7 @@ public partial class UnitBadgeOverlay : Control
         if (sq.CorrodedTimer > 0f) return "Burning";
         if (sq.BlindedTimer > 0f) return "Blinded";
         if (sq.IsDiggingHastyTrench) return "Digging";
+        if (sq.IsRepairing) return "Repairing";
         if (sq.CurrentCover == CoverState.Pillbox) return "Pillbox";
         if (sq.CurrentCover == CoverState.BreachedPillbox) return "Broken";
         if (sq.CurrentCover == CoverState.Trench) return "Trench";
@@ -256,7 +257,7 @@ public partial class UnitBadgeOverlay : Control
     private static Color StatusTagColor(SquadState sq)
     {
         if (sq.IsRouted || sq.IsPinned) return new Color(0.95f, 0.34f, 0.28f);
-        if (sq.IsDiggingHastyTrench || sq.CurrentCover == CoverState.HastyTrench) return new Color(0.96f, 0.78f, 0.26f);
+        if (sq.IsDiggingHastyTrench || sq.IsRepairing || sq.CurrentCover == CoverState.HastyTrench) return new Color(0.96f, 0.78f, 0.26f);
         if (sq.AegisTimer > 0f || sq.HexSurgeTimer > 0f) return new Color(0.76f, 0.60f, 1.0f);
         if (sq.CorrodedTimer > 0f) return new Color(0.42f, 0.90f, 0.44f);
         if (sq.BlindedTimer > 0f) return new Color(0.95f, 0.78f, 0.32f);

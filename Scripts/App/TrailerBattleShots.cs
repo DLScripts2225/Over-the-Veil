@@ -149,6 +149,20 @@ public static class TrailerBattleShots
             s.Sim.DamageTrench(trench.Id, 0.26f);
             await s.LookAtAsync($"hit{hit}", trench.Center, 60, _ => new(9f, 6f, 0f, 20f, 45f));
         }
+        if (s.Sim.Trenches.Where(t => t.Side == Alliance.CentralPowers && !t.IsPillbox && t.OccupantSquadId is not null).MinBy(t => MathF.Abs(t.Center.X)) is { } held)
+        {
+            for (int hit = 0; hit < 3; hit++)
+            {
+                s.Sim.RegisterDynamicCrater(held.Center.X - 3f + hit * 3f, held.Center.Z + (hit == 1 ? -1.4f : 1.2f), 1.8f, 0.45f);
+                s.Sim.DamageTrench(held.Id, 0.26f);
+            }
+            await s.LookAtAsync("repair0", held.Center, 60, _ => new(9f, 6f, 0f, 20f, 45f));
+            await s.RunUntilAsync(() => held.Integrity > 0.6f, 90f);
+            await s.LookAtAsync("repair1", held.Center, 60, _ => new(9f, 6f, 0f, 20f, 45f));
+            await s.RunUntilAsync(() => held.Integrity >= 1f, 90f);
+            await s.LookAtAsync("repair2", held.Center, 60, _ => new(9f, 6f, 0f, 20f, 45f));
+            GD.Print($"[Trailer] repaired to {held.Integrity:0.00}");
+        }
         await s.LookAtAsync("inside_after", trench.Center, 45, _ => new(3.4f, 1.9f, 0.5f, 268f, 60f));
         await s.LookAtAsync("player", trench.Center, 60, t => new(PlayerDistance(t) * 0.695f, PlayerDistance(t) * 0.719f, 0f, 180f, 48f));
 

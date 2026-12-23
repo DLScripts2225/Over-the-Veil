@@ -561,6 +561,7 @@ public sealed class ArtillerySystem
     {
         if (p.IsSmoke) return;
         sim.RegisterDynamicCrater(p.ImpactPos.X, p.ImpactPos.Z, Math.Clamp(p.Spec.ExplosionRadius * 0.48f, 1.4f, 2.6f), 0.35f, p.Spec.CanDestroyTrench);
+        sim.ShellEmptyTrenches(p.ImpactPos, p.Spec);
 
         // Apply explosion damage & suppression (hits BOTH sides if friendly troops walk underneath!)
         foreach (var sq in sim.Squads)

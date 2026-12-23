@@ -36,6 +36,11 @@ public sealed record BattleRulesConfig(
     float TerrainBonusScale = 2.5f,
     float HeavyShellTrenchDamage = 0.25f,
     float LightShellTrenchDamage = 0.10f,
+    // A garrison that neither fires nor is fired at mends its trench
+    float TrenchRepairPerSecond = 0.01f,     // one heavy hit in 25 seconds, for a squad at full strength
+    float EngineerRepairMult = 2f,
+    float RepairQuietSeconds = 6f,
+    float RepairMaxSuppression = 15f,
     float HeavyShellPillboxDamage = 0.15f, // seven direct hits
     float LightShellPillboxDamage = 0.015f,
     // Shells landing just outside their splash radius suppress without damage; shares of the shell's suppression

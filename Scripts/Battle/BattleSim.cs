@@ -178,6 +178,7 @@ public sealed partial class BattleSim
         UpdateGoneToGround(dt);
         UpdateCombat(dt);
         UpdateMoraleAndSuppression(dt);
+        UpdateTrenchRepair(dt);
         UpdateObjectives(dt);
         CheckVictory(dt);
     }

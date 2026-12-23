@@ -7,11 +7,13 @@ public readonly record struct TrenchPiece(string Model, Transform3D At, Color Ti
 
 /// <summary>
 /// Draws trench pieces in batches and wrecks them one by one: shells throw the bags they hit, and a trench that the rules
-/// wear down or blow in sags, splinters and fills with earth. It only shows the simulation's state and never changes it.
+/// wear down or blow in sags, splinters and fills with earth. A garrison's repairs put the
+/// pieces back one by one. It only shows the simulation's state and never changes it.
 /// </summary>
 public partial class TrenchWreckage : Node3D
 {
     private const int EarthPerTrench = 34;
+    private const float RepairStep = 0.03f, ClearedAt = 0.7f;
     private const float CellSize = 20f; // batches are cut up by map cell, so far ones draw simpler and hidden ones not at all
 
     private enum Stage : byte { Whole, Worn, Wrecked }
@@ -109,7 +111,14 @@ public partial class TrenchWreckage : Node3D
         for (int t = 0; t < _trenches.Length; t++)
         {
             float integrity = _trenches[t].IsDestroyed ? 0f : _trenches[t].Integrity;
-            if (integrity >= _shown[t]) continue;
+            if (integrity > _shown[t])
+            {
+                if (integrity - _shown[t] < RepairStep && integrity < 1f) continue;
+                Mend(t, _shown[t], integrity);
+                _shown[t] = integrity;
+                continue;
+            }
+            if (integrity == _shown[t]) continue;
             Wear(t, _shown[t], integrity);
             _shown[t] = integrity;
         }
@@ -134,6 +143,34 @@ public partial class TrenchWreckage : Node3D
             Burst?.Invoke(OnFloor(_trenches[trench], x, 0f));
     }
 
+    /// <summary>Puts back a share of what lies about, so that a trench is whole again when its integrity is.</summary>
+    private void Mend(int trench, float before, float integrity)
+    {
+        float share = integrity >= 1f ? 1f : (integrity - before) / (1f - before);
+        foreach (var batch in _batches)
+            for (int i = 0; i < batch.Pieces.Length; i++)
+            {
+                if (batch.Trench[i] != trench || batch.Stages[i] != Stage.Worn || integrity < batch.Pieces[i].Toughness || _rng.NextDouble() >= share) continue;
+                batch.Stages[i] = Stage.Whole;
+                var (mesh, slot) = batch.Drawn[i];
+                Move(new Fall { Mesh = mesh, Slot = slot, From = mesh.GetInstanceTransform(slot), To = batch.Pieces[i].At, Life = 0.9f, Arc = 0.35f });
+            }
+        if (before >= ClearedAt || integrity < ClearedAt) return;
+        for (int slot = 0; slot < _earthUsed[trench]; slot++) // the earth is thrown back over the parapet
+        {
+            var heap = _earth[trench].GetInstanceTransform(slot);
+            Move(new Fall { Mesh = _earth[trench], Slot = slot, From = heap, To = new Transform3D(heap.Basis.Scaled(Vector3.One * 0.02f), heap.Origin + Vector3.Down * 0.1f), Life = 1.5f });
+        }
+        _earthUsed[trench] = 0;
+    }
+
+    /// <summary>Starts a piece moving, in place of any movement it was still making.</summary>
+    private void Move(Fall fall)
+    {
+        _falls.RemoveAll(f => f.Mesh == fall.Mesh && f.Slot == fall.Slot);
+        _falls.Add(fall);
+    }
+
     private void Break(Batch batch, int i, Stage stage, Vector3 thrown)
     {
         batch.Stages[i] = stage;
@@ -153,7 +190,7 @@ public partial class TrenchWreckage : Node3D
         bool bag = TrenchKit.IsBag(batch.Model);
         float life = bag ? 0.55f + (float)_rng.NextDouble() * 0.35f : 0.35f + (float)_rng.NextDouble() * 0.5f;
         var to = bag ? WreckPose.Bag(_rng, piece.At, thrown, stage == Stage.Wrecked) : WreckPose.Timber(_rng, batch.Model, piece.At, stage == Stage.Wrecked);
-        _falls.Add(new Fall { Mesh = mesh, Slot = slot, From = from, To = to, Life = life, Arc = !bag ? 0f : 0.25f + thrown.Length() * 0.7f });
+        Move(new Fall { Mesh = mesh, Slot = slot, From = from, To = to, Life = life, Arc = !bag ? 0f : 0.25f + thrown.Length() * 0.7f });
     }
 
     private void HeapEarth(int index, int count)
@@ -168,11 +205,11 @@ public partial class TrenchWreckage : Node3D
             var size = new Vector3(0.7f + (float)_rng.NextDouble() * 0.6f, 0.28f + (float)_rng.NextDouble() * 0.34f, 0.5f + (float)_rng.NextDouble() * 0.4f);
             var turn = Basis.FromEuler(new Vector3(0f, (float)_rng.NextDouble() * MathF.Tau, 0f));
             int slot = _earthUsed[index]++;
-            earth.VisibleInstanceCount = _earthUsed[index];
+            earth.VisibleInstanceCount = Math.Max(earth.VisibleInstanceCount, _earthUsed[index]);
             earth.SetInstanceColor(slot, Colors.White);
             var from = new Transform3D(turn * Basis.FromScale(size * 0.05f), at);
             earth.SetInstanceTransform(slot, from);
-            _falls.Add(new Fall { Mesh = earth, Slot = slot, From = from, To = new Transform3D(turn * Basis.FromScale(size), at), Life = 0.5f + (float)_rng.NextDouble() * 0.6f });
+            Move(new Fall { Mesh = earth, Slot = slot, From = from, To = new Transform3D(turn * Basis.FromScale(size), at), Life = 0.5f + (float)_rng.NextDouble() * 0.6f });
         }
     }
 

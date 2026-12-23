@@ -184,6 +184,12 @@ public sealed class SquadState
     public bool IsInWoods { get; set; }
     /// <summary>Close to a wall or building that still stands (BattleSim.Structures).</summary>
     public bool IsByWalls { get; set; }
+    /// <summary>Seconds since the squad last fired or was fired at in earnest.</summary>
+    public float QuietSeconds { get; set; }
+    /// <summary>Shoring up its own trench (BattleSim.TrenchRepair).</summary>
+    public bool IsRepairing { get; set; }
+    /// <summary>What is left of the trench it holds, 1 when sound or when it holds none.</summary>
+    public float TrenchCondition { get; set; } = 1f;
     public bool IsConcealed => ConcealedTimer > 0f || (Def.Has(UnitTrait.ShroudStep) && Suppression < 35f);
     public CoverState CurrentCover { get; set; } = CoverState.Open;
     public string ArtilleryStatusTag { get; set; } = "";
