@@ -2,6 +2,7 @@
 
 Entries moved out of `docs/PROGRESS.md`. Newest first. Brief paths named here now live in `docs/archive/`.
 
+- 2026-12-23: Redesigned GitHub Pages as a player-first showcase (`README.md`, `how-to-play.md`, `field-guide.md`, `gallery.md`, `assets/theme.css`, `_sidebar.md`, `_navbar.md`, `zoom-image`) and moved dev docs to `tech/`. No game code changed. Next: audit phase 4.
 - 2026-12-23: Overhauled `README.md` from live code (campaign, battle, Aether, 4 nations/8 spells, 20-unit roster, build/export/troubleshooting, playtests, trailer reshoot, Mermaid diagrams) with 5 fresh screenshots in `docs/images/`. Tests 327/327. Next: audit phase 4.
 - 2026-12-23: Teaches how to win (audit phase 3): goal first, points on enemy cities (`CampaignSim.VictoryRule`), guide to the first battle (`BattleCoach`), battle Aether shown with a switch, manual reads its numbers from the rules. Tests 327/327. Next: audit phase 4 (spells, outlier units).
 - 2026-12-23: One set of battle rules (`BattleRulesConfig`, 27/32 s) and honest odds, refitted (`AutoResolve`), within 5 points for forts 0-4. An army in its city fights beside the garrison (`CityDefence`), the rest in reserve. AI campaigns 219/181. Tests 319/319. Next: audit phase 3.

@@ -430,6 +430,7 @@ public partial class ArtilleryController : Node3D
 
     public override void _Process(double delta)
     {
+        using var timer = PerfProbe.Time(PerfSection.ArtilleryView);
         float dt = (float)delta * Math.Max(0f, _sim.SpeedMultiplier);
         _battleTime += dt;
         for (int i = _telegraphRings.Count - 1; i >= 0; i--)
@@ -488,6 +489,7 @@ public partial class ArtilleryController : Node3D
         {
             if (!_crewVisuals.TryGetValue(crew.Id, out var node))
             {
+                using var cartTimer = PerfProbe.Time(PerfSection.ArtilleryView_Cart);
                 node = new SupplyCartView(crew.Side);
                 _supplyRoot.AddChild(node);
                 _crewVisuals[crew.Id] = node;

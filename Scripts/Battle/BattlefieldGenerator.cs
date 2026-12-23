@@ -1,4 +1,5 @@
 using Godot;
+using OverTheVeil.Core;
 
 namespace OverTheVeil.Battle;
 
@@ -76,7 +77,7 @@ public partial class BattlefieldGenerator : Node3D
     public void SyncDamage(float dt)
     {
         _structures.Burst = _trees.Burst = _trenches.Burst = DirtBurst;
-        _wire.Sync();
+        using (PerfProbe.Time(PerfSection.FieldSync_Wire)) _wire.Sync();
         _structures.Sync(dt);
         _trees.Sync(dt);
         _trenches.Sync(dt);

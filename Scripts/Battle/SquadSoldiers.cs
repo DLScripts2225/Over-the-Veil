@@ -18,8 +18,11 @@ public sealed class SoldierMotion
 
     public void Tick(BattleSim sim)
     {
-        _grid.Clear();
-        foreach (var s in _squads) s.Locomotion.RegisterInGrid(_grid);
+        using (PerfProbe.Time(PerfSection.Soldiers_Grid))
+        {
+            _grid.Clear();
+            foreach (var s in _squads) s.Locomotion.RegisterInGrid(_grid);
+        }
         foreach (var s in _squads) s.Tick(sim, _grid);
     }
 }

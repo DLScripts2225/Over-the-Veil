@@ -90,6 +90,8 @@ public partial class GameStateNode : Node
             _ = VerifyShotsRunner.RunAsync(this);
         else if (OS.GetCmdlineUserArgs().Contains("--capture-screenshots"))
             _ = CaptureScreenshotsAsync();
+        else if (PerfCaptureRunner.Requested())
+            _ = PerfCaptureRunner.RunAsync(this);
         else if (OS.GetCmdlineUserArgs().Contains("--capture-battle-video"))
             _ = CaptureBattleVideoAsync();
         else if (OS.GetCmdlineUserArgs().Contains("--capture-showcase-video"))

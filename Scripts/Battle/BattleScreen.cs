@@ -117,7 +117,11 @@ public partial class BattleScreen : Node3D
         _sim.StructureBroken += _field.BreakStructure;
         _field.DirtBurst = at => _combatVfx.SpawnMudBurst(at, 7, 0.9f);
         _field.DustCloud = _combatVfx.SpawnDust;
-        _sim.CraterSpawned += (cx, cz, r, _) => _field.SpawnCrater(new Vector3(cx, TerrainTextures.SampleHeight(cx, cz), cz), r);
+        _sim.CraterSpawned += (cx, cz, r, _) =>
+        {
+            using var timer = PerfProbe.Time(PerfSection.CraterSpawn);
+            _field.SpawnCrater(new Vector3(cx, TerrainTextures.SampleHeight(cx, cz), cz), r);
+        };
         _sim.SquadMortarFired += (from, to, kind) =>
         {
             var muzzle = new Vector3(from.X, TerrainTextures.SampleHeight(from.X, from.Z) + 0.9f, from.Z);
@@ -272,8 +276,8 @@ public partial class BattleScreen : Node3D
     /// <summary>One simulation tick together with the soldiers drawn for it. Skipping ahead must use this too, or the men lag behind.</summary>
     public void Tick()
     {
-        _sim.StepFixed(BattleClock.FixedTick);
-        _soldierMotion.Tick(_sim);
+        using (PerfProbe.Time(PerfSection.Sim)) _sim.StepFixed(BattleClock.FixedTick);
+        using (PerfProbe.Time(PerfSection.Soldiers)) _soldierMotion.Tick(_sim);
     }
 
     public override void _Process(double delta)
@@ -285,13 +289,14 @@ public partial class BattleScreen : Node3D
         float vfxScale = _sim.IsFinished ? 0f : _sim.SpeedMultiplier;
         _lightPool.TimeScale = vfxScale;
         _vfx.TimeScale = vfxScale;
-        _combatVfx.UpdateFromSim(_sim, dt);
+        using (PerfProbe.Time(PerfSection.CombatVfx)) _combatVfx.UpdateFromSim(_sim, dt);
         float alpha = _clock.Alpha;
         float battleTime = _clock.VisualTime;
-        foreach (var v in _views)
-            v.Sync(_selection.SelectedIds.Contains(v.Squad.Id) || _artilleryCtrl.SelectedBatteryId == v.Squad.Id, simDt, battleTime, alpha);
-        _orderOverlay.Sync(_sim, _playerSide, _selection.SelectedIds);
-        _field.SyncDamage(simDt);
+        using (PerfProbe.Time(PerfSection.Views))
+            foreach (var v in _views)
+                v.Sync(_selection.SelectedIds.Contains(v.Squad.Id) || _artilleryCtrl.SelectedBatteryId == v.Squad.Id, simDt, battleTime, alpha);
+        using (PerfProbe.Time(PerfSection.OrderOverlay)) _orderOverlay.Sync(_sim, _playerSide, _selection.SelectedIds);
+        using (PerfProbe.Time(PerfSection.FieldSync)) _field.SyncDamage(simDt);
         _field.UpdateObjectiveVisuals(battleTime);
 
         if (_refundToastTimer > 0f)
@@ -306,7 +311,7 @@ public partial class BattleScreen : Node3D
         if (_hudTimer >= 0.1f || _sim.IsPaused)
         {
             _hudTimer = 0f;
-            UpdateHud();
+            using (PerfProbe.Time(PerfSection.Hud)) UpdateHud();
         }
 
         if (_resultModal.Visible) return;

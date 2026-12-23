@@ -149,7 +149,7 @@ public sealed partial class BattleSim
         }
 
         Aether.Tick(dt);
-        Artillery.Step(this, dt);
+        using (PerfProbe.Time(PerfSection.Sim_Artillery)) Artillery.Step(this, dt);
         StepPendingMortars(dt);
         UpdateSpellsAndTimers(dt);
         foreach (var sq in Squads)
@@ -161,22 +161,28 @@ public sealed partial class BattleSim
                 ExecuteSquadMortar(sq, pm.Kind, pm.TargetPos);
             }
         }
-        if (AiOverride is not null)
-            AiOverride(this, dt); // playtests: both sides commanded externally
-        else
+        using (PerfProbe.Time(PerfSection.Sim_Ai))
         {
-            var aiSide = NationInfo.Opponent(Setup.PlayerSide);
-            BattleAi.Update(this, aiSide);
+            if (AiOverride is not null)
+                AiOverride(this, dt); // playtests: both sides commanded externally
+            else
+            {
+                var aiSide = NationInfo.Opponent(Setup.PlayerSide);
+                BattleAi.Update(this, aiSide);
+            }
         }
-        UpdateMovement(dt);
-        foreach (var sq in Squads)
-            if (sq.IsAlive) UpdateFormation(sq, dt);
+        using (PerfProbe.Time(PerfSection.Sim_Movement))
+        {
+            UpdateMovement(dt);
+            foreach (var sq in Squads)
+                if (sq.IsAlive) UpdateFormation(sq, dt);
+        }
         PushOverTrees();
         CrushWire();
         UpdateHastyDigging(dt);
-        UpdateCoverStates();
+        using (PerfProbe.Time(PerfSection.Sim_Cover)) UpdateCoverStates();
         UpdateGoneToGround(dt);
-        UpdateCombat(dt);
+        using (PerfProbe.Time(PerfSection.Sim_Combat)) UpdateCombat(dt);
         UpdateMoraleAndSuppression(dt);
         UpdateTrenchRepair(dt);
         UpdateObjectives(dt);

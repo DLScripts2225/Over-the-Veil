@@ -58,6 +58,7 @@ public partial class SpellVfx : Node3D
 
     public override void _Process(double delta)
     {
+        using var timer = PerfProbe.Time(PerfSection.SpellVfx);
         float dt = (float)delta * Math.Max(0f, TimeScale);
         if (dt <= 0f) return;
         for (int i = _effects.Count - 1; i >= 0; i--)
