@@ -85,6 +85,12 @@ public sealed partial class BattleSim
         if (atk.Side == Setup.DefenderAlliance && atk.Position.Z * DefenderSign > 8f) return k;
         return 1f;
     }
+    private float TiredMult(SquadState s) => (s.Side == Setup.AttackerAlliance ? Setup.AttackerFatigue : Setup.DefenderFatigue) switch
+    {
+        BattleFatigueTier.Winded => Rules.WindedDamageMult,
+        BattleFatigueTier.Exhausted => Rules.ExhaustedDamageMult,
+        _ => 1f,
+    };
     private float DefenderSign => Setup.DefenderAlliance == Alliance.Entente ? -1f : 1f;
     private float DefenseBonus => Rules.FortBonusScale * 0.12f * (Setup.DefenderFortLevel + (Setup.DefenderEntrenched ? 1 : 0))
         + Rules.TerrainBonusScale * (Setup.TerrainType switch { "mountain" => 0.18f, "hills" => 0.10f, "river" => 0.08f, "forest" => 0.06f, _ => 0f });
@@ -105,7 +111,7 @@ public sealed partial class BattleSim
             if (atk.IsStationary && dist <= MathF.Max(atk.Def.Range, 12f))
                 TurnToward(atk, (target.Position - atk.Position).Normalized(), dt * Rules.GarrisonTurnRate / 4.5f);
             float scale = (float)atk.AliveModels / atk.Def.ModelCount;
-            float supPenalty = atk.HexSurgeTimer > 0f ? 1f : 1f - 0.5f * (atk.Suppression / 100f);
+            float supPenalty = (atk.HexSurgeTimer > 0f ? 1f : 1f - 0.5f * (atk.Suppression / 100f)) * TiredMult(atk);
 
             // Supernatural aura/buff & trait mitigation (HexSurge now stacks with RunicPlate)
             bool hasAegisAura = false;
@@ -123,10 +129,11 @@ public sealed partial class BattleSim
             }
             float wardMult = (target.AegisTimer > 0f || hasAegisAura) ? 0.5f : 1f;
             if (target.Def.Has(UnitTrait.RunicPlate)) wardMult *= 0.75f;
-            if (target.HexSurgeTimer > 0f) wardMult *= 0.80f;
+            if (target.HexSurgeTimer > 0f) wardMult *= Rules.HexSurgeDamageMult;
             if (target.Def.Has(UnitTrait.Elan) && target.IsInTrench) wardMult *= 0.75f;
             if (target.Def.Has(UnitTrait.DreadUndying)) wardMult *= 0.85f;
-            float concealMult = target.IsConcealed && dist > 10f ? 0.45f : 1f;
+            bool inMist = target.ConcealedTimer > 0f && dist > 10f;
+            float concealMult = inMist ? Rules.MistRifleDamageMult : target.IsConcealed && dist > 10f ? 0.45f : 1f;
 
             // Directional flanking: frontDot < 0.25 = flank, < -0.35 = rear
             var dirToAtk = (atk.Position - target.Position).Normalized();
@@ -270,9 +277,10 @@ public sealed partial class BattleSim
                     float supGain = atk.Def.Has(UnitTrait.HeavySuppression) || atk.Def.Has(UnitTrait.Artillery) ? 28f : 14f;
                     supGain *= Rules.SuppressionScale;
                     if (atk.Def.Has(UnitTrait.RapidFire)) supGain *= 1.5f;
-                    if (bracedInTrench) supGain *= 1.25f;
+                    if (bracedInTrench) supGain *= atk.Def.Has(UnitTrait.HeavySuppression) ? Rules.MachineGunNestSuppression : 1.25f;
                     if (defenderInSmoke) supGain *= 0.25f;
                     if (target.AegisTimer > 0f || hasAegisAura) supGain *= Rules.WardSuppressionMult;
+                    if (inMist) supGain *= Rules.MistSuppressionMult;
                     float targetSupMult = target.CurrentCover switch
                     {
                         CoverState.Pillbox => 0.28f,

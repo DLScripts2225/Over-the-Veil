@@ -172,6 +172,15 @@ One difference from the plan: the guide asks for the spell before the sector, be
 - Averages hide the sides: at strength 1.25 supernatural armies win nearly always, gun-heavy ones much less often.
 - In mixed armies against real cities, a favourite shown at 50 to 80% wins 10 to 15 points more often than shown.
 
+**Done 2026-12-23, partly on target:** P1.3 and P1.4 (phase 4). Measured on new maps with the live rules.
+- Spells: on target. Each is now worth +7.7 to +14.6 points (was +0.7 to +25; 700 battles each): Aegis 7.7, Mist 9.0, Raise 9.0, Hex 9.7, Toll 10.9, Arc 11.1, Flare 11.6, Viridian 14.6. The AI values every spell before casting (`SpellJudge`). All spells together: Entente +15.1, Central +21.0.
+- Units: most average 40 to 65% (about ±8). Still outside 40 to 60: Revenants 67%, Bosniaks 65%, Iron Hex 64%, Mist-Walkers 38%, 75mm gun 20 to 26%. The Golem wins 70% alone but 46% as a pair; the Mark IV 56% and 23%.
+- Pairs of Minenwerfer or Skoda still win only 7 to 8%, and none in defence. Such armies have too few regiments to hold the sectors, so ratings alone cannot fix it.
+- Army pairs at equal rating: supernatural attackers win 72% (Central, was 93%) and 78% (Entente). The combined pair is still lopsided: the Entente wins 16.5% overall.
+- Tiredness: an exhausted attacker wins about 12 points less often.
+- Odds in 2,400 random city battles: mostly within 8 points, but 13 off in the 70s. Two constants moved slightly afterwards, so this is not remeasured in full.
+- 500 AI campaigns: Entente 268, Central 232, 13% reach the turn limit.
+
 ### P0: critical friction and broken loops
 
 **P0.1 A save made before a city assault cannot be continued** [tested]

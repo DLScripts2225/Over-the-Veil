@@ -24,11 +24,11 @@ public static class SpellBook
     public static readonly IReadOnlyList<SpellDefinition> All = new SpellDefinition[]
     {
         // France — Luminous Wards
-        new("fr_aegis_sigil", Nation.France, "Aegis Sigil", "Shields your men, who take half the harm", 25f, 18f, 10f, 8f, SpellTargetKind.FriendlyArea),
+        new("fr_aegis_sigil", Nation.France, "Aegis Sigil", "Shields your men, who take half the harm", 22f, 18f, 11f, 10f, SpellTargetKind.FriendlyArea),
         new("fr_solar_flare", Nation.France, "Solar Flare", "Blinds and pins the enemy", 20f, 14f, 11f, 6f, SpellTargetKind.EnemyArea),
 
         // Britain — Storm & Fogcraft
-        new("gb_spectral_mist", Nation.Britain, "Spectral Mist", "Hides your advancing men", 22f, 16f, 12f, 9f, SpellTargetKind.FriendlyArea),
+        new("gb_spectral_mist", Nation.Britain, "Spectral Mist", "Hides your advancing men and spoils the enemy's aim", 20f, 16f, 13f, 11f, SpellTargetKind.FriendlyArea),
         new("gb_arc_tempest", Nation.Britain, "Arc Tempest", "Lightning that leaps between enemies and pierces armour", 30f, 20f, 9f, 2f, SpellTargetKind.EnemyArea),
 
         // Germany — Alchemical Blight

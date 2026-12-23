@@ -18,9 +18,9 @@ public static class UnitRoster
 
         // ---- Britain ----
         new("gb_tommy", Nation.Britain, "Tommy Riflemen", false, 28, 100, 10, 15, 30, 9, 78, 4.2f, 105, 0, MadMinute, "gb_tommy"),
-        new("gb_vickers", Nation.Britain, "Vickers MG Team", false, 6, 95, 10, 38, 42, 4, 70, 2.6f, 150, 0, HeavySuppression, "gb_mg"),
+        new("gb_vickers", Nation.Britain, "Vickers MG Team", false, 6, 125, 10, 48, 42, 4, 70, 2.6f, 150, 0, HeavySuppression, "gb_mg"),
         new("gb_markiv", Nation.Britain, "Mark IV Landship", false, 1, 1800, 85, 40, 36, 35, 95, 2.2f, 300, 0, TrenchCrosser | WireCrusher | Armored, "gb_tank"),
-        new("gb_mistwalkers", Nation.Britain, "Mist-Walkers", true, 16, 130, 20, 14, 18, 26, 85, 5.4f, 160, 30, ShroudStep, "gb_mistwalker"),
+        new("gb_mistwalkers", Nation.Britain, "Mist-Walkers", true, 16, 145, 20, 14, 18, 26, 85, 5.4f, 160, 30, ShroudStep, "gb_mistwalker"),
         new("gb_sappers", Nation.Britain, "Tempest Sappers", true, 10, 140, 30, 30, 22, 12, 80, 4.0f, 190, 40, ArcConduit | ArmorPiercing, "gb_sapper"),
 
         // ---- Germany ----
@@ -34,8 +34,8 @@ public static class UnitRoster
         new("ah_landwehr", Nation.AustriaHungary, "k.u.k. Landwehr", false, 32, 90, 8, 10, 27, 9, 65, 4.3f, 85, 0, MassConscription, "ah_landwehr"),
         new("ah_bosniaks", Nation.AustriaHungary, "Bosniak Assault Bn.", false, 20, 125, 15, 12, 22, 23, 85, 4.8f, 150, 0, FierceResolve, "ah_fez"),
         new("ah_skoda", Nation.AustriaHungary, "Skoda 305mm Mortar", false, 4, 110, 10, 85, 85, 3, 65, 1.5f, 260, 0, FortressBreaker | Indirect | Artillery | ArmorPiercing, "ah_siegemortar"),
-        new("ah_muddead", Nation.AustriaHungary, "Mud-Dead Revenants", true, 24, 95, 15, 0, 0, 14, U, 3.7f, 120, 25, DreadUndying | Unbreakable | Dread, "ah_revenant"),
-        new("ah_golem", Nation.AustriaHungary, "Prague Golem", true, 1, 1900, 80, 0, 0, 62, U, 2.6f, 280, 60, ColossusTerror | Unbreakable | Terror | WireCrusher | Armored, "ah_golem"),
+        new("ah_muddead", Nation.AustriaHungary, "Mud-Dead Revenants", true, 24, 70, 15, 0, 0, 14, U, 3.7f, 120, 25, DreadUndying | Unbreakable | Dread, "ah_revenant"),
+        new("ah_golem", Nation.AustriaHungary, "Prague Golem", true, 1, 2200, 80, 0, 0, 64, U, 2.6f, 280, 60, ColossusTerror | Unbreakable | Terror | WireCrusher | Armored, "ah_golem"),
     };
 
     private static readonly Dictionary<string, UnitDefinition> ById = All.ToDictionary(u => u.Id);

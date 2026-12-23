@@ -74,6 +74,7 @@ public partial class FieldManualModal : Control
                 "• Territory: Blue ground belongs to the Entente, red and orange to the Central Powers. The dark line between them is the front.\n" +
                 "• Strict Turn Cap: Right-clicking beyond your remaining MP marches up to the exact turn limit and marks the army Exhausted until you End Turn to rest.\n" +
                 "• Terrain Costs: Road/Rail (0.65x), Plains (1.0x), Forest (1.55x), Hills (1.75x), River (2.25x), Mountain (3.20x), Sea Lanes (0.85x).\n" +
+                $"• Tired Armies: Winded men fight {(1f - Rules.WindedDamageMult) * 100f:0}% weaker and exhausted men {(1f - Rules.ExhaustedDamageMult) * 100f:0}%. They also march slower and lose heart sooner. Attackers suffer most.\n" +
                 "• Resting: End Turn restores full MP (80% in hostile territory with 4% attrition; 85% during a Food deficit)."),
             ("Zone of Control, Capture & Resupply",
                 "• Zone of Control (ZoC): Moving within 2.6 units of an enemy army triggers an immediate Battle Clash.\n" +
@@ -91,7 +92,7 @@ public partial class FieldManualModal : Control
                 "• Sectors decide, not kills. There are three front sectors and a command trench behind them.\n" +
                 "• The attacker wins with two front sectors, with the command trench, or when every defender is dead or broken.\n" +
                 $"• The defender wins when the attacker's momentum runs out, when the attackers stay broken for {Rules.RallyGraceSeconds:0} seconds, or after {Rules.StalemateTimerSeconds / 60f:0} minutes.\n" +
-                $"• Taking a sector: have more squads in it than the enemy for {Rules.FrontSectorCaptureSeconds:0} seconds ({Rules.CommandTrenchCaptureSeconds:0} for the command trench). As many defenders as attackers stop the count. Guns, tanks and the Golem cannot take or hold ground.\n" +
+                $"• Taking a sector: have more squads in it than the enemy for {Rules.FrontSectorCaptureSeconds:0} seconds ({Rules.CommandTrenchCaptureSeconds:0} for the command trench). As many defenders as attackers stop the count. Guns, tanks and the Golem cannot take or hold ground, but a Golem defending a sector stops the count until it has lost half its health.\n" +
                 $"• Momentum falls with every attacker lost. The first capture of each front sector gives back {Rules.BreakthroughRefundRatio * 100f:0}% of it.\n" +
                 "• Attacking: shell one sector with your squads' mortars, then send everyone there at once. A charge along the whole line usually fails.\n" +
                 "• Defending: stay in the trenches, and use mortars and spells on the enemy as they come near. Only sitting still usually loses."),

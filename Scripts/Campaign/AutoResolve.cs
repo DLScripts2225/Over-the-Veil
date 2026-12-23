@@ -18,19 +18,19 @@ public sealed record CombatOddsEstimate(
 
 /// <summary>
 /// Strength-based campaign battle auto-resolver and combat odds estimator sharing one power model.
-/// The numbers are fitted to about 18,000 AI battles under the default <see cref="BattleRulesConfig"/>. Fit them again when its
+/// The numbers are fitted to about 30,000 AI battles under the default <see cref="BattleRulesConfig"/>. Fit them again when its
 /// capture times, or what forts, tiredness or shells do in battle, change.
 /// </summary>
 public static class AutoResolve
 {
     /// <summary>How sharply strength decides: a quarter more of it wins about four battles in five in the open.</summary>
-    private const float StrengthExponent = 6f;
+    private const float StrengthExponent = 6.25f;
 
     /// <summary>The shells an army carries at the start, the supply the odds were fitted with.</summary>
     private const float FullShellSupply = 120f;
 
-    private static float EffectiveStrength(Army army, bool aetherStarved, int warYear) =>
-        Army.CombinedStrength(army.Regiments, warYear, aetherStarved ? 0.95f : 1f);
+    private static float EffectiveStrength(Army army, bool aetherStarved, int warYear, bool defending) =>
+        Army.CombinedStrength(army.Regiments, warYear, aetherStarved ? 0.95f : 1f, defending);
 
     public static (float AttackerPower, float DefenderPower) ComputePowers(
         Army attacker,
@@ -44,33 +44,34 @@ public static class AutoResolve
     {
         // Shells matter more to the attacker, who has to break prepared trenches.
         float atkMunMult = 0.94f + 0.06f * ShellSupply(attacker);
-        float defMunMult = 0.965f + 0.035f * ShellSupply(defender);
-        float atkFatigueMult = FatigueMult(attacker.Fatigue);
-        float defFatigueMult = FatigueMult(defender.Fatigue);
+        float defMunMult = 0.985f + 0.015f * ShellSupply(defender);
+        float atkFatigueMult = FatigueMult(attacker.Fatigue, defending: false);
+        float defFatigueMult = FatigueMult(defender.Fatigue, defending: true);
         float terrainMult = terrain switch
         {
-            EuropeTerrainKind.Mountain => 0.065f,
+            EuropeTerrainKind.Mountain => 0.07f,
             EuropeTerrainKind.Hills => 0.05f,
-            EuropeTerrainKind.River => 0.045f,
+            EuropeTerrainKind.River => 0.052f,
             EuropeTerrainKind.Forest => 0.03f,
             _ => 0f,
         };
         int effectiveFort = defenderFortLevel + (defenderEntrenched ? 1 : 0);
         // The first works help most: they bring the forward redoubt.
-        float fortMult = effectiveFort > 0 ? 0.05f + 0.025f * effectiveFort : 0f;
-        float defBonus = 1.025f + fortMult + terrainMult;
-        float atkPower = Math.Max(1f, EffectiveStrength(attacker, attackerAetherStarved, warYear)) * atkMunMult * atkFatigueMult;
-        float defPower = Math.Max(1f, EffectiveStrength(defender, defenderAetherStarved, warYear)) * defMunMult * defFatigueMult * defBonus;
+        float fortMult = effectiveFort > 0 ? 0.045f + 0.023f * effectiveFort : 0f;
+        float defBonus = 1.016f + fortMult + terrainMult;
+        float atkPower = Math.Max(1f, EffectiveStrength(attacker, attackerAetherStarved, warYear, defending: false)) * atkMunMult * atkFatigueMult;
+        float defPower = Math.Max(1f, EffectiveStrength(defender, defenderAetherStarved, warYear, defending: true)) * defMunMult * defFatigueMult * defBonus;
         return (atkPower, defPower);
     }
 
     private static float ShellSupply(Army army) =>
         Math.Clamp((float)army.CarriedMunitions / FullShellSupply, 0f, (float)Army.MaxCarriedMunitions / FullShellSupply);
 
-    private static float FatigueMult(ArmyFatigue fatigue) => fatigue switch
+    /// <summary>Tired men suffer most when they have to cross open ground; behind a parapet it matters less.</summary>
+    private static float FatigueMult(ArmyFatigue fatigue, bool defending) => fatigue switch
     {
-        ArmyFatigue.Winded => 0.98f,
-        ArmyFatigue.Exhausted => 0.97f,
+        ArmyFatigue.Winded => defending ? 0.985f : 0.965f,
+        ArmyFatigue.Exhausted => defending ? 0.975f : 0.935f,
         _ => 1f,
     };
 

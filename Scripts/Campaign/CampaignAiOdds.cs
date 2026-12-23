@@ -6,10 +6,10 @@ using OverTheVeil.Core;
 public static class CampaignAiOdds
 {
     /// <summary>Lowest win chance (percent) at which the AI picks a city to attack.</summary>
-    public const int MinAttackChance = 60;
+    public const int MinAttackChance = 55;
 
     /// <summary>Lowest win chance at which the AI fights an army that blocks its march.</summary>
-    public const int MinBlockedChance = 55;
+    public const int MinBlockedChance = 50;
 
     /// <summary>Win chance against a city held by its garrison, together with <paramref name="defender"/> if that army stands in it.</summary>
     public static int WinChance(Army attacker, Army? defender, CityState city, int warYear = WarCalendar.StartYear)

@@ -39,7 +39,6 @@ public sealed class AiSquadAssignment
 public sealed class AiSidePlanState
 {
     public bool WaveLaunched { get; set; }
-    public int NextSpellIndex { get; set; }
     public float NextRoleSwapAt { get; set; } = 18f;
     public readonly Dictionary<string, Alliance?> LastSectorOwners = new();
     public readonly HashSet<string> KnownDestroyedTrenches = new();

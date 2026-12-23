@@ -45,8 +45,8 @@ public static class ArmyPresets
     };
 
     /// <summary>Total campaign <see cref="OverTheVeil.Campaign.Army.CombinedStrength"/> of an army.</summary>
-    public static float Power(IEnumerable<BattleRegimentSpec> army, int warYear = WarCalendar.StartYear) =>
-        OverTheVeil.Campaign.Army.CombinedStrength(army.Select(r => new OverTheVeil.Campaign.Regiment(r.UnitId, r.ModelCount)), warYear);
+    public static float Power(IEnumerable<BattleRegimentSpec> army, int warYear = WarCalendar.StartYear, bool defending = false) =>
+        OverTheVeil.Campaign.Army.CombinedStrength(army.Select(r => new OverTheVeil.Campaign.Regiment(r.UnitId, r.ModelCount)), warYear, defending: defending);
 
     /// <summary>
     /// Trims men one at a time from the squad closest to full strength until attacker/defender power matches <paramref name="targetRatio"/>.
@@ -60,7 +60,7 @@ public static class ArmyPresets
         var def = defender.ToList();
         if (targetRatio <= 0f) return (atk, def);
 
-        float curRatio() => Power(atk, warYear) / MathF.Max(1f, Power(def, warYear));
+        float curRatio() => Power(atk, warYear) / MathF.Max(1f, Power(def, warYear, defending: true));
         bool trimAttacker = curRatio() > targetRatio;
         var list = trimAttacker ? atk : def;
 

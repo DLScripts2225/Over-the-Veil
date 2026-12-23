@@ -58,7 +58,7 @@ public class PlaytestTests
             var e = ArmyPresets.Parse(entente);
             var c = ArmyPresets.Parse(central);
             var (atk, def) = ArmyPresets.MatchPower(e, c, 1f);
-            float ratio = ArmyPresets.Power(atk) / ArmyPresets.Power(def);
+            float ratio = ArmyPresets.Power(atk) / ArmyPresets.Power(def, defending: true);
             Assert.InRange(ratio, 0.97f, 1.03f);
             Assert.All(atk.Concat(def), r => Assert.True(r.ModelCount >= 1));
         }

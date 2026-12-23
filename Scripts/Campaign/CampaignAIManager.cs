@@ -83,7 +83,7 @@ public sealed class CampaignAIManager
             if (threatenedCapital is not null &&
                 CampaignAiOdds.IsNearestFieldArmy(army, armies, threatenedCapital) &&
                 army.WorldPos.DistanceTo(new SectorPoint(threatenedCapital.X, threatenedCapital.Z)) > 3.5f &&
-                army.StrengthIn(warYear) >= 70f) // about a fifth of one line regiment's men
+                army.StrengthIn(warYear) >= 45f) // about a fifth of one line regiment's men
             {
                 targetPt = new SectorPoint(threatenedCapital.X, threatenedCapital.Z);
             }

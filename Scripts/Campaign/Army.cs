@@ -15,13 +15,13 @@ public sealed class Regiment
         CurrentModels = Math.Clamp(models ?? Definition.ModelCount, 0, Definition.ModelCount);
     }
 
-    /// <summary>How much each unit is really worth in a trench battle against its raw stats, fitted to 7,000 random playtest match-ups.</summary>
+    /// <summary>How much each unit is really worth in a trench battle against its raw stats, fitted to 20,000 random playtest match-ups.</summary>
     private static readonly Dictionary<string, float> BattleWorth = new()
     {
-        ["fr_poilu"] = 0.95f, ["fr_chasseurs"] = 1.20f, ["fr_canon75"] = 0.67f, ["fr_templars"] = 0.66f, ["fr_cuirassiers"] = 0.64f,
-        ["gb_tommy"] = 0.99f, ["gb_vickers"] = 1.63f, ["gb_markiv"] = 0.84f, ["gb_mistwalkers"] = 0.79f, ["gb_sappers"] = 0.95f,
-        ["de_infanterie"] = 1.03f, ["de_sturm"] = 0.82f, ["de_minenwerfer"] = 0.42f, ["de_ironhex"] = 0.62f, ["de_alchemists"] = 1.20f,
-        ["ah_landwehr"] = 1.02f, ["ah_bosniaks"] = 1.06f, ["ah_skoda"] = 0.36f, ["ah_muddead"] = 1.44f, ["ah_golem"] = 0.57f,
+        ["fr_poilu"] = 1.02f, ["fr_chasseurs"] = 1.24f, ["fr_canon75"] = 0.69f, ["fr_templars"] = 0.75f, ["fr_cuirassiers"] = 0.65f,
+        ["gb_tommy"] = 1.04f, ["gb_vickers"] = 1.31f, ["gb_markiv"] = 1.08f, ["gb_mistwalkers"] = 0.71f, ["gb_sappers"] = 0.93f,
+        ["de_infanterie"] = 1.03f, ["de_sturm"] = 0.82f, ["de_minenwerfer"] = 0.51f, ["de_ironhex"] = 0.70f, ["de_alchemists"] = 1.08f,
+        ["ah_landwehr"] = 1.03f, ["ah_bosniaks"] = 1.13f, ["ah_skoda"] = 0.44f, ["ah_muddead"] = 2.08f, ["ah_golem"] = 0.80f,
     };
 
     /// <summary>
@@ -41,10 +41,15 @@ public sealed class Regiment
     };
 
     /// <summary>
-    /// How a regiment's rating falls with its men: 1 would be in proportion. A thinned regiment still holds ground, draws fire
-    /// and keeps its own morale, so half the men are worth about three quarters of the rating. Set from playtests.
+    /// How a regiment's rating falls with its men. A thinned regiment still holds ground, draws fire and keeps its own morale,
+    /// so light losses hardly show; a remnant breaks at the first blow. Fitted to playtests: three quarters of the men are worth
+    /// 94% of the rating, half are worth 77%, a third 56%.
     /// </summary>
-    private const float UnderstrengthExponent = 0.4f;
+    private static float UnderstrengthMult(float share)
+    {
+        float ln = MathF.Log(share);
+        return MathF.Exp(0.11f * ln - 0.385f * ln * ln);
+    }
 
     /// <summary>Approximate combat rating in the first war year.</summary>
     public float Strength => StrengthIn(WarCalendar.StartYear);
@@ -54,7 +59,7 @@ public sealed class Regiment
     {
         if (CurrentModels <= 0) return 0f;
         var d = Definition;
-        float ratio = MathF.Pow((float)CurrentModels / d.ModelCount, UnderstrengthExponent);
+        float ratio = UnderstrengthMult((float)CurrentModels / d.ModelCount);
         float offense = d.RangedDps * (d.HasRanged ? 1.2f : 0f) + d.MeleeDps * 0.9f;
         float durability = d.TotalHp * 0.04f * (1f + d.Armor / 140f);
         float supernatural = d.IsSupernatural ? 1.15f : 1f;
@@ -176,10 +181,13 @@ public sealed class Army
     public float StrengthIn(int warYear) => CombinedStrength(Regiments, warYear);
 
     /// <summary>What each gun regiment after the strongest one counts for: all batteries draw on one ammunition supply.</summary>
-    public const float ExtraGunShare = 0.1f;
+    public const float ExtraGunShare = 0.25f;
+
+    /// <summary>What guns count for when their army defends: they cannot hold a trench, and the attacker chooses where to strike.</summary>
+    public const float DefendingGunShare = 0.6f;
 
     /// <summary>Rating of regiments fighting together. Supernatural units are scaled by <paramref name="supernaturalMult"/>.</summary>
-    public static float CombinedStrength(IEnumerable<Regiment> regiments, int warYear, float supernaturalMult = 1f)
+    public static float CombinedStrength(IEnumerable<Regiment> regiments, int warYear, float supernaturalMult = 1f, bool defending = false)
     {
         float total = 0f, guns = 0f, bestGun = 0f;
         foreach (var r in regiments)
@@ -195,7 +203,7 @@ public sealed class Army
                 total += r.Definition.IsSupernatural ? s * supernaturalMult : s;
             }
         }
-        return total + bestGun + (guns - bestGun) * ExtraGunShare;
+        return total + (bestGun + (guns - bestGun) * ExtraGunShare) * (defending ? DefendingGunShare : 1f);
     }
     public int TotalModels => Regiments.Sum(r => r.CurrentModels);
     public bool IsDefeated => Regiments.All(r => r.IsDestroyed);

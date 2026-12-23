@@ -15,9 +15,9 @@ Columns: Models | HP/model | Armor | Ranged DPS / Range | Melee DPS | Morale | S
 | Unit | Type | Mdl | HP | Arm | Rng | Mel | Mor | Spd | Cost | Trait — Visual |
 |---|---|--:|--:|--:|---|--:|--:|--:|---|---|
 | Tommy Riflemen | Mundane | 28 | 100 | 10 | 15/30m | 9 | 78 | 4.2 | 105/0 | Mad Minute: +35% fire rate stationary/garrisoned — khaki + Brodie disc helmets |
-| Vickers MG Team | Mundane | 6 | 95 | 10 | 38/42m | 4 | 70 | 2.6 | 150/0 | Heavy Suppression: pinned enemies -50% move, morale drain — tripod gun + sandbags |
+| Vickers MG Team | Mundane | 6 | 125 | 10 | 48/42m | 4 | 70 | 2.6 | 150/0 | Heavy Suppression: pinned enemies -50% move, morale drain — tripod gun + sandbags |
 | Mark IV Landship | Mundane | 1 | 1800 | 85 | 40/36m | 35 | 95 | 2.2 | 300/0 | Trench Crosser: immune small arms; crushes wire, crosses trenches — rhomboid hull |
-| Mist-Walkers | Super | 16 | 130 | 20 | 14/18m | 26 | 85 | 5.4 | 160/30 | Shroud Step: invisible >15m in NML/fog; 2x first strike — translucent cyan-gray |
+| Mist-Walkers | Super | 16 | 145 | 20 | 14/18m | 26 | 85 | 5.4 | 160/30 | Shroud Step: invisible >15m in NML/fog; 2x first strike — translucent cyan-gray |
 | Tempest Sappers | Super | 10 | 140 | 30 | 30/22m | 12 | 80 | 4.0 | 190/40 | Arc Conduit: AP chain lightning to 2 targets; +50% vs armored — cyan backpack coils |
 
 ## Germany — Central Powers (Feldgrau & Viridian Green)
@@ -35,5 +35,5 @@ Columns: Models | HP/model | Armor | Ranged DPS / Range | Melee DPS | Morale | S
 | k.u.k. Landwehr | Mundane | 32 | 90 | 8 | 10/27m | 9 | 65 | 4.3 | 85/0 | Mass Conscription: cheapest, fast replenish; +25% Aether on casualty — pike-gray caps |
 | Bosniak Assault Bn. | Mundane | 20 | 125 | 15 | 12/22m | 23 | 85 | 4.8 | 150/0 | Fierce Resolve: +15 morale, +20% melee inside enemy trenches — red fez |
 | Skoda 305mm Mortar | Mundane | 4 | 110 | 10 | 85/85m | 3 | 65 | 1.5 | 260/0 | Fortress Breaker: heavy splash, destroys trench segments, morale shock — huge mortar barrel |
-| Mud-Dead Revenants | Super | 24 | 95 | 15 | — | 14 | U | 3.7 | 120/25 | Dread & Undying: never routs, drains morale, replenished by Raise the Mud-Dead — mud-brown, violet eyes |
-| Prague Golem | Super | 1 | 1900 | 80 | — | 62 | U | 2.6 | 280/60 | Colossus Terror: crushes wire, tanks, trenches; area Terror — giant clay-iron humanoid, glowing sigil |
+| Mud-Dead Revenants | Super | 24 | 70 | 15 | — | 14 | U | 3.7 | 120/25 | Dread & Undying: never routs, drains morale, replenished by Raise the Mud-Dead — mud-brown, violet eyes |
+| Prague Golem | Super | 1 | 2200 | 80 | — | 64 | U | 2.6 | 280/60 | Colossus Terror: crushes wire, tanks, trenches; area Terror — giant clay-iron humanoid, glowing sigil |

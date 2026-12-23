@@ -517,53 +517,9 @@ public static class BattleAi
         return best;
     }
 
+    /// <summary>Casts the spell worth most for its Aether; if that one is not affordable yet, saves up for it.</summary>
     public static void CastBestSpell(BattleSim sim, Alliance aiSide)
     {
-        // Take the spells in turn, saving up for the next one instead of repeating the cheapest.
-        var spells = SpellBook.ForAlliance(aiSide);
-        var plan = sim.AiMemory.GetPlan(aiSide);
-        for (int turn = 0; turn < spells.Count; turn++)
-        {
-            int spellIndex = (plan.NextSpellIndex + turn) % spells.Count;
-            var sp = spells[spellIndex];
-            if (sim.SpellCooldown(aiSide, sp.Id) > 0f) continue;
-
-            SquadState? target = null;
-            if (sp.Id == "ah_raise_muddead")
-            {
-                target = sim.Squads
-                    .Where(s => s.Side == aiSide && s.IsCombatEffective && s.AliveModels < s.Def.ModelCount)
-                    .OrderByDescending(s => s.Def.Has(UnitTrait.DreadUndying) ? 1 : 0)
-                    .ThenBy(s => (float)s.AliveModels / s.Def.ModelCount)
-                    .FirstOrDefault();
-            }
-            else if (sp.Id == "de_viridian_barrage")
-            {
-                target = sim.Squads
-                    .Where(s => s.Side != aiSide && s.IsCombatEffective)
-                    .OrderByDescending(s => (s.Def.Armor >= 40 ? 25 : 0) + sim.Squads.Count(o => o.Side != aiSide && o.IsCombatEffective && o.Position.DistanceTo(s.Position) <= sp.Radius) * 10)
-                    .FirstOrDefault();
-            }
-            else if (sp.TargetKind == SpellTargetKind.FriendlyArea)
-            {
-                target = sim.Squads
-                    .Where(s => s.Side == aiSide && s.IsCombatEffective && (s.TotalHp < s.Def.TotalHp * 0.9f || s.Suppression >= 25f))
-                    .OrderByDescending(s => sim.Squads.Count(o => o.Side == aiSide && o.IsCombatEffective && o.Position.DistanceTo(s.Position) <= sp.Radius))
-                    .FirstOrDefault();
-            }
-            else
-            {
-                target = sim.Squads
-                    .Where(s => s.Side != aiSide && s.IsCombatEffective)
-                    .OrderByDescending(s => sim.Squads.Count(o => o.Side != aiSide && o.IsCombatEffective && o.Position.DistanceTo(s.Position) <= sp.Radius) * 10 + s.AliveModels)
-                    .FirstOrDefault();
-            }
-
-            if (target is not null)
-            {
-                if (sim.TryCastSpell(aiSide, sp.Id, target.Position)) plan.NextSpellIndex = spellIndex + 1;
-                break;
-            }
-        }
+        if (SpellJudge.Best(sim, aiSide) is { } best) sim.TryCastSpell(aiSide, best.Spell.Id, best.Center);
     }
 }

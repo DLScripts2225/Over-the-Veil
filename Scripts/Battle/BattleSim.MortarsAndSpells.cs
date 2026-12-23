@@ -112,6 +112,11 @@ public sealed partial class BattleSim
         return true;
     }
 
+    /// <summary>How many fallen men Raise the Mud-Dead brings back to a regiment; the undying rise more easily.</summary>
+    public static int RaisedModels(UnitDefinition def, BattleRulesConfig rules) => def.Has(UnitTrait.DreadUndying)
+        ? Math.Max(2, (int)(def.ModelCount * rules.RaiseDeadFraction * rules.RaiseUndyingMult))
+        : Math.Max(1, (int)(def.ModelCount * rules.RaiseDeadFraction));
+
     private void ApplyInstantSpell(ActiveSpellZone zone)
     {
         foreach (var sq in Squads.Where(s => s.Position.DistanceTo(zone.Center) <= zone.Radius))
@@ -124,7 +129,7 @@ public sealed partial class BattleSim
                     break;
                 case "fr_solar_flare" when !ally && sq.IsCombatEffective:
                     if (sq.HexSurgeTimer <= 0f)
-                        sq.Suppression = Math.Min(100f, sq.Suppression + 55f);
+                        sq.Suppression = Math.Min(100f, sq.Suppression + Rules.SolarFlareSuppression);
                     sq.BlindedTimer = Math.Max(sq.BlindedTimer, zone.Remaining);
                     sq.ConcealedTimer = 0f;
                     break;
@@ -132,10 +137,10 @@ public sealed partial class BattleSim
                     sq.ConcealedTimer = Math.Max(sq.ConcealedTimer, zone.Remaining);
                     break;
                 case "gb_arc_tempest" when !ally && sq.IsAlive:
-                    int lost = sq.ApplyDamage(240f);
+                    int lost = sq.ApplyDamage(Rules.ArcTempestDamage);
                     OnModelsLost(sq, lost);
                     if (sq.HexSurgeTimer <= 0f)
-                        sq.Suppression = Math.Min(100f, sq.Suppression + 30f);
+                        sq.Suppression = Math.Min(100f, sq.Suppression + Rules.ArcTempestSuppression);
                     break;
                 case "de_viridian_barrage" when !ally && sq.IsAlive:
                     int vLost = sq.ApplyDamage(Rules.ViridianBurst);
@@ -147,9 +152,7 @@ public sealed partial class BattleSim
                     sq.Suppression = 0f;
                     break;
                 case "ah_raise_muddead" when ally && sq.IsAlive:
-                    sq.HealModels(sq.Def.Has(UnitTrait.DreadUndying)
-                        ? Math.Max(2, (int)(sq.Def.ModelCount * Rules.RaiseDeadFraction * 2f))
-                        : Math.Max(1, (int)(sq.Def.ModelCount * Rules.RaiseDeadFraction)));
+                    sq.HealModels(RaisedModels(sq.Def, Rules));
                     break;
                 case "ah_dread_toll" when !ally && sq.IsCombatEffective && !sq.Def.IsUnbreakable:
                     float drainMult = sq.Def.Has(UnitTrait.FierceResolve) ? 0.65f : 1f;

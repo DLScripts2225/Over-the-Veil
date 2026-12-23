@@ -23,12 +23,13 @@ public sealed partial class BattleSim
             for (int j = 0; j < Squads.Count; j++)
             {
                 var s = Squads[j];
-                if (!s.IsCombatEffective || !s.Def.CanHoldGround) continue;
+                bool defends = s.Side == Setup.DefenderAlliance;
+                if (!s.IsCombatEffective || !(defends ? s.BarsGround : s.Def.CanHoldGround)) continue;
                 float odx = s.Position.X - obj.Position.X;
                 float odz = s.Position.Z - obj.Position.Z;
                 if (odx * odx + odz * odz > radiusSq) continue;
                 if (s.Side == Setup.AttackerAlliance) atk++;
-                else if (s.Side == Setup.DefenderAlliance) def++;
+                else if (defends) def++;
             }
             obj.AttackersInZone = atk;
             obj.DefendersInZone = def;

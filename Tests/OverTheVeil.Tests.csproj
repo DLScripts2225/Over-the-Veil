@@ -43,6 +43,7 @@
     <Compile Include="..\Scripts\Battle\ArtilleryDispersion.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\UnitAnimationMap.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattleAi.cs" LinkBase="Battle" />
+    <Compile Include="..\Scripts\Battle\SpellJudge.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\AiSquadDirector.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\BattleSim*.cs" LinkBase="Battle" />
     <Compile Include="..\Scripts\Battle\AiTacticalMemory.cs" LinkBase="Battle" />

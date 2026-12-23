@@ -24,10 +24,14 @@ public sealed record BattleRulesConfig(
     float HastyTrenchRifleDamageMult = 0.50f,
     float HastyTrenchArtilleryDamageMult = 0.80f,
     float HastyTrenchArtillerySuppressionMult = 0.85f,
+    // Tired men shoot and fight worse, on top of marching slower and losing heart sooner
+    float WindedDamageMult = 0.96f,
+    float ExhaustedDamageMult = 0.91f,
     // Morale and suppression
     float CasualtyMoraleShock = 60f,          // morale lost if the whole squad died, shared out per man
     float SuppressionMoraleDrain = 0.03f,
     float SuppressionScale = 0.6f,
+    float MachineGunNestSuppression = 2.2f,   // machine guns firing from a trench or pillbox pin harder still
     float WardSuppressionMult = 0.5f,
     float OpenMoraleRecovery = 2f,
     float RallyGraceSeconds = 15f,
@@ -57,11 +61,18 @@ public sealed record BattleRulesConfig(
     float WoodsRifleDamageMult = 0.85f,
     float GroundArtilleryDamageMult = 0.85f,
     // Spells
-    float DreadTollBurst = 14f,
-    float DreadTollDrain = 3f,
-    float ViridianBurst = 120f,
-    float ViridianDps = 16f,
-    float RaiseDeadFraction = 0.08f);
+    float ArcTempestDamage = 145f,
+    float ArcTempestSuppression = 10f,
+    float SolarFlareSuppression = 55f,
+    float MistRifleDamageMult = 0.20f,       // against men hidden by the spell, from more than ten metres
+    float MistSuppressionMult = 0.3f,
+    float HexSurgeDamageMult = 0.80f,
+    float DreadTollBurst = 11f,
+    float DreadTollDrain = 2.4f,
+    float ViridianBurst = 72f,
+    float ViridianDps = 11.5f,
+    float RaiseDeadFraction = 0.18f,
+    float RaiseUndyingMult = 1.5f);
 
 public sealed record BattleSetup(
     string SectorId,

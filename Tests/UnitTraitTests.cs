@@ -151,7 +151,7 @@ public sealed class UnitTraitTests
     }
 
     [Fact]
-    public void DreadUndying_DoublesMudDeadReplenishment()
+    public void DreadUndying_RaisesMoreOfTheFallen()
     {
         var sim = MakePair("fr_poilu", "ah_muddead");
         var rev = sim.Squads[1];
@@ -160,7 +160,9 @@ public sealed class UnitTraitTests
         int before = rev.AliveModels;
 
         Assert.True(sim.TryCastSpell(Alliance.CentralPowers, "ah_raise_muddead", rev.Position));
-        Assert.Equal(before + 3, rev.AliveModels); // 24 x 0.08 x 2 for DreadUndying
+        Assert.Equal(before + BattleSim.RaisedModels(rev.Def, sim.Rules), rev.AliveModels);
+        Assert.True((float)BattleSim.RaisedModels(rev.Def, sim.Rules) / rev.Def.ModelCount
+            > (float)BattleSim.RaisedModels(UnitRoster.Get("ah_landwehr"), sim.Rules) / 32f);
     }
 
     [Fact]

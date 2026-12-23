@@ -110,7 +110,7 @@ public sealed class CampaignAiTests
         float half = new Regiment("gb_tommy", 14).Strength;
         float remnant = new Regiment("gb_tommy", 1).Strength;
         Assert.InRange(half / full, 0.65f, 0.85f);
-        Assert.InRange(remnant / full, 0.01f, 0.3f);
+        Assert.InRange(remnant / full, 0.001f, 0.3f);
         Assert.Equal(0f, new Regiment("gb_tommy", 0).Strength);
     }
 

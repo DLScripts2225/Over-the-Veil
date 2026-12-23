@@ -179,6 +179,8 @@ public sealed class SquadState
 
     public bool IsAlive => AliveModels > 0;
     public bool IsCombatEffective => IsAlive && !IsRouted;
+    /// <summary>Counts when a sector is defended. The Golem cannot win ground, but it bars the way until it has lost half its health.</summary>
+    public bool BarsGround => Def.CanHoldGround || (Def.Has(UnitTrait.ColossusTerror) && TotalHp >= Def.TotalHp * 0.5f);
     public bool IsPinned => Suppression >= 85f && HexSurgeTimer <= 0f;
     public bool IsInTrench => GarrisonTrenchId is not null && IsGarrisoned;
     public bool IsStationary => Order == OrderKind.Hold || (Order == OrderKind.Garrison && IsGarrisoned);
