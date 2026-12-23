@@ -453,7 +453,8 @@ public sealed partial class CampaignSim
         return true;
     }
 
-    public BattleSetup CreateBattleSetup()
+    /// <param name="spendAether">Whether the player's side takes Aether from the campaign into the battle. The AI always does.</param>
+    public BattleSetup CreateBattleSetup(bool spendAether = true)
     {
         var clash = PendingClash ?? throw new InvalidOperationException("No pending clash.");
         var atk = ArmyById(clash.AttackerArmyId)!;
@@ -469,12 +470,12 @@ public sealed partial class CampaignSim
             _ => BattleFatigueTier.Fresh,
         };
 
-        int atkInfuse = Math.Min(20, _state.Aether(atk.Owner) / 3);
-        int defInfuse = def.IsGarrison ? 0 : Math.Min(20, _state.Aether(def.Owner) / 3);
+        int Infuse(Army army) => army.Owner == _state.PlayerAlliance && !spendAether ? 0 : AetherForBattle(army);
+        int atkInfuse = Infuse(atk), defInfuse = Infuse(def);
         if (atkInfuse > 0) _state.TrySpend(atk.Owner, 0, atkInfuse);
         if (defInfuse > 0) _state.TrySpend(def.Owner, 0, defInfuse);
-        float atkAetherBonus = atkInfuse * 1.5f;
-        float defAetherBonus = defInfuse * 1.5f;
+        float atkAetherBonus = atkInfuse * BattleAetherPerCampaignAether;
+        float defAetherBonus = defInfuse * BattleAetherPerCampaignAether;
         var date = WarCalendar.FromTurn(_state.Turn);
 
         return new BattleSetup(

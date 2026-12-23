@@ -301,6 +301,7 @@ public partial class BattleScreen : Node3D
             _refundToast.Modulate = new Color(1f, 1f, 1f, Math.Clamp(_refundToastTimer, 0f, 1f));
         }
 
+        RefreshCoach(dt);
         _hudTimer += dt;
         if (_hudTimer >= 0.1f || _sim.IsPaused)
         {

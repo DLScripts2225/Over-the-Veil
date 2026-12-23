@@ -77,7 +77,8 @@ public sealed class CityState
     public int RecruitCapacityPerTurn => Def.Tier == SettlementTier.Capital ? 2 : 1;
     public int RecentConquestUnrest { get; set; }
     public float GarrisonHealthRatio { get; set; } = 1.0f; // 0.25..1.0
-    public int VictoryPoints => Def.Tier switch
+    public int VictoryPoints => PointsFor(Def.Tier);
+    public static int PointsFor(SettlementTier tier) => tier switch
     {
         SettlementTier.Capital => 10,
         SettlementTier.MajorCity => 5,

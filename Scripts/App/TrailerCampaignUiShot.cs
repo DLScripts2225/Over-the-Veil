@@ -30,6 +30,11 @@ public static class TrailerCampaignUiShot
         await TrailerShotRunner.Film(game, "next_army", 40, _ => { });
         Press(Key.F1);
         await TrailerShotRunner.Film(game, "manual", 30, _ => { });
+        var manual = screen.FindChildren("FieldManualModal", "", true, false).OfType<UI.FieldManualModal>().First();
+        manual.Open(3);
+        await TrailerShotRunner.Film(game, "manual_battle", 30, _ => { });
+        manual.Open(4);
+        await TrailerShotRunner.Film(game, "manual_veil", 30, _ => { });
         Press(Key.F1);
         Press(Key.Escape);
         await TrailerShotRunner.Film(game, "put_away", 30, _ => { });
@@ -53,7 +58,13 @@ public static class TrailerCampaignUiShot
             await TrailerShotRunner.Film(game, name, 40, _ => view.SetCameraView(new Vector3(c.X, 0f, c.Z), zoom));
         }
 
+        var quickStart = screen.FindChildren("QuickStartModal", "", true, false).OfType<UI.QuickStartModal>().First();
+        quickStart.Open();
+        await Show("quick_start", "metz", 44f);
+        quickStart.Close();
         await Show("start", "metz", 44f);
+        screen.GetViewport().PushInput(new InputEventMouseMotion { Position = new Vector2(290f, 27f), GlobalPosition = new Vector2(290f, 27f) }, true);
+        await Show("goal_tip", "metz", 26f);
         await Show("start_close", "metz", 16f);
         screen.OnArmyClicked("ent_1");
         await Show("army", "verdun", 22f);

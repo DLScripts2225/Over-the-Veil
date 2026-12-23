@@ -6,6 +6,8 @@ using OverTheVeil.Magic;
 // Capture points, victory checks and the battle outcome.
 public sealed partial class BattleSim
 {
+    public const float AetherPerSectorPerSecond = 0.15f;
+
     private float _attackersBrokenFor;
 
     private void UpdateObjectives(float dt)
@@ -92,8 +94,8 @@ public sealed partial class BattleSim
             else if (obj.Controller == Setup.DefenderAlliance) defHeld++;
         }
 
-        if (atkHeld > 0) Aether.Add(Setup.AttackerAlliance, atkHeld * 0.15f * dt);
-        if (defHeld > 0) Aether.Add(Setup.DefenderAlliance, defHeld * 0.15f * dt);
+        if (atkHeld > 0) Aether.Add(Setup.AttackerAlliance, atkHeld * AetherPerSectorPerSecond * dt);
+        if (defHeld > 0) Aether.Add(Setup.DefenderAlliance, defHeld * AetherPerSectorPerSecond * dt);
     }
 
     private void CheckVictory(float dt)

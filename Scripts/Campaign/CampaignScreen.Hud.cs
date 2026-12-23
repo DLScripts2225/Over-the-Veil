@@ -38,6 +38,9 @@ public partial class CampaignScreen
         _turnBadge = UiKit.MakeLabel("", 14, WarRoomTheme.BrassBright, HorizontalAlignment.Left);
         _turnBadge.CustomMinimumSize = new Vector2(142, 0);
         topRow.AddChild(_turnBadge);
+        _goalBadge = UiKit.MakeLabel("", 14, UiKit.Parchment, HorizontalAlignment.Left);
+        _goalBadge.MouseFilter = Control.MouseFilterEnum.Stop; // labels ignore the mouse, and with it their tips
+        topRow.AddChild(_goalBadge);
 
         var (tPill, tVal) = UiKit.MakeResourcePill(UiIconId.Treasury, "Treasury: Construction, recruitment, and tiered army upkeep (+25% in hostile territory)");
         _treasuryVal = tVal; topRow.AddChild(tPill);
@@ -98,6 +101,7 @@ public partial class CampaignScreen
         _hoverCard = new UiKit.HoverTooltipCard { Name = "CampaignHoverTooltip" };
         hud.AddChild(_hoverCard);
         _provinceHud.SetHoverCard(_hoverCard);
+        UiKit.BindHoverTip(_goalBadge, _hoverCard, () => _sim.DescribeVictoryRace());
 
         BuildTurnFlow(hud);
 

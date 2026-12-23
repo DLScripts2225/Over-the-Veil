@@ -15,6 +15,8 @@ public partial class FieldManualModal : Control
 
     public event Action? Closed;
 
+    private static readonly Core.BattleRulesConfig Rules = new();
+
     private static readonly (string Title, (string Heading, string Body)[] Sections)[] Tabs =
     {
         ("1. Controls & Map", new[]
@@ -26,7 +28,7 @@ public partial class FieldManualModal : Control
                 "• Minimap: Left-click or drag on the top-right minimap to jump the camera."),
             ("Campaign Mouse Controls (Total War Style)",
                 "• Left-Click Friendly Army: Selects that army and displays its Movement Points (MP) ring. Marks on its plate show size (1 Detachment, 2 Division, 3 Corps, 4 Field Army); the number is its strength and the bar its men left.\n" +
-                "• Left-Click City (Model or Label): Deselects the active army and opens the bottom Province & City panel. City labels stay clickable even when an army is garrisoned inside. Signs under a name show its fort (red: shot down), unrest, and what you are building and recruiting there.\n" +
+                "• Left-Click City (Model or Label): Deselects the active army and opens the bottom Province & City panel. City labels stay clickable even when an army is garrisoned inside. Signs under a name show the victory points for taking it (star), its fort (red: shot down), unrest, and what you are building and recruiting there.\n" +
                 "• Left-Click Enemy Army: Inspects only — Left-Click NEVER moves your army.\n" +
                 "• Left-Click Empty Ground: Deselects the active army and closes the Province panel.\n" +
                 "• Right-Click (with friendly army selected): Marches to terrain, enters/captures a city, or intercepts/attacks an enemy army."),
@@ -63,6 +65,10 @@ public partial class FieldManualModal : Control
         }),
         ("3. Armies & Campaign", new[]
         {
+            ("How the War Is Won",
+                $"• {Campaign.CampaignSim.VictoryRule}\n" +
+                "• Only cities that belonged to the enemy at the start give points. Losing one again takes its points away.\n" +
+                "• A side with no cities and no armies left has lost at once."),
             ("Movement, Terrain & Fatigue",
                 "• Movement Points (MP) & Ring: Each army has 14 MP per turn (Fresh → Winded → Exhausted). The gold line on the ground shows how far the selected army can still go this turn, over roads, mountains and the Channel; ground beyond it is darker. Red circles show where enemy armies would stop you.\n" +
                 "• Territory: Blue ground belongs to the Entente, red and orange to the Central Powers. The dark line between them is the front.\n" +
@@ -72,15 +78,23 @@ public partial class FieldManualModal : Control
             ("Zone of Control, Capture & Resupply",
                 "• Zone of Control (ZoC): Moving within 2.6 units of an enemy army triggers an immediate Battle Clash.\n" +
                 "• City Capture: Every enemy city has a garrison of 3 to 5 regiments, even with no army in it. An army standing in its own city fights beside the garrison. Beat them to take the city.\n" +
-                $"• Victory: Capture {Campaign.CampaignSim.VictoryPointsRequired} Victory Points of enemy cities, take {Campaign.CampaignSim.EnemyCapitalsRequired} enemy capitals, or eliminate the enemy. Otherwise the side with more captured Victory Points wins on turn {Campaign.CampaignSim.MaxTurns}.\n" +
                 $"• Field Actions: While in friendly territory, armies can Reinforce Damaged Regiments (up to 1/{Campaign.CampaignSim.TurnsToRebuildRegiment} of full strength per turn) and resupply Carried Munitions. Nearby friendly armies can Merge."),
             ("Before a Battle",
                 "• Take Command: Launches the 3D tactical trench battle with your carried Munitions.\n" +
-                "• Auto-Resolve: Resolves the clash immediately based on force strength.\n" +
+                $"• Aether for Battle: An army you command yourself can bring a third of your campaign Aether, at most {Campaign.CampaignSim.MaxAetherForBattle}. Each point becomes {Campaign.CampaignSim.BattleAetherPerCampaignAether:0.0} for spells. Turn it off with the switch above the buttons.\n" +
+                "• Auto-Resolve: Resolves the clash at once by the odds shown, and costs no Aether.\n" +
                 "• Call Off the Attack: Pulls the attacking army back to its pre-march position.")
         }),
         ("4. Battles & Artillery", new[]
         {
+            ("How a Battle Is Won",
+                "• Sectors decide, not kills. There are three front sectors and a command trench behind them.\n" +
+                "• The attacker wins with two front sectors, with the command trench, or when every defender is dead or broken.\n" +
+                $"• The defender wins when the attacker's momentum runs out, when the attackers stay broken for {Rules.RallyGraceSeconds:0} seconds, or after {Rules.StalemateTimerSeconds / 60f:0} minutes.\n" +
+                $"• Taking a sector: have more squads in it than the enemy for {Rules.FrontSectorCaptureSeconds:0} seconds ({Rules.CommandTrenchCaptureSeconds:0} for the command trench). As many defenders as attackers stop the count. Guns, tanks and the Golem cannot take or hold ground.\n" +
+                $"• Momentum falls with every attacker lost. The first capture of each front sector gives back {Rules.BreakthroughRefundRatio * 100f:0}% of it.\n" +
+                "• Attacking: shell one sector with your squads' mortars, then send everyone there at once. A charge along the whole line usually fails.\n" +
+                "• Defending: stay in the trenches, and use mortars and spells on the enemy as they come near. Only sitting still usually loses."),
             ("Unit Selection & Formations",
                 "• Left-Click / Drag Marquee Box to select squads; Shift+Click toggles; Double-Click selects all squads of the same type.\n" +
                 "• Control Groups: Ctrl+1..9 saves a group; 1..9 recalls it.\n" +
@@ -100,13 +114,11 @@ public partial class FieldManualModal : Control
         ("5. The Veil & Spells", new[]
         {
             ("Aether & Supernatural Units",
-                "• Aether Pool (Battle): Starts at 25 of 100, regenerates +2.2/sec passively, and harvests +1.4 Aether per fallen model (+25% bonus with Mass Conscription).\n" +
+                $"• Aether in Battle: Starts at {Magic.AetherPool.Starting:0} of {Magic.AetherPool.MaxAether:0}, plus what you bring from the campaign. It grows by {Magic.AetherPool.PassivePerSecond:0.0} a second, and by {Battle.BattleSim.AetherPerSectorPerSecond:0.00} more for each sector you hold.\n" +
+                $"• The Fallen: Each man you lose gives {Magic.AetherPool.PerManLost:0.0} Aether ({(Magic.AetherPool.ConscriptionMult - 1f) * 100f:0}% more with Mass Conscription), each enemy who falls {Magic.AetherPool.PerEnemyKilled:0.0}.\n" +
                 "• Veil Regiments: Templars of the Marne (warded shock), Mistwalkers (concealed skirmish), Iron Hex Sappenpanzer (armored assault), Prague Golem (heavy siege), Mud-Dead (attrition-resistant)."),
-            ("Faction Veil Spells (8 Total)",
-                "• France: Aegis Sigil (25 Aether, shields allies, half the harm) | Solar Flare (20 Aether, blinds & suppresses enemies).\n" +
-                "• Britain: Spectral Mist (22 Aether, conceals advancing allies) | Arc Tempest (30 Aether, chain lightning that pierces armour).\n" +
-                "• Germany: Viridian Barrage (28 Aether, corrosive green-fire hazard) | Iron Hex Surge (24 Aether, runic armor + suppression immunity).\n" +
-                "• Austria-Hungary: Raise the Mud-Dead (30 Aether, replenishes fallen models) | Dread Toll (22 Aether, drains enemy morale).\n" +
+            ($"Faction Veil Spells ({Magic.SpellBook.All.Count} Total)",
+                string.Concat(Magic.SpellBook.All.Select(s => $"• {s.Name} ({Core.NationInfo.DisplayName(s.Nation)}, {s.AetherCost:0} Aether): {s.ShortDesc}.\n")) +
                 "• Casting: Click a spell button, then Left-Click the target area (Right-Click or Esc cancels).")
         }),
     };

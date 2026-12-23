@@ -5,8 +5,8 @@ using OverTheVeil.UI;
 namespace OverTheVeil.Campaign;
 
 /// <summary>
-/// Small signs under a city's name, always the same size on screen: its fort and how much of it still stands, unrest,
-/// and for the player's own cities what is being built and recruited. Left out from high up.
+/// Small signs under a city's name, always the same size on screen: the victory points for taking it, its fort and how much
+/// of it still stands, and for the player's own cities unrest and what is being built and recruited. Left out from high up.
 /// </summary>
 public partial class CityBadges : Control
 {
@@ -15,9 +15,9 @@ public partial class CityBadges : Control
     /// <summary>Order below this costs a province part of its output (see EconomyManager.PublicOrderMultiplier).</summary>
     public const int RestlessOrder = 50;
     private static readonly Color Dark = new(0.06f, 0.07f, 0.09f, 0.90f), Stone = new(0.84f, 0.82f, 0.76f);
-    private static readonly Color Alarm = new(1f, 0.46f, 0.34f), Amber = new(0.97f, 0.75f, 0.32f), Leaf = new(0.62f, 0.86f, 0.55f);
+    private static readonly Color Alarm = new(1f, 0.46f, 0.34f), Amber = new(0.97f, 0.75f, 0.32f), Leaf = new(0.62f, 0.86f, 0.55f), Gold = new(1f, 0.86f, 0.42f);
 
-    private enum Kind { Fort, Unrest, Build, Recruit }
+    private enum Kind { Points, Fort, Unrest, Build, Recruit }
 
     private readonly Font _font = WarRoomTheme.Serif(bold: true);
     private readonly List<(Kind Kind, string Text, Color Colour, float Width)> _badges = new();
@@ -25,12 +25,14 @@ public partial class CityBadges : Control
     private readonly bool _repairing;
 
     /// <param name="speaksForProvince">Whether the order of the whole province shows here, so that not every town repeats it.</param>
-    public CityBadges(CityState city, ProvinceState province, bool isPlayers, bool speaksForProvince)
+    /// <param name="points">Victory points the player gains by taking the city, 0 for none.</param>
+    public CityBadges(CityState city, ProvinceState province, bool isPlayers, bool speaksForProvince, int points)
     {
         MouseFilter = MouseFilterEnum.Ignore;
         Visible = false;
         _fortLeft = 1f - city.FortDamage;
         _repairing = city.IsRepairingFort;
+        if (points > 0) Add(Kind.Points, $"{points}", Gold);
         if (city.BuiltFortLevel > 0)
             Add(Kind.Fort, city.FortLevel < city.BuiltFortLevel ? $"{city.FortLevel}/{city.BuiltFortLevel}" : $"{city.FortLevel}", city.FortDamage >= FortWorks.WorthRepairing ? Alarm : Stone);
         if (isPlayers)
@@ -63,6 +65,7 @@ public partial class CityBadges : Control
             var c = new Vector2(x + IconWidth * 0.5f + 1f, Height * 0.5f);
             switch (kind)
             {
+                case Kind.Points: DrawStar(c, colour); break;
                 case Kind.Fort: DrawFort(c); break;
                 case Kind.Unrest: DrawFlame(c, colour); break;
                 case Kind.Build: DrawHammer(c, colour); break;
@@ -86,6 +89,13 @@ public partial class CityBadges : Control
         }
         DrawRect(new Rect2(c + new Vector2(-1.5f, 2f), new Vector2(3f, 5f)), Dark);
         if (_repairing) DrawRect(new Rect2(c + new Vector2(-half - 1.5f, top - 1.5f), new Vector2(2f * half + 3f, bottom - top + 3f)), Amber, false, 1.2f); // scaffolding
+    }
+
+    private void DrawStar(Vector2 c, Color colour)
+    {
+        var star = new Vector2[10];
+        for (int i = 0; i < star.Length; i++) star[i] = c + Vector2.FromAngle(-MathF.PI / 2f + i * MathF.PI / 5f) * (i % 2 == 0 ? 8f : 3.3f);
+        DrawColoredPolygon(star, colour);
     }
 
     private void DrawFlame(Vector2 c, Color colour)

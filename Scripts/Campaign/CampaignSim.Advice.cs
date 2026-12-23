@@ -8,6 +8,39 @@ public sealed record AttackForecast(Army Defender, CombatOddsEstimate Odds, bool
 // What the player is told before deciding. It follows the same path as the orders themselves, so the two cannot disagree.
 public sealed partial class CampaignSim
 {
+    public const int MaxAetherForBattle = 20;
+    public const float BattleAetherPerCampaignAether = 1.5f;
+
+    /// <summary>How the war is won, in the words used wherever the player can ask.</summary>
+    public static string VictoryRule =>
+        $"Take enemy cities worth {VictoryPointsRequired} victory points: a capital gives {CityState.PointsFor(SettlementTier.Capital)}, "
+        + $"a major city {CityState.PointsFor(SettlementTier.MajorCity)}, a town {CityState.PointsFor(SettlementTier.Town)}. "
+        + $"Taking {EnemyCapitalsRequired} enemy capitals also wins the war. If nobody gets there by turn {MaxTurns}, the side with more points wins.";
+
+    /// <summary>The rule, and how far both sides have come.</summary>
+    public string DescribeVictoryRace()
+    {
+        var (us, them) = (PlayerAlliance, NationInfo.Opponent(PlayerAlliance));
+        return $"{VictoryRule}\n\nYou: {EnemyVictoryPointsCapturedBy(us)} points and {EnemyCapitalsCapturedBy(us)} of {EnemyCapitalsRequired} capitals.\n"
+            + $"The enemy: {EnemyVictoryPointsCapturedBy(them)} points and {EnemyCapitalsCapturedBy(them)} of {EnemyCapitalsRequired} capitals.";
+    }
+
+    /// <summary>The victory points the player would gain by taking this city: none for their own, or for one of their own that was lost.</summary>
+    public int PointsToGain(CityState city) =>
+        city.OwnerAlliance != PlayerAlliance && FactionInfo.AllianceOf(city.Def.DefaultFaction) != PlayerAlliance ? city.VictoryPoints : 0;
+
+    /// <summary>The campaign Aether an army takes into a battle it fights itself. A garrison without an army takes none.</summary>
+    private int AetherForBattle(Army army) => army.IsGarrison ? 0 : Math.Min(MaxAetherForBattle, _state.Aether(army.Owner) / 3);
+
+    /// <summary>What taking command of the waiting battle costs the player, and how much Aether for spells that adds.</summary>
+    public (int Cost, float Gain) PlayerAetherForBattle()
+    {
+        var clash = PendingClash ?? throw new InvalidOperationException("No pending clash.");
+        var attacker = ArmyById(clash.AttackerArmyId)!;
+        int cost = AetherForBattle(attacker.Owner == PlayerAlliance ? attacker : PendingDefenders());
+        return (cost, cost * BattleAetherPerCampaignAether);
+    }
+
     /// <param name="Defender">The army or garrison the clash is with.</param>
     /// <param name="Garrison">The city's garrison, when it fights beside a field army.</param>
     private sealed record Clash(Army Defender, string CityId, bool IsCityAssault, Army? Garrison)

@@ -89,15 +89,15 @@ public partial class CampaignScreen
         GameStateNode.Instance.Autosave();
     }
 
-    private void OnCommandBattle()
+    private void OnCommandBattle(bool takeAether)
     {
-        // Before the battle is set up, because that already spends Aether.
+        // Before the battle is set up, because that may already spend Aether.
         if (GameStateNode.Instance.Autosave()) Fight();
         else Ask("FIGHT WITHOUT A SAVE?", "The campaign could not be saved. If the game closes during the battle, what you did since the last save is lost.", "Fight", Fight);
 
         void Fight()
         {
-            GameStateNode.Instance.State.PendingBattle = _sim.CreateBattleSetup();
+            GameStateNode.Instance.State.PendingBattle = _sim.CreateBattleSetup(takeAether);
             SceneRouter.GoToBattle(this);
         }
     }

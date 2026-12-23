@@ -266,7 +266,7 @@ public partial class CampaignView : Node3D
                 },
             };
             root.AddChild(label);
-            var badges = new CityBadges(fort, sim.Provinces.GetProvince(city.ProvinceId), fort.OwnerAlliance == sim.PlayerAlliance, speakers.Contains(city.Id));
+            var badges = new CityBadges(fort, sim.Provinces.GetProvince(city.ProvinceId), fort.OwnerAlliance == sim.PlayerAlliance, speakers.Contains(city.Id), sim.PointsToGain(fort));
             _plates.AddChild(badges);
             _cityVisuals.Add((city.Id, root, model, label, badges, city.Tier));
             _labels.AddCity(city.Id, label, badges, rank: city.Tier switch { SettlementTier.Capital => 0, SettlementTier.MajorCity => 2, _ => 3 });

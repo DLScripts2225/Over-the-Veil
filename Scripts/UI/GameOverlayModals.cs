@@ -40,7 +40,7 @@ public partial class QuickStartModal : Control
 
         var scroll = new ScrollContainer
         {
-            CustomMinimumSize = new Vector2(640, 320),
+            CustomMinimumSize = new Vector2(640, 400),
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
             VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
         };
@@ -50,12 +50,11 @@ public partial class QuickStartModal : Control
         bodyBox.AddThemeConstantOverride("separation", 8);
         scroll.AddChild(bodyBox);
 
-        AddBullet(bodyBox, "Goal:", "Build your 1914 war economy, maneuver armies across Europe, and command real-time trench battles.");
-        AddBullet(bodyBox, "Camera:", "WASD to pan, Scroll to zoom smoothly between Strategic Europe and 3D terrain, Q / E to rotate.");
-        AddBullet(bodyBox, "Select:", "Left-click cities to construct/recruit, Left-click armies to command, Left-click empty ground or press Esc to deselect.");
-        AddBullet(bodyBox, "Move & Attack:", "Select an army, then Right-click terrain or enemy forces to march and engage.");
-        AddBullet(bodyBox, "First Turn Checklist:", "1) Click a city to queue a building,  2) Move an army toward the front,  3) Click End turn.");
-        AddBullet(bodyBox, "Keys:", "Tab next army, Space back to the selection, Enter end turn, F1 field manual.");
+        AddBullet(bodyBox, "Win the war", $"{Campaign.CampaignSim.VictoryRule} On the map, the star under an enemy city shows its points.");
+        AddBullet(bodyBox, "Win a battle", "Sectors decide, not kills. The attacker must take two of the three front sectors, or the command trench behind them. The defender must hold out.");
+        AddBullet(bodyBox, "Each turn", "Click a city to build and recruit. Click an army, then right-click where it should march. End the turn when you are done.");
+        AddBullet(bodyBox, "Before you attack", "With an army selected, point at an enemy city or army to see your chance. If it is low, recruit first or look for a weaker target.");
+        AddBullet(bodyBox, "Camera and keys", "WASD moves the map, the mouse wheel zooms, Q and E turn it. Tab goes to the next army, Enter ends the turn, F1 opens the field manual.");
 
         var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         btnRow.AddThemeConstantOverride("separation", 16);
@@ -114,9 +113,11 @@ public partial class PauseMenuModal : Control
     public event Action? SaveRequested;
     public event Action? LoadRequested;
     public event Action? MainMenuRequested;
+    public event Action? GuideRequested;
 
     private Button? _saveBtn;
     private Button? _loadBtn;
+    private Button? _guideBtn;
     private Button? _muteBtn;
     private Button? _graphicsBtn;
 
@@ -158,6 +159,13 @@ public partial class PauseMenuModal : Control
             Close();
             FieldManualRequested?.Invoke();
         }));
+        _guideBtn = MakeMenuBtn("Battle Guide", () =>
+        {
+            Close();
+            GuideRequested?.Invoke();
+        });
+        _guideBtn.Visible = false;
+        box.AddChild(_guideBtn);
         _saveBtn = MakeMenuBtn("Save Campaign", () => SaveRequested?.Invoke());
         box.AddChild(_saveBtn);
         _loadBtn = MakeMenuBtn("Load Campaign", () => LoadRequested?.Invoke());
@@ -188,6 +196,12 @@ public partial class PauseMenuModal : Control
         btn.AddThemeFontSizeOverride("font_size", 16);
         btn.FocusMode = FocusModeEnum.None;
         return btn;
+    }
+
+    /// <summary>The step-by-step guide exists only in battles. Call this once the menu is in the scene.</summary>
+    public void ShowGuideButton()
+    {
+        if (_guideBtn is not null) _guideBtn.Visible = true;
     }
 
     public void SetSaveVisible(bool visible)

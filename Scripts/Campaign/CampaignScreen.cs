@@ -19,6 +19,7 @@ public partial class CampaignScreen : Node3D
     private readonly CampaignSelectionState _selection = new();
 
     private Label _turnBadge = null!;
+    private Label _goalBadge = null!;
     private Label _treasuryVal = null!;
     private Label _foodVal = null!;
     private Label _coalVal = null!;
@@ -334,7 +335,8 @@ public partial class CampaignScreen : Node3D
             lbl.AddThemeColorOverride("font_color", delta < 0 ? new Color(0.96f, 0.45f, 0.40f) : UiKit.Parchment);
         }
 
-        _turnBadge.Text = $"{NationInfo.DisplayName(a)} • Turn {state.Turn} • {WarCalendar.FromTurn(state.Turn).Label} • VP {_sim.EnemyVictoryPointsCapturedBy(a)}/{CampaignSim.VictoryPointsRequired}";
+        _turnBadge.Text = $"{NationInfo.DisplayName(a)} • Turn {state.Turn} • {WarCalendar.FromTurn(state.Turn).Label}";
+        _goalBadge.Text = $"Victory points {_sim.EnemyVictoryPointsCapturedBy(a)} of {CampaignSim.VictoryPointsRequired}";
         SetPill(_treasuryVal, res.Treasury, net.Treasury);
         SetPill(_foodVal, res.Food, net.Food);
         SetPill(_coalVal, res.CoalSteel, net.CoalSteel);

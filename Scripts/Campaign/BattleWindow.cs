@@ -1,5 +1,6 @@
 using Godot;
 using OverTheVeil.Core;
+using OverTheVeil.Magic;
 using OverTheVeil.UI;
 
 namespace OverTheVeil.Campaign;
@@ -13,11 +14,14 @@ public partial class BattleWindow : PanelContainer
     private const float SideWidth = 372f, MiddleWidth = 150f, Portrait = 68f;
     private const int PerRow = 4;
 
+    private static bool _takeAether = true; // the last choice holds until the game is closed
+
     private readonly VBoxContainer _box = UiParts.Column(12);
 
     public event Action? CancelPressed;
     public event Action? AutoPressed;
-    public event Action? FightPressed;
+    /// <summary>Says whether to take campaign Aether into the battle.</summary>
+    public event Action<bool>? FightPressed;
 
     public override void _Ready()
     {
@@ -54,14 +58,37 @@ public partial class BattleWindow : PanelContainer
             Side(theirs, attacking ? "Defending" : "Attacking", sim.WarYear)));
         _box.AddChild(new MeterBar(chance / 100f, ArmyPlate.SideColour(mine.Owner), SideWidth * 2f + MiddleWidth + 32f, 14f, ArmyPlate.SideColour(theirs.Owner), 0.5f));
 
+        var (cost, gain) = sim.PlayerAetherForBattle();
+        var fight = Choice("", 270, () => FightPressed?.Invoke(_takeAether), "Fight the battle yourself in the trenches.");
+        UiKit.StyleButton(fight, accent: true);
+        void NameThePrice() => fight.Text = cost > 0 && _takeAether ? $"Take command, {cost} Aether" : "Take command";
+        NameThePrice();
+        if (cost > 0) _box.AddChild(AetherSwitch(cost, gain, NameThePrice));
+
         var buttons = UiParts.Row(12);
         buttons.Alignment = BoxContainer.AlignmentMode.Center;
         if (sim.CanCancelPendingClash) buttons.AddChild(Choice("Call off the attack", 210, () => CancelPressed?.Invoke(), "The army holds its position. Nothing is lost."));
-        buttons.AddChild(Choice("Auto-resolve", 170, () => AutoPressed?.Invoke(), "Settles the battle at once by the odds shown here."));
-        var fight = Choice("Take command", 210, () => FightPressed?.Invoke(), "Fight the battle yourself in the trenches.");
-        UiKit.StyleButton(fight, accent: true);
+        buttons.AddChild(Choice("Auto-resolve", 170, () => AutoPressed?.Invoke(), "Settles the battle at once by the odds shown here. Costs no Aether."));
         buttons.AddChild(fight);
         _box.AddChild(buttons);
+    }
+
+    private static CheckButton AetherSwitch(int cost, float gain, Action onChanged)
+    {
+        var button = new CheckButton
+        {
+            Text = $"If you take command, bring {cost} Aether from the campaign: start with {AetherPool.Starting + gain:0} for spells instead of {AetherPool.Starting:0}",
+            ButtonPressed = _takeAether,
+            FocusMode = FocusModeEnum.None,
+            SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+        };
+        button.AddThemeFontSizeOverride("font_size", 15);
+        button.Toggled += on =>
+        {
+            _takeAether = on;
+            onChanged();
+        };
+        return button;
     }
 
     private static Button Choice(string text, int width, Action onPressed, string tip)

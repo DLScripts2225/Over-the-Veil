@@ -8,7 +8,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 |---|---|---|
 | Unit stats | Core/UnitRoster, UnitDefinition, Enums | |
 | Economy, cities, recruiting | Campaign/EconomyManager, ProvinceManager (`BuildCost`), EdictCatalog, ProvinceModels, Core/Resources (`Shortfall`) | Campaign/ProvincePanelHud (header), ProvincePanelHud.Cards (columns), CityBadges (signs on the map) |
-| Campaign turns, victory, armies | Campaign/**CampaignSim**, CampaignSim.Advice (odds and obstacles shown to the player), CampaignSim.Report + TurnReport (news of the turn), Army, ArmySize, UnitText | Campaign/**CampaignScreen** (CampaignScreen.Hud builds it, CampaignScreen.Turn has keys and End turn), ArmyStrip, TurnReportPanel, ArmyPanelHud, BattleWindow, AttackOddsCard, CampaignEndModal |
+| Campaign turns, victory, armies | Campaign/**CampaignSim**, CampaignSim.Advice (odds, obstacles, the victory rule and battle Aether shown to the player), CampaignSim.Report + TurnReport (news of the turn), Army, ArmySize, UnitText | Campaign/**CampaignScreen** (CampaignScreen.Hud builds it, CampaignScreen.Turn has keys and End turn), ArmyStrip, TurnReportPanel, ArmyPanelHud, BattleWindow, AttackOddsCard, CampaignEndModal |
 | War dates, year, phase | Core/WarCalendar | Campaign/CampaignScreen (badge), Battle/BattleScreen.HudBuild |
 | Campaign AI | Campaign/CampaignAIManager, CampaignAiOdds (attack and defence judgement) | |
 | Auto-resolve and odds | Campaign/AutoResolve (fitted to playtests under Core/BattleHandoff `BattleRulesConfig`), CityDefence (army and garrison as one force) | |
@@ -18,6 +18,7 @@ Go straight to the file for a task instead of listing or searching folders. Path
 | Map geography | Campaign/**EuropeMapData** | Campaign/**EuropeTerrainBuilder**, **CampaignView**, Campaign*Builder, CampaignCityClusters, MapRelief (drawn heights), MapModels, ArmyMarker, ArmyHeavyPiece, ArmyPlate (sign over an army), MapLabels, MapTerritory (owners and front, painted for the ground shader), MapReachOverlay (movement area, enemy reach), NationalFlags |
 | Campaign ↔ battle handoff | Core/BattleHandoff | App/SceneRouter |
 | Battle rules | Battle/BattleSim (state, tick) + BattleSim.*.cs parts below, BattleModels, SquadText (a squad's state in words) | Battle/BattleScreen + BattleScreen.*.cs parts below, BattleUnitCard, UnitController |
+| Guide to a first battle | Battle/BattleCoach (steps, texts) | Battle/BattleCoachPanel, BattleScreen.Coach, App/BattleGuideMemory (seen once per player) |
 | Battle AI | Battle/**AiSquadDirector** (sector assignments), **BattleAi** (targets, artillery, spells) | |
 | Artillery | Battle/**ArtillerySystem**, ArtilleryDispersion (accuracy by war year) | Battle/**ArtilleryController** |
 | Routes and spacing | Battle/BattlePathfinder, RouteBarriers, SquadMarch, SquadSlotPlanner, SquadSpacing, SectorSpots | |

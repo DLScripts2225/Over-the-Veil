@@ -150,6 +150,21 @@ Change in a side's win rate when only that spell is available and the enemy has 
 
 Effort is in focused sessions.
 
+**Done 2026-12-23:** P1.1, P1.2 and P2.7 (phase 3). Not yet tried by a real new player. The advice was measured first, with plain scripted plans against the battle AI (168 battles each, plains, no fort):
+
+| Plan | Strength | Wins | Takes a sector |
+|---|---|---|---|
+| Attack: charge along the whole line | equal | 4% | 22% |
+| Attack: everyone to one sector, no shelling | equal | 4% | 17% |
+| Attack: shell one sector for 28 seconds, then everyone there, with spells | equal | 23% | 46% |
+| Attack: charge along the whole line | 1.25 times | 7% | 29% |
+| Attack: shell one sector, then everyone there, with spells | 1.25 times | 68% | 90% |
+| Defence: sit still | equal | 26% | |
+| Defence: only move squads to the threatened sector | equal | 21% | |
+| Defence: stay in the trenches, use mortars and spells | equal | 67% | |
+
+One difference from the plan: the guide asks for the spell before the sector, because taking a sector can last until the end of the battle.
+
 **Done 2026-12-23:** P0.1, P0.2, P0.3, P0.6, P0.7, P1.6 and P1.7 (phase 1). One difference from the plan: leaving the campaign saves it instead of asking, and asks only if that save fails.
 
 **Done 2026-12-23:** P0.4 and P0.5 (phase 2). Every battle now uses 27 s / 32 s. The old odds were also far too flat: with 1.25 times the strength they showed 65% where attackers won 80%. After the refit all plains cells (forts 0 to 4, strength 0.8, 1 and 1.25, 840 battles each on new maps) are within 4 points. Left for phase 4:

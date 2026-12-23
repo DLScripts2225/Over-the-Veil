@@ -18,6 +18,14 @@ public static class TrailerBattleUiShot
         await TrailerShotRunner.Film(game, "paused", 40, _ => { });
         battle.SelectSquads(sim.Squads.Where(s => s.Side == Alliance.Entente).Take(1).Select(s => s.Id));
         await TrailerShotRunner.Film(game, "selected", 40, _ => { });
+        battle.StartCoach();
+        await TrailerShotRunner.Film(game, "guide_move", 40, _ => { });
+        var men = sim.Squads.First(s => s.Side == Alliance.Entente);
+        sim.IssueMove(men.Id, men.Position + new Vec2(0f, 2f));
+        await TrailerShotRunner.Film(game, "guide_cover", 10, _ => { });
+        sim.IssueGarrison(men.Id, sim.Trenches.First(t => t.Side == Alliance.Entente && !t.IsPillbox && t.OccupantSquadId is null).Id);
+        sim.TryCastSpell(Alliance.Entente, "fr_solar_flare", new Vec2(0f, 15f));
+        await TrailerShotRunner.Film(game, "guide_sector", 40, _ => { });
         sim.SetSpeed(2f);
         foreach (var squad in sim.Squads.Where(s => s.Side == Alliance.Entente && !s.Def.Has(UnitTrait.Artillery))) sim.IssueAssault(squad.Id, new Vec2(squad.Position.X, 10f));
         await TrailerShotRunner.Film(game, "fight", 900, _ => { });

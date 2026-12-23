@@ -328,6 +328,8 @@ public partial class BattleScreen
         ordBox.AddChild(MakeBattleButton("Explosive shells", () => ApplyOrdnanceChoice(ArtilleryOrdnance.HighExplosive), 164, 28, 12, UiIconId.MortarHe));
         ordBox.AddChild(MakeBattleButton("Smoke shells", () => ApplyOrdnanceChoice(ArtilleryOrdnance.Smoke), 164, 28, 12, UiIconId.MortarSmoke));
 
+        BuildCoach(hud);
+
         // End modal
         _endModal = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(420, 180) };
         _endModal.SetAnchorsPreset(Control.LayoutPreset.Center);
@@ -354,6 +356,12 @@ public partial class BattleScreen
         _pauseMenuModal.FieldManualRequested += () => _fieldManualModal.Open(3);
         _pauseMenuModal.MainMenuRequested += AskToLeave;
         hud.AddChild(_pauseMenuModal);
+        _pauseMenuModal.ShowGuideButton();
+        _pauseMenuModal.GuideRequested += () =>
+        {
+            StartCoach();
+            OnBattleModalClosed();
+        };
 
         _confirmModal = new ConfirmModal { Name = "BattleConfirmModal" };
         _confirmModal.Closed += OnBattleModalClosed;

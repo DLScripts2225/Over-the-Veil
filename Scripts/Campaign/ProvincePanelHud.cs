@@ -86,11 +86,13 @@ public partial class ProvincePanelHud : PanelContainer
     private void AddFacts(HBoxContainer header)
     {
         string kind = _city.Def.Tier switch { SettlementTier.Capital => "Capital", SettlementTier.MajorCity => "Major city", _ => "Town" };
+        int points = _sim.PointsToGain(_city);
+        string worth = points switch { 0 => "", 1 => ", worth 1 victory point", _ => $", worth {points} victory points" };
         header.AddChild(UiParts.Row(10,
             UiParts.Picture(NationalFlags.Picture(_city.OwnerFaction), 48f, 32f),
             UiParts.Column(0,
                 UiParts.Text(_city.Def.Name, 19, bold: true),
-                UiParts.Text($"{kind} in {_province.Def.Name}, held by {FactionInfo.DisplayName(_city.OwnerFaction)}", 12, UiParts.Quiet))));
+                UiParts.Text($"{kind} in {_province.Def.Name}, held by {FactionInfo.DisplayName(_city.OwnerFaction)}{worth}", 12, UiParts.Quiet))));
 
         int order = _province.PublicOrder;
         var colour = order < CityBadges.RestlessOrder ? UiParts.Bad : _city.RecentConquestUnrest > 0 ? UiParts.Fair : UiParts.Good;
