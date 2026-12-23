@@ -1,6 +1,7 @@
 - [Home](/)
 - [How to Play](how-to-play.md)
 - [Field Guide](field-guide.md)
+- [Battlefields](battlefields.md)
 - [Gallery](gallery.md)
 - [Dev Docs](tech/build-and-export.md)
 - [GitHub](https://github.com/dlscripts2225/Over-the-Veil)

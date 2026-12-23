@@ -2,6 +2,7 @@
   - [Home](/)
   - [How to Play](how-to-play.md)
   - [Nations, Units & Aether](field-guide.md)
+  - [Battlefields](battlefields.md)
   - [Gallery](gallery.md)
 
 - **Developer Docs**

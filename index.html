@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Over the Veil</title>
+  <title>Over the Veil — StarJack Interactive</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="1914 Western Front meets cosmic Aether — turn-based European grand strategy paired with real-time-with-pause trench battles.">
+  <meta name="description" content="1914 Western Front meets cosmic Aether — turn-based European grand strategy paired with real-time-with-pause trench battles by StarJack Interactive.">
+  <link rel="icon" type="image/png" href="assets/branding/starjack-logo.png">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/docsify-themeable@0/dist/css/theme-simple-dark.css">
   <link rel="stylesheet" href="assets/theme.css">
 </head>
@@ -12,7 +13,7 @@
   <div id="app">Loading Over the Veil...</div>
   <script>
     window.$docsify = {
-      name: 'Over the Veil',
+      name: '<img src="assets/branding/starjack-logo.png" alt="StarJack Interactive" class="otv-sidebar-logo"><span>Over the Veil</span>',
       homepage: 'README.md',
       loadSidebar: true,
       loadNavbar: true,
@@ -31,6 +32,23 @@
   <script>
     mermaid.initialize({ startOnLoad: false, theme: 'dark' });
     window.$docsify.plugins = (window.$docsify.plugins || []).concat(function (hook) {
+      hook.afterEach(function (html) {
+        var footer = [
+          '<footer class="otv-footer">',
+          '  <div class="otv-footer-brand">',
+          '    <img src="assets/branding/starjack-logo.png" alt="StarJack Interactive">',
+          '    <span>Over the Veil — Developed by <strong>StarJack Interactive</strong></span>',
+          '  </div>',
+          '  <div class="otv-footer-links">',
+          '    <a href="https://github.com/dlscripts2225/Over-the-Veil/releases">Play / Download</a>',
+          '    <a href="#/field-guide">Field Guide</a>',
+          '    <a href="#/battlefields">Battlefields</a>',
+          '    <a href="#/tech/build-and-export">Developer Docs</a>',
+          '  </div>',
+          '</footer>'
+        ].join('\n');
+        return html + footer;
+      });
       hook.doneEach(function () {
         document.querySelectorAll('pre[data-lang="mermaid"] code').forEach(function (code) {
           var div = document.createElement('div');
