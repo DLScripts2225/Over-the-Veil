@@ -1,14 +1,13 @@
-// Records lines.json with Piper: node narrate.js <piper.exe> <voice.onnx> <outDir>
+// Records lines.json (or another list of lines) with Piper: node narrate.js <piper.exe> <voice.onnx> <outDir> [lines.json] [lengthScale]
 // Newer voices treat paired vowels (the "eye" in "nineteen") as one sound, which piper.exe cannot read.
 // So: let Piper turn the text into phonemes, merge the pairs, then have it speak the phonemes directly.
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const [, , PIPER, MODEL, OUT] = process.argv;
-const LENGTH_SCALE = '1.05';
+const [, , PIPER, MODEL, OUT, LINES = path.join(__dirname, 'lines.json'), LENGTH_SCALE = '1.05'] = process.argv;
 const SENTENCE_GAP = 0.42;
 
-const lines = JSON.parse(fs.readFileSync(path.join(__dirname, 'lines.json'), 'utf8'));
+const lines = JSON.parse(fs.readFileSync(LINES, 'utf8'));
 const config = JSON.parse(fs.readFileSync(`${MODEL}.json`, 'utf8'));
 const rate = config.audio.sample_rate;
 const tmp = path.join(OUT, 'phonemes');

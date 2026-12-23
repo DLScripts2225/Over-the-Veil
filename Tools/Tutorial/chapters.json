@@ -1,0 +1,88 @@
+{
+  "captions": {
+    "nineteen-fourteen": "1914", "sixty victory points": "60 Victory Points", "four enemy capitals": "4 enemy capitals",
+    "fifty settlements": "50 settlements", "fifteen-minute": "15-minute", "fifteen percent": "15%", "W, A, S, D": "WASD"
+  },
+  "chapters": [
+    {
+      "title": "01 // THE WAR FOR 1914 EUROPE", "seconds": 15, "titleY": 930,
+      "beats": [
+        { "say": ["Welcome to Over the Veil, where nineteen-fourteen warfare meets occult magic."],
+          "clips": [{ "src": "menu", "mark": "menu" }] },
+        { "say": ["Choose a side, command Europe turn by turn, and fight real-time trench battles."],
+          "callout": "ENTENTE: France, Britain     |     CENTRAL POWERS: Germany, Austria-Hungary",
+          "clips": [{ "src": "trailer/entente", "mark": "charge" }, { "src": "trailer/central", "mark": "golem", "off": 0.6 }] },
+        { "say": ["Capture sixty victory points, or four enemy capitals, to win."],
+          "callout": "GOAL     60 Victory Points     or     4 enemy capitals",
+          "clips": [{ "src": "campaign", "mark": "map_zoom", "through": true }] }
+      ]
+    },
+    {
+      "title": "02 // CAMPAIGN MAP & ECONOMY", "seconds": 30,
+      "beats": [
+        { "say": ["On the campaign map, pan across fifty settlements, from towns to fortified capitals."],
+          "callout": "W A S D  Pan     |     MOUSE WHEEL  Zoom     |     Q / E  Rotate",
+          "clips": [{ "src": "campaign", "mark": "map_wide", "off": 0.8 }] },
+        { "say": ["Click your cities to build, and balance six resources, especially coal for munitions, and Aether for mythic units."],
+          "callout": "LEFT-CLICK a city     Build  |  Recruit  |  Taxes",
+          "clips": [{ "src": "campaign", "mark": "province", "w": 0.75 }, { "src": "review-campaign-ui", "mark": "queues", "hold": true }] },
+        { "say": ["Recruit regiments, then select an army to see how far it can march."],
+          "callout": "LEFT-CLICK  Select army     |     RIGHT-CLICK  March or attack",
+          "clips": [{ "src": "conquest", "mark": "recruit" }, { "src": "conquest", "mark": "orders" }] },
+        { "say": ["Keep an eye on fatigue, and end your turn to rest and resupply."],
+          "callout": "ENTER  End turn     |     TAB  Next army",
+          "clips": [{ "src": "review-campaign-ui", "mark": "report0", "off": 0.2, "through": true }] },
+        { "say": ["When armies clash, note whether you're attacking or defending.", "Then auto-resolve, or take command of the trench battle."],
+          "callout": "ATTACKING or DEFENDING?     Check your chance to win",
+          "clips": [{ "src": "conquest", "mark": "march", "off": 0.3, "max": 3.1, "hold": true }] }
+      ]
+    },
+    {
+      "title": "03 // TRENCH BATTLE BASICS", "seconds": 40,
+      "beats": [
+        { "say": ["Every battle starts paused, so take a moment to read the field and queue opening orders.", "Press Space to begin."],
+          "callout": "SPACE  Play / Pause", "calloutY": 215,
+          "clips": [{ "src": "review-battle-ui", "mark": "paused", "through": true, "max": 2.5, "hold": true }, { "src": "conquest", "mark": "plan", "hold": true }] },
+        { "say": ["Pan with W, A, S, D, zoom with the scroll wheel, and pause or double speed anytime."],
+          "callout": "W A S D  Pan     |     MOUSE WHEEL  Zoom     |     1x / 2x  Speed",
+          "clips": [{ "src": "conquest", "mark": "advance", "w": 2 }, { "src": "playtest-review", "at": 12.0 }] },
+        { "say": ["Left-click or box-select regiments, then right-click to move or garrison a trench.", "Drag to set facing."],
+          "callout": "LEFT-CLICK, BOX  Select   |   RIGHT-CLICK  Move, garrison   |   DRAG  Facing",
+          "clips": [{ "src": "review-battle-ui", "mark": "fight" }] },
+        { "say": ["Use trenches and craters for cover, and steer assaults through gaps in the barbed wire.", "Men caught in the open are soon pinned down."],
+          "callout": "TRENCHES and CRATERS give cover     |     WIRE slows you down",
+          "clips": [{ "src": "trailer/central", "mark": "defence", "off": 0.4 }, { "src": "trailer/entente", "mark": "landship", "off": 0.5 }] },
+        { "say": ["Before crossing No Man's Land, drop high-explosive artillery to pin defenders, or lay smoke to screen your advance and spoil their aim."],
+          "callout": "Q  Mortar     |     E  Smoke mortar     |     Batteries: One spot, Creeping, Smoke",
+          "clips": [{ "src": "trailer/entente", "mark": "guns" }, { "src": "trailer/destruction", "mark": "wire", "off": 0.3 }, { "src": "playtest-review", "at": 7.6, "w": 1.6 }] }
+      ]
+    },
+    {
+      "title": "04 // ASSAULT MOMENTUM & AETHER", "seconds": 23,
+      "beats": [
+        { "say": ["Three front sectors shield the rear Command Trench.", "Attackers win by taking two, or the Command Trench."],
+          "callout": "ATTACKER WINS     2 front sectors     or     the Command Trench",
+          "clips": [{ "src": "conquest", "mark": "sector1", "off": 0.4, "through": true }] },
+        { "say": ["Losses drain Assault Momentum, against a fifteen-minute clock.", "Each captured sector restores fifteen percent."],
+          "callout": "MOMENTUM  falls with losses     |     CLOCK  15:00     |     SECTOR  +15%", "calloutY": 300,
+          "clips": [{ "src": "conquest", "mark": "advance", "off": 2.6, "crop": 1536 }, { "src": "review-battle-ui", "mark": "fight", "off": 15.4, "crop": 1536 }] },
+        { "say": ["Defenders win by holding the line."],
+          "callout": "DEFENDER WINS     Hold until the assault breaks",
+          "clips": [{ "src": "trailer/destruction", "mark": "pillbox_held", "off": 0.4 }] },
+        { "say": ["Casualties charge your Aether.", "Unleash spells like Aegis Sigil, or Viridian Barrage, to break the stalemate."],
+          "callout": "SPELLS     Click a spell, then LEFT-CLICK the target area",
+          "clips": [{ "src": "conquest", "mark": "sector2", "off": 1.0 }, { "src": "trailer/central", "mark": "de_viridian_barrage", "off": 0.3 }] }
+      ]
+    },
+    {
+      "title": "05 // FIELD MANUAL & SETTINGS", "seconds": 12, "titleY": 930,
+      "beats": [
+        { "say": ["Need a refresher mid-war?", "Click the question mark for the Field Manual, or hit Escape to save, mute, or change graphics."],
+          "callout": "?  Field Manual     |     ESC  Save, Mute, Graphics", "calloutY": 24,
+          "clips": [{ "src": "review-campaign-ui", "mark": "manual", "off": 0.1, "hold": true }, { "src": "review-campaign-ui", "mark": "menu", "off": 0.1, "hold": true }] },
+        { "say": ["The trenches are waiting.", "Good luck, Commander."],
+          "clips": [{ "src": "trailer/entente", "mark": "behind" }] }
+      ]
+    }
+  ]
+}
