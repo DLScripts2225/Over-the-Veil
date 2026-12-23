@@ -27,3 +27,6 @@ Build/
 /*.exe
 /*.pck
 /.tmp.driveupload/
+
+# Python cache (asset pipeline)
+__pycache__/
