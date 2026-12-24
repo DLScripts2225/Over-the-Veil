@@ -106,8 +106,8 @@ public sealed partial class BattleSim
             if (target is null || !target.IsAlive) continue;
 
             float dist = atk.Position.DistanceTo(target.Position);
-            // Men halted or in a trench turn to face whoever they are fighting, so a flank shot means a second enemy, not a stale facing.
-            if (atk.IsStationary && dist <= MathF.Max(atk.Def.Range, 12f))
+            // Men halted or in a trench turn to face whoever they are fighting, unless fire from the front holds them in their trench.
+            if (atk.IsStationary && !IsHeldFromTheFront(atk) && dist <= MathF.Max(atk.Def.Range, 12f))
                 TurnToward(atk, (target.Position - atk.Position).Normalized(), dt * Rules.GarrisonTurnRate / 4.5f);
             float scale = (float)atk.AliveModels / atk.Def.ModelCount;
             float supPenalty = (atk.HexSurgeTimer > 0f ? 1f : 1f - 0.5f * (atk.Suppression / 100f)) * TiredMult(atk);
@@ -134,13 +134,9 @@ public sealed partial class BattleSim
             bool inMist = target.ConcealedTimer > 0f && dist > 10f;
             float concealMult = inMist ? Rules.MistRifleDamageMult : target.IsConcealed && dist > 10f ? 0.45f : 1f;
 
-            // Directional flanking: frontDot < 0.25 = flank, < -0.35 = rear
-            var dirToAtk = (atk.Position - target.Position).Normalized();
-            float frontDot = target.Facing.X * dirToAtk.X + target.Facing.Z * dirToAtk.Z;
-            bool inPillbox = target.CurrentCover is CoverState.Pillbox or CoverState.BreachedPillbox; // walls and slits on every side
-            bool isRear = !inPillbox && frontDot < -0.35f;
-            bool isFlank = !inPillbox && !isRear && frontDot < 0.25f;
-            float flankDmgMult = isRear ? 1.35f : (isFlank ? 1.20f : 1f);
+            bool inPillbox = IsInPillbox(target);
+            var angle = AngleOf(target, atk.Position);
+            float flankDmgMult = angle switch { FireAngle.Rear => Rules.RearDamageMult, FireAngle.Flank => Rules.FlankDamageMult, _ => 1f };
             float blindMult = atk.BlindedTimer > 0f ? 0.55f : 1f;
 
             if (dist <= MeleeReach(target))
@@ -159,6 +155,7 @@ public sealed partial class BattleSim
                 };
                 float meleeDps = DefenseMult(atk, target) * atk.Def.MeleeDps * scale * supPenalty * wardMult * elanMult * chargeMult * colossusMult * flankDmgMult * parapetMult;
                 int lost = target.ApplyDamage(meleeDps * dt);
+                NoteFire(atk, target, angle);
                 OnModelsLost(target, lost);
                 if (target.HexSurgeTimer <= 0f)
                     target.Suppression = Math.Min(100f, target.Suppression + (atk.Def.Has(UnitTrait.BlindingCharge) ? 24f : 12f) * dt);
@@ -170,11 +167,12 @@ public sealed partial class BattleSim
             {
                 bool ap = atk.Def.Has(UnitTrait.ArmorPiercing) || target.CorrodedTimer > 0f;
                 float armorMult = ap ? 1f : 1f - target.Def.Armor / 100f;
-                bool ignoresCover = !inPillbox && (isFlank || isRear
+                bool ignoresCover = !inPillbox && (angle != FireAngle.Front
                     || atk.Def.Has(UnitTrait.Indirect)
                     || atk.Def.Has(UnitTrait.HighArcBombard)
                     || (atk.Def.Has(UnitTrait.TrenchRaiders) && dist <= 7f));
                 float coverMult = ignoresCover ? 1f : FrontCoverMult(target.CurrentCover, target.IsInGunPit, target.IsGoneToGround, Rules);
+                if (!ignoresCover && IsAlongTrench(target, atk.Position)) coverMult = 1f - (1f - coverMult) * Rules.EnfiladeCoverShare;
                 coverMult *= PostureRifleMult(target.Stance, target.IsGoneToGround, target.CurrentCover, Rules);
                 if (!atk.Def.Has(UnitTrait.Indirect) && !atk.Def.Has(UnitTrait.HighArcBombard))
                     coverMult *= ScreenRifleMult(target.IsInWoods || target.IsByWalls, target.CurrentCover, Rules);
@@ -208,12 +206,8 @@ public sealed partial class BattleSim
                 int lost = target.ApplyDamage(dps * dt);
                 OnModelsLost(target, lost);
 
-                if ((isFlank || isRear) && !target.Def.IsUnbreakable && !target.IsRouted)
-                {
-                    float flankShock = (isRear ? 15f : 8f) * (target.Def.Has(UnitTrait.FierceResolve) ? 0.65f : 1f);
-                    target.Morale = Math.Max(0f, target.Morale - flankShock * dt);
-                    if (target.Morale <= 0f) { target.IsRouted = true; CancelDigHastyTrench(target); LeaveTrench(target); }
-                }
+                NoteFire(atk, target, angle);
+                ShakeByFlankFire(target, angle, dt);
 
                 // The landship's six-pounders fire straight into the slits: it is what the Entente has against concrete.
                 if (inPillbox && atk.Def.Has(UnitTrait.TrenchCrosser) && atk.Def.Has(UnitTrait.Armored)) DamageTrench(target.GarrisonTrenchId, dt / 12f);

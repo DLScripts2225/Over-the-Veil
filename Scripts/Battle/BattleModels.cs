@@ -204,6 +204,13 @@ public sealed class SquadState
     /// <summary>Guns standing still are in a sandbagged pit; on the move they have no cover.</summary>
     public bool IsInGunPit => Def.Has(UnitTrait.Artillery) && IsCombatEffective && IsStationary && CurrentSpeed < 0.15f;
     public bool FlankAssigned { get; set; }
+    /// <summary>Runs while enemies fire at the squad from its front (BattleSim.Flanking).</summary>
+    public float FrontFireTimer { get; set; }
+    /// <summary>Runs while the squad is hit from the side or rear, by the enemy named below.</summary>
+    public float FlankedTimer { get; set; }
+    public string? FlankedById { get; set; }
+    public bool IsHitFromRear { get; set; }
+    public bool IsFlanked => FlankedTimer > 0f && IsAlive;
     /// <summary>Halted outside a trench long enough to lie down or kneel (BattleSim.GoToGround).</summary>
     public bool IsGoneToGround { get; set; }
     public float HaltedSeconds { get; set; }

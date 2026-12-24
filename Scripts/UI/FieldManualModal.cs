@@ -105,6 +105,12 @@ public partial class FieldManualModal : Control
                 "• Right-Click + Drag: Sets custom formation width and facing direction.\n" +
                 "• Cover: Before you right-click, each squad's new place shows how much less harm rifles would do there: red in the open, amber for light cover, green for good cover. The label at the cursor adds the figure for shells.\n" +
                 $"• Shell Holes: Riflemen sent into one lie and kneel around its rim and suffer {(1f - Rules.ShellHoleRifleDamageMult) * 100f:0}% less from rifles and half as much from shells. Woods and walls take off {(1f - Rules.WoodsRifleDamageMult) * 100f:0}% more. Trenches and pillboxes are best."),
+            ("Flanking",
+                $"• Why: Fire from the side does {(Rules.FlankDamageMult - 1f) * 100f:0}% more harm, from behind {(Rules.RearDamageMult - 1f) * 100f:0}% more. It passes every cover but a pillbox's and soon breaks the men's nerve.\n" +
+                "• How: It takes two squads. Men turn to face a lone attacker, but in a trench under fire from the front they cannot turn. Pin them with one squad and send another round.\n" +
+                $"• Along the Trench: From ground you have taken, fire along the line at the next garrison. Even when it faces you, its trench protects only {Rules.EnfiladeCoverShare * 100f:0}% as well.\n" +
+                "• Signs: \"Flanks...\" under the cover figure means the squad would hit that enemy from the side at its new place. \"Flanked\" on a badge means the squad is being hit that way now.\n" +
+                "• Defending: Shoot the squad that is going round, or send a reserve at it. Your neighbouring trenches have the best view of it."),
             ("Tactical Pause, Trench Warfare & Stances",
                 "• Start Paused: Every trench battle begins in Tactical Pause. Issue move, garrison, assault, and mortar orders freely — ground lines and markers preview all queued plans. Press SPACE or click PLAY to begin.\n" +
                 "• Stances: Hold Fire, Dug-In (defensive cover), Charge, Fall Back, and Over the Top! (vaults parapets to assault forward).\n" +

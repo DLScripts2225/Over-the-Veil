@@ -10,6 +10,7 @@ public static class SquadText
         sq.IsRouted ? "Fleeing"
         : sq.IsDiggingHastyTrench ? $"Digging, {sq.DigProgress * 100f:0}% done"
         : sq.IsPinned ? "Pinned down"
+        : sq.IsFlanked ? sq.IsHitFromRear ? "Hit from behind" : "Hit from the side"
         : sq.IsRepairing ? $"Repairing trench, {sq.TrenchCondition * 100f:0}%"
         : Place(sq);
 

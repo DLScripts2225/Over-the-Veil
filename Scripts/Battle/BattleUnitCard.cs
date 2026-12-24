@@ -46,7 +46,7 @@ public partial class BattleUnitCard : Button
     {
         Select(selected);
         float health = sq.TotalHp / Math.Max(1f, sq.Def.TotalHp);
-        bool trouble = sq.IsRouted || sq.IsPinned;
+        bool trouble = sq.IsRouted || sq.IsPinned || sq.IsFlanked;
         Write(_status, SquadText.Status(sq), trouble ? UiParts.Bad : Calm);
         Write(_count, SquadText.Men(sq), UiKit.Parchment);
         _health.Set(health, UiParts.ByShare(health));

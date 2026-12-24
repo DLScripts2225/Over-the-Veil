@@ -184,6 +184,7 @@ public sealed partial class BattleSim
         UpdateHastyDigging(dt);
         using (PerfProbe.Time(PerfSection.Sim_Cover)) UpdateCoverStates();
         UpdateGoneToGround(dt);
+        UpdateFlankTimers(dt);
         using (PerfProbe.Time(PerfSection.Sim_Combat)) UpdateCombat(dt);
         UpdateMoraleAndSuppression(dt);
         UpdateTrenchRepair(dt);

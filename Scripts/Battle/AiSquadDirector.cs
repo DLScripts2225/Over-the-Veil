@@ -13,6 +13,7 @@ public enum AiSquadRole
     Reserve,
     TakeCover,
     Artillery,
+    Flank,
 }
 
 /// <summary>Lasting tactical assignment bound to a specific squad ID so other squads never shift its sector.</summary>
@@ -31,6 +32,8 @@ public sealed class AiSquadAssignment
     public float NextThinkAt { get; set; }
     public float CounterAttackEndAt { get; set; }
     public bool UrgentPending { get; set; }
+    /// <summary>The garrison this squad has gone round to (AiFlanking).</summary>
+    public string? FlankTargetId { get; set; }
 
     public AiSquadAssignment(string squadId) => SquadId = squadId;
 }
@@ -282,12 +285,18 @@ public static class AiSquadDirector
             int countInSector = sectorCounts[chosen.Id]++;
             // Within a sector group, first 2 squads Assault while 3rd squad starts as Support (covering fire).
             bool isSupport = countInSector == 2 && s.Def.HasRanged && !s.Def.Has(UnitTrait.Armored) && !s.Def.Has(UnitTrait.TrenchRaiders);
-            a.Role = isSupport ? AiSquadRole.Support : AiSquadRole.Assault;
+            // One squad goes round the garrison's side while the first keeps it busy in front.
+            bool isFlanker = countInSector >= 1 && AiFlanking.Suits(s.Def) && CountRole(sim, plan, chosen.Id, AiSquadRole.Flank) < sim.Rules.AiFlankersPerSector
+                && AiFlanking.GarrisonOf(sim, chosen, aiSide) is not null;
+            if (isFlanker) isSupport = false;
+            a.FlankTargetId = null;
+            a.Role = isFlanker ? AiSquadRole.Flank : isSupport ? AiSquadRole.Support : AiSquadRole.Assault;
             a.ResumeRole = a.Role;
             a.SectorId = chosen.Id;
             a.ResumeSectorId = chosen.Id;
             a.AssignedAt = now;
             a.MinHoldUntil = now + DefaultMinHoldSeconds;
+            if (isFlanker) { a.ReservedSpot = s.Position; continue; } // AiFlanking picks the spot
             Vec2 anchor = isSupport ? chosen.Position - atkFacing * 12f : chosen.Position;
             a.ReservedSpot = sim.SlotPlanner.ReserveSpot(
                 s.Id, anchor, atkFacing, s.FootprintHalfWidth, s.FootprintHalfDepth, sim, $"atk_{chosen.Id}");
@@ -449,7 +458,7 @@ public static class AiSquadDirector
             if (a.Role == AiSquadRole.Reserve)
             {
                 // Keep reserve staged behind the line until assault group suffers losses or takes objective.
-                bool needsReinforce = CountGroupAlive(sim, plan, objTarget.Id, AiSquadRole.Assault) < 2;
+                bool needsReinforce = CountRole(sim, plan, objTarget.Id, AiSquadRole.Assault) + CountRole(sim, plan, objTarget.Id, AiSquadRole.Flank) < 2;
                 if (needsReinforce)
                 {
                     a.Role = AiSquadRole.Assault;
@@ -484,6 +493,12 @@ public static class AiSquadDirector
             }
 
             AiSquadSmoke.TryScreenAssault(sim, s);
+
+            if (a.Role == AiSquadRole.Flank)
+            {
+                if (AiFlanking.Step(sim, s, a, objTarget)) continue;
+                a.Role = a.ResumeRole = AiSquadRole.Assault; // the way in is open
+            }
 
             // Assault role: move cleanly to reserved non-overlapping spot inside sector capture zone.
             var spot = sim.SlotPlanner.ReserveSpot(
@@ -674,7 +689,7 @@ public static class AiSquadDirector
             {
                 if (s.IsInTrench)
                 {
-                    var target = BattleAi.SelectBestTarget(sim, s);
+                    var target = AiFlanking.EnemyOnAFlank(sim, s, s.Def.Range) ?? BattleAi.SelectBestTarget(sim, s);
                     if (target is not null && s.Position.DistanceTo(target.Position) <= s.Def.Range)
                         s.TargetSquadId = target.Id;
                     if (s.Id == plan.ActivePlugGapSquadId) plan.ActivePlugGapSquadId = null;
@@ -705,6 +720,9 @@ public static class AiSquadDirector
             {
                 continue;
             }
+
+            if (AiFlanking.TryGuardFlank(sim, s)) continue;
+            if (s.Order == OrderKind.Attack && s.Def.HasRanged) s.Order = OrderKind.Hold; // the flank is safe again
 
             // 6. Ungarrisoned infantry take the nearest open friendly trench (front first, then Command).
             if (s.Order == OrderKind.Hold && s.Def.CanGarrison)
@@ -892,7 +910,7 @@ public static class AiSquadDirector
         return count;
     }
 
-    private static int CountGroupAlive(BattleSim sim, AiSidePlanState plan, string sectorId, AiSquadRole role)
+    private static int CountRole(BattleSim sim, AiSidePlanState plan, string sectorId, AiSquadRole role)
     {
         int count = 0;
         foreach (var a in plan.Assignments.Values)

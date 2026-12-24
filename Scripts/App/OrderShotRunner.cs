@@ -145,6 +145,7 @@ public static class OrderShotRunner
         GD.Print($"[Orders] shift+right-click: {OrderPlanner.IntentOf(mine[0])}");
         Press(Key.Shift, false);
         battle.SelectSquads(new[] { mine[1].Id });
+        await Hover(enemy.Position + new Vec2(-13f, 0f), "orders_mark_flank.png");
         await Hover(enemy.Position, "orders_mark_attack.png");
         await click(screen(enemy.Position), MouseButton.Right);
         GD.Print($"[Orders] right-click on the enemy: {OrderPlanner.IntentOf(mine[1])}");

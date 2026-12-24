@@ -79,6 +79,14 @@ public sealed record BattleRulesConfig(
     float SquadSmokeRadius = 7f,
     float SquadSmokeDuration = 12f,
     float SquadSmokeFlightSeconds = 1.2f,
+    // Flanking (BattleSim.Flanking)
+    float FlankDamageMult = 1.20f,
+    float RearDamageMult = 1.35f,
+    float FlankFireShock = 8f,               // morale a second
+    float RearFireShock = 15f,
+    bool FrontFireHoldsGarrison = true,      // men in a trench under fire from the front cannot turn to a second enemy
+    float EnfiladeCoverShare = 0.5f,         // share of its cover a trench keeps against fire along it that the men do face
+    int AiFlankersPerSector = 1,             // of the up to three squads the attacking AI sends to a sector
     // Spells
     float ArcTempestDamage = 145f,
     float ArcTempestSuppression = 10f,

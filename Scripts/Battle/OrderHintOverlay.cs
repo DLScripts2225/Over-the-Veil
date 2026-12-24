@@ -62,6 +62,11 @@ public partial class OrderHintOverlay : Control
         var at = centre + new Vector2(-width * 0.5f, 5f);
         DrawStringOutline(_bold, at, text, HorizontalAlignment.Left, -1f, 14, 6, new Color(0.04f, 0.04f, 0.05f, 0.9f));
         DrawString(_bold, at, text, HorizontalAlignment.Left, -1f, 14, colour.Lightened(0.25f));
+        if (_sim.FlankedFrom(squad, spot.At) is not { } enemy) return;
+        string flank = $"Flanks {enemy.Name}";
+        at += new Vector2((width - _bold.GetStringSize(flank, HorizontalAlignment.Left, -1f, 13).X) * 0.5f, 16f);
+        DrawStringOutline(_bold, at, flank, HorizontalAlignment.Left, -1f, 13, 6, new Color(0.04f, 0.04f, 0.05f, 0.9f));
+        DrawString(_bold, at, flank, HorizontalAlignment.Left, -1f, 13, WarRoomTheme.BrassBright);
     }
 
     /// <summary>A small brass shield over places where the squad would be entrenched.</summary>
@@ -91,7 +96,7 @@ public partial class OrderHintOverlay : Control
         {
             int charging = spots.Count(s => _sim.GetSquad(s.SquadId) is { } q && OrderPlanner.IsCharge(OrderIntent.Attack, q.Def));
             string verb = charging == 0 ? "Fire on" : charging == spots.Count ? "Charge" : "Attack";
-            return ($"{verb} {_sim.GetSquad(_plan.EnemyId!)?.Name}{who}", "");
+            return ($"{verb} {_sim.GetSquad(_plan.EnemyId!)?.Name}{who}", AngleDetail());
         }
         if (_plan.Intent == OrderIntent.AttackMove) return ($"Advance and engage{who}", "Halts to fight whoever comes in range");
         if (_plan.Intent == OrderIntent.Assault) return ($"Storm this trench{who}", "No cover on the way");
@@ -101,6 +106,16 @@ public partial class OrderHintOverlay : Control
         string rifles = Range(spots.Min(s => s.Cover.RiflePercent), spots.Max(s => s.Cover.RiflePercent));
         string shells = Range(spots.Min(s => s.Cover.ShellPercent), spots.Max(s => s.Cover.ShellPercent));
         return (title, $"Cover: {rifles} from rifles, {shells} from shells");
+    }
+
+    /// <summary>The side a squad already in range would hit the enemy from; those further off may still come from anywhere.</summary>
+    private string AngleDetail()
+    {
+        if (_sim.GetSquad(_plan.EnemyId!) is not { } enemy) return "";
+        foreach (var spot in _plan.Spots)
+            if (_sim.GetSquad(spot.SquadId) is { } s && s.Position.DistanceTo(enemy.Position) <= s.Def.Range
+                && _sim.AngleWords(enemy, s.Position) is { Length: > 0 } words) return words;
+        return "";
     }
 
     private static string Range(int low, int high) => low == high ? $"{low}%" : $"{low} to {high}%";
