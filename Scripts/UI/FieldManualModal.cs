@@ -80,6 +80,10 @@ public partial class FieldManualModal : Control
                 "• Zone of Control (ZoC): Moving within 2.6 units of an enemy army triggers an immediate Battle Clash.\n" +
                 "• City Capture: Every enemy city has a garrison of 3 to 5 regiments, even with no army in it. An army standing in its own city fights beside the garrison. Beat them to take the city.\n" +
                 $"• Field Actions: While in friendly territory, armies can Reinforce Damaged Regiments (up to 1/{Campaign.CampaignSim.TurnsToRebuildRegiment} of full strength per turn) and resupply Carried Munitions. Nearby friendly armies can Merge."),
+            ("Two Armies in One Attack",
+                $"• A second army within {Campaign.AttackSupport.Radius:0} units of the battle that can still march there joins your attack, up to {Campaign.AttackSupport.MaxRegiments} regiments in all. The first {Campaign.Army.MaxRegiments} start in the trenches; call up the rest under Reinforcements.\n" +
+                "• Move the second army close first and keep some of its march. It shares the losses, is tired afterwards and goes back to where it stood. The switch above the buttons leaves it out.\n" +
+                "• The enemy does the same. Defenders get no second army, but a city's garrison fights beside the army standing in it."),
             ("Before a Battle",
                 "• Take Command: Launches the 3D tactical trench battle with your carried Munitions.\n" +
                 $"• Aether for Battle: An army you command yourself can bring a third of your campaign Aether, at most {Campaign.CampaignSim.MaxAetherForBattle}. Each point becomes {Campaign.CampaignSim.BattleAetherPerCampaignAether:0.0} for spells. Turn it off with the switch above the buttons.\n" +

@@ -42,7 +42,7 @@ public partial class BattleWindow : PanelContainer
             c.QueueFree();
         }
 
-        var attacker = sim.ArmyById(clash.AttackerArmyId)!;
+        var attacker = sim.PendingAttackers();
         var defender = sim.PendingDefenders();
         bool attacking = attacker.Owner == sim.PlayerAlliance;
         var (mine, theirs) = attacking ? (attacker, defender) : (defender, attacker);
@@ -63,6 +63,7 @@ public partial class BattleWindow : PanelContainer
         UiKit.StyleButton(fight, accent: true);
         void NameThePrice() => fight.Text = cost > 0 && _takeAether ? $"Take command, {cost} Aether" : "Take command";
         NameThePrice();
+        if (attacking && sim.PossibleSupport() is { } second) _box.AddChild(SupportSwitch(sim, second));
         if (cost > 0) _box.AddChild(AetherSwitch(cost, gain, NameThePrice));
 
         var buttons = UiParts.Row(12);
@@ -71,6 +72,26 @@ public partial class BattleWindow : PanelContainer
         buttons.AddChild(Choice("Auto-resolve", 170, () => AutoPressed?.Invoke(), "Settles the battle at once by the odds shown here. Costs no Aether."));
         buttons.AddChild(fight);
         _box.AddChild(buttons);
+    }
+
+    /// <summary>Whether the army nearby joins. It takes losses and uses its march, so that is for the player to say.</summary>
+    private CheckButton SupportSwitch(CampaignSim sim, Army second)
+    {
+        var button = new CheckButton
+        {
+            Text = $"{second.Name} joins the attack: up to {AttackSupport.MaxRegiments} regiments in all, those after the first {Army.MaxRegiments} as reserves",
+            ButtonPressed = sim.PendingSupport() is not null,
+            FocusMode = FocusModeEnum.None,
+            SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+            TooltipText = "It shares the losses, uses up its march and returns to where it stands now.",
+        };
+        button.AddThemeFontSizeOverride("font_size", 15);
+        button.Toggled += on =>
+        {
+            sim.SetPendingSupport(on);
+            Callable.From(() => Refresh(sim)).CallDeferred();
+        };
+        return button;
     }
 
     private static CheckButton AetherSwitch(int cost, float gain, Action onChanged)

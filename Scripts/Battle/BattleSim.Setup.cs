@@ -6,7 +6,7 @@ using OverTheVeil.Magic;
 // Building the field, spawning both sides and calling up reserves.
 public sealed partial class BattleSim
 {
-    private void InitializeAssaultMomentum(IReadOnlyList<BattleRegimentSpec> attackerSpecs)
+    private void InitializeAssaultMomentum(IEnumerable<BattleRegimentSpec> attackerSpecs)
     {
         float totalWeight = 0f;
         foreach (var spec in attackerSpecs)

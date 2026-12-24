@@ -35,6 +35,7 @@ public sealed record PlaytestRun(
 public static class PlaytestRunner
 {
     public const float StepSeconds = 0.05f;
+    private const int Line = OverTheVeil.Campaign.Army.MaxRegiments; // the rest come as reserves
 
     public static PlaytestSummary Run(PlaytestConfig cfg, Action<string>? log = null)
     {
@@ -76,11 +77,13 @@ public static class PlaytestRunner
         int battleSeed = cfg.MapMode == PlaytestMapMode.Varied ? cfg.Seed * 1000 + runIndex + 1 : 0;
 
         var setup = new BattleSetup("playtest", "Playtest", atkAlliance, defAlliance,
-            atkRegs, defRegs, null,
+            atkRegs.Take(Line).ToList(), defRegs.Take(Line).ToList(), null,
             TerrainType: cfg.Terrain,
             AttackerMunitions: cfg.Munitions,
             DefenderMunitions: cfg.Munitions,
             DefenderFortLevel: cfg.FortLevel,
+            AttackerReserves: atkRegs.Count > Line ? atkRegs.Skip(Line).ToList() : null,
+            DefenderReserves: defRegs.Count > Line ? defRegs.Skip(Line).ToList() : null,
             BattleSeed: battleSeed,
             Rules: cfg.Rules,
             WarYear: cfg.WarYear);

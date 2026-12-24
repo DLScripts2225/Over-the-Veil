@@ -3,7 +3,8 @@ namespace OverTheVeil.Campaign;
 using OverTheVeil.Core;
 
 /// <summary>Who an attack would meet and the odds on arrival, tired from the march.</summary>
-public sealed record AttackForecast(Army Defender, CombatOddsEstimate Odds, bool ArrivesThisTurn);
+/// <param name="Attackers">The marching army, and the second one that would join it.</param>
+public sealed record AttackForecast(Army Attackers, Army Defender, CombatOddsEstimate Odds, bool ArrivesThisTurn);
 
 // What the player is told before deciding. It follows the same path as the orders themselves, so the two cannot disagree.
 public sealed partial class CampaignSim
@@ -114,7 +115,7 @@ public sealed partial class CampaignSim
     public CombatOddsEstimate EstimatePendingOdds()
     {
         var clash = WaitingClash();
-        return Odds(ArmyById(PendingClash!.AttackerArmyId)!, clash);
+        return Odds(PendingAttackers(), clash);
     }
 
     /// <summary>The battle that marching on a hostile city or army would bring, or null if nobody would fight.</summary>
@@ -134,12 +135,13 @@ public sealed partial class CampaignSim
                 tired.RestoreState(army.Fatigue, false, null);
                 tired.Regiments.AddRange(army.Regiments);
                 tired.SpendMovement(step.SpentMp, step.HitTurnLimit);
-                return new AttackForecast(now.Force, Odds(tired, now), true);
+                var force = AttackSupport.Join(tired, AttackSupport.For(army, step.Reached, Armies, WarYear), WarYear);
+                return new AttackForecast(force, now.Force, Odds(force, now), true);
             }
         }
         var near = EuropeMapData.NearestCity(target.X, target.Z);
         string? city = target.DistanceTo(new SectorPoint(near.X, near.Z)) <= CitySnapRadius ? near.Id : null;
-        return FindClash(army, target, city) is { } later ? new AttackForecast(later.Force, Odds(army, later), false) : null;
+        return FindClash(army, target, city) is { } later ? new AttackForecast(army, later.Force, Odds(army, later), false) : null;
     }
 
     /// <summary>What a regiment costs this army: a quarter more money outside a city.</summary>

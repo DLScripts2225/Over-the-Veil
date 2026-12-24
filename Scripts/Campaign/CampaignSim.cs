@@ -9,7 +9,8 @@ public sealed record PendingClash(
     string AttackerArmyId,
     string DefenderArmyId,
     SectorPoint? AttackerOrigin = null,
-    bool IsCityAssault = false);
+    bool IsCityAssault = false,
+    string? SupportArmyId = null); // the second army in the attack; null in older saves
 
 /// <summary>Pure C# turn-based campaign simulation over 1914 Europe.</summary>
 public sealed partial class CampaignSim
@@ -171,7 +172,8 @@ public sealed partial class CampaignSim
                     ? $"{army.Name} intercepts {defender.Name} near {place}!"
                     : $"{army.Name} assaults {place}, held by {defender.Name} and the garrison!";
             }
-            PendingClash = new PendingClash(clash.CityId, army.Id, defender.Id, origin, clash.IsCityAssault);
+            PendingClash = new PendingClash(clash.CityId, army.Id, defender.Id, origin, clash.IsCityAssault,
+                AttackSupport.For(army, dest, Armies, WarYear)?.Id);
             return MoveOutcome.BattlePending;
         }
 
@@ -457,7 +459,7 @@ public sealed partial class CampaignSim
     public BattleSetup CreateBattleSetup(bool spendAether = true)
     {
         var clash = PendingClash ?? throw new InvalidOperationException("No pending clash.");
-        var atk = ArmyById(clash.AttackerArmyId)!;
+        var atk = PendingAttackers();
         var def = PendingDefenders();
         var city = EuropeMapData.GetCity(clash.SectorId);
         string terrain = EuropeMapData.SampleTerrainKind(def.WorldPos.X, def.WorldPos.Z).ToString().ToLowerInvariant();
@@ -483,7 +485,7 @@ public sealed partial class CampaignSim
             city.Name,
             atk.Owner,
             def.Owner,
-            atk.Regiments.Select(r => new BattleRegimentSpec(r.UnitId, r.CurrentModels)).ToList(),
+            CityDefence.Deployed(atk),
             CityDefence.Deployed(def),
             outcome => ApplyBattleOutcome(outcome),
             PlayerSide: _state.PlayerAlliance,
@@ -496,6 +498,7 @@ public sealed partial class CampaignSim
             DefenderFatigue: ToTier(def.Fatigue),
             AttackerAetherBonus: atkAetherBonus,
             DefenderAetherBonus: defAetherBonus,
+            AttackerReserves: CityDefence.Reserves(atk),
             DefenderReserves: CityDefence.Reserves(def),
             AttackerName: atk.Name,
             DefenderName: def.Name,
@@ -508,13 +511,14 @@ public sealed partial class CampaignSim
     {
         var clash = PendingClash ?? throw new InvalidOperationException("No pending clash.");
         var atk = ArmyById(clash.AttackerArmyId)!;
+        var (support, attackers) = (PendingSupport(), PendingAttackers());
         var waiting = WaitingClash();
         var (def, force) = (waiting.Defender, waiting.Force);
         int fortLevel = clash.IsCityAssault ? Provinces.GetCity(clash.SectorId).FortLevel : 0;
         var terrain = EuropeMapData.SampleTerrainKind(def.WorldPos.X, def.WorldPos.Z);
-        float worksLost = FortWorks.FromAssault(atk, WarYear);
+        float worksLost = FortWorks.FromAssault(attackers, WarYear);
         var res = AutoResolve.Resolve(
-            atk, force, _rng, fortLevel, terrain, force.IsEntrenched,
+            attackers, force, _rng, fortLevel, terrain, force.IsEntrenched,
             IsAetherStarved(atk.Owner), IsAetherStarved(def.Owner), WarYear);
         if (waiting.Garrison is not null) CityDefence.Settle(force, def, waiting.Garrison);
         int harvest = Math.Min(10, (res.AttackerLosses + res.DefenderLosses) / 25);
@@ -523,7 +527,7 @@ public sealed partial class CampaignSim
             _state.AddResources(atk.Owner, 0, harvest);
             if (!def.IsGarrison) _state.AddResources(def.Owner, 0, harvest);
         }
-        string orderNews = FinalizeClash(atk, def, waiting.Garrison, clash.SectorId, res.AttackerWon, clash.IsCityAssault);
+        string orderNews = FinalizeClash(SettleSupport(attackers, atk, support), def, waiting.Garrison, clash.SectorId, res.AttackerWon, clash.IsCityAssault);
         string fortNews = ShellFort(clash, worksLost) + orderNews;
         var (ourLosses, theirLosses) = atk.Owner == _state.PlayerAlliance ? (res.AttackerLosses, res.DefenderLosses) : (res.DefenderLosses, res.AttackerLosses);
         LastLog = TellOutcome(clash, atk, def, res.AttackerWon, $"We lost {ourLosses} men, they lost {theirLosses}.{fortNews}");
@@ -535,12 +539,13 @@ public sealed partial class CampaignSim
         if (PendingClash is null) return;
         var clash = PendingClash;
         var atk = ArmyById(clash.AttackerArmyId)!;
+        var (support, attackers) = (PendingSupport(), PendingAttackers());
         var waiting = WaitingClash();
         var (def, force) = (waiting.Defender, waiting.Force);
 
-        SyncModels(atk, outcome.AttackerSurvivingModels);
+        SyncModels(attackers, outcome.AttackerSurvivingModels);
         SyncModels(force, outcome.DefenderSurvivingModels);
-        atk.CarriedMunitions = Math.Max(0, outcome.AttackerMunitionsRemaining);
+        attackers.CarriedMunitions = Math.Max(0, outcome.AttackerMunitionsRemaining);
         force.CarriedMunitions = Math.Max(0, outcome.DefenderMunitionsRemaining);
         if (waiting.Garrison is not null) CityDefence.Settle(force, def, waiting.Garrison);
         if (atk.Fatigue == ArmyFatigue.Fresh) atk.SpendMovement(atk.FreeMp * 0.6f);
@@ -549,7 +554,7 @@ public sealed partial class CampaignSim
             _state.AddResources(atk.Owner, 0, outcome.AttackerAetherHarvest);
         if (!def.IsGarrison && outcome.DefenderAetherHarvest > 0)
             _state.AddResources(def.Owner, 0, outcome.DefenderAetherHarvest);
-        string orderNews = FinalizeClash(atk, def, waiting.Garrison, clash.SectorId, outcome.AttackerWon, clash.IsCityAssault);
+        string orderNews = FinalizeClash(SettleSupport(attackers, atk, support), def, waiting.Garrison, clash.SectorId, outcome.AttackerWon, clash.IsCityAssault);
         string fortNews = ShellFort(clash, FortWorks.FromBattle(outcome.DefenderWorksDamage)) + orderNews;
         LastLog = TellOutcome(clash, atk, def, outcome.AttackerWon, $"{outcome.WinReason}.{fortNews}");
     }

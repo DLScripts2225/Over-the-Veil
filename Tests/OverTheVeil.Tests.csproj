@@ -30,6 +30,9 @@
     <Compile Include="..\Scripts\Campaign\CampaignSim.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\CampaignSim.Advice.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\CampaignSim.Report.cs" LinkBase="Campaign" />
+    <Compile Include="..\Scripts\Campaign\CampaignSim.Support.cs" LinkBase="Campaign" />
+    <Compile Include="..\Scripts\Campaign\AttackSupport.cs" LinkBase="Campaign" />
+    <Compile Include="..\Scripts\Campaign\CampaignAiSupport.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\TurnReport.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\CampaignCues.cs" LinkBase="Campaign" />
     <Compile Include="..\Scripts\Campaign\ArmySize.cs" LinkBase="Campaign" />

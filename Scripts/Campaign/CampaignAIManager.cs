@@ -89,7 +89,8 @@ public sealed class CampaignAIManager
             }
             else
             {
-                targetPt = PickBestOffensiveTarget(army, armies, ai, isHostileTarget, provinces, warYear);
+                targetPt = PickBestOffensiveTarget(army, armies, ai, isHostileTarget, provinces, warYear)
+                    ?? CampaignAiSupport.StagingPoint(army, armies, provinces, warYear);
             }
 
             if (targetPt is null) continue;
@@ -297,7 +298,7 @@ public sealed class CampaignAIManager
         {
             var cp = new SectorPoint(c.X, c.Z);
             var def = armies.FirstOrDefault(e => e.Owner != ai && e.WorldPos.DistanceTo(cp) < 3.0f);
-            int winChance = CampaignAiOdds.WinChance(army, def, provinces.GetCity(c.Id), warYear);
+            int winChance = CampaignAiOdds.WinChance(CampaignAiSupport.ForceAt(army, cp, armies, warYear), def, provinces.GetCity(c.Id), warYear);
             if (winChance < CampaignAiOdds.MinAttackChance) continue;
 
             float dist = army.WorldPos.DistanceTo(cp);

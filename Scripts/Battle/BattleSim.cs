@@ -89,7 +89,7 @@ public sealed partial class BattleSim
         SpawnSide(setup.DefenderAlliance, setup.DefenderRegiments, setup.DefenderFatigue, isDefender: true);
         SeedReserves(setup.AttackerAlliance, setup.AttackerRegiments, setup.AttackerReserves);
         SeedReserves(setup.DefenderAlliance, setup.DefenderRegiments, setup.DefenderReserves);
-        InitializeAssaultMomentum(WithEscorts(setup.AttackerRegiments));
+        InitializeAssaultMomentum(WithEscorts(setup.AttackerRegiments).Concat(setup.AttackerReserves ?? []));
         Artillery.SyncBatteryStatusTags(this);
         UpdateCoverStates();
     }

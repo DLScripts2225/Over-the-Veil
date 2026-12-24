@@ -30,10 +30,10 @@ public static class CampaignAiOdds
     }
 
     /// <summary>True if the enemy army nearest to <paramref name="reached"/> is worth fighting.</summary>
-    public static bool ShouldFightBlocker(Army army, SectorPoint reached, IEnumerable<Army> armies, ProvinceManager provinces, int warYear = WarCalendar.StartYear)
+    public static bool ShouldFightBlocker(Army army, SectorPoint reached, IReadOnlyCollection<Army> armies, ProvinceManager provinces, int warYear = WarCalendar.StartYear)
     {
         var blocker = armies.Where(e => e.Owner != army.Owner).MinBy(e => e.WorldPos.DistanceTo(reached));
-        return blocker is null || WinChance(army, blocker, provinces.GetCity(blocker.SectorId), warYear) >= MinBlockedChance;
+        return blocker is null || WinChance(CampaignAiSupport.ForceAt(army, reached, armies, warYear), blocker, provinces.GetCity(blocker.SectorId), warYear) >= MinBlockedChance;
     }
 
     /// <summary>True if no other friendly field army is closer to the city, so only one army answers a threat.</summary>

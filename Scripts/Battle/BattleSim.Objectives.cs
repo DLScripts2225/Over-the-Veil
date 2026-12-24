@@ -128,9 +128,9 @@ public sealed partial class BattleSim
             return;
         }
 
-        // A line with fresh men still behind it is not broken yet.
+        // A side with fresh men still behind it is not broken yet.
         bool defAlive = Reserves.Exists(r => r.Side == Setup.DefenderAlliance && !r.Deployed);
-        bool atkAlive = false;
+        bool atkAlive = Reserves.Exists(r => r.Side == Setup.AttackerAlliance && !r.Deployed);
         for (int i = 0; i < Squads.Count; i++)
         {
             var s = Squads[i];

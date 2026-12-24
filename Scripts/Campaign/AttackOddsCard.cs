@@ -31,7 +31,7 @@ public partial class AttackOddsCard : PanelContainer
             var colour = odds.WinChancePercent >= 58 ? UiParts.Good : odds.WinChancePercent >= 43 ? UiParts.Fair : UiParts.Bad;
             _box.AddChild(UiParts.Text($"{odds.WinChancePercent}% to win, {odds.Rating.ToLowerInvariant()}", 16, colour.Lightened(0.2f), bold: true));
             _box.AddChild(new MeterBar(odds.WinChancePercent / 100f, ArmyPlate.SideColour(army.Owner), 246f, 9f, ArmyPlate.SideColour(attack.Defender.Owner), 0.5f));
-            _box.AddChild(UiParts.Text($"{army.Name}: {odds.AttackerSquads} regiments, {odds.AttackerModels} men"));
+            _box.AddChild(UiParts.Text($"{attack.Attackers.Name}: {odds.AttackerSquads} regiments, {odds.AttackerModels} men"));
             _box.AddChild(UiParts.Text($"{attack.Defender.Name}: {odds.DefenderSquads} regiments, {odds.DefenderModels} men"));
             int fort = odds.FortLevel - (attack.Defender.IsEntrenched ? 1 : 0); // digging in counts as one level more
             string ground = odds.TerrainName;
