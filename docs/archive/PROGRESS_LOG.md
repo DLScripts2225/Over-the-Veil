@@ -2,6 +2,7 @@
 
 Entries moved out of `docs/PROGRESS.md`. Newest first. Brief paths named here now live in `docs/archive/`.
 
+- 2026-12-23: Orders reworked (`OrderPlanner`): lines show the real route, the cursor shows the order and cover % first, squads lie and kneel round shell holes (45% less rifle harm), guns fire only after a fire button. Tests pass. Next: play it; attackers win large battles 24% (was 33%).
 - 2026-12-23: Guns no longer die at the start: the AI aims at a battery only after 3 salvos and 20 s of ranging, or from within 20 m (`BattleSim.CounterBattery`); standing guns take 45% less harm. Balance holds. Tests pass. Next: confirm in a played battle.
 - 2026-12-23: Performance plan closed: step 3 declined. Opening frame 47 to 37 ms (first smoke cloud and all sounds made while loading). Fixed: a second battle used the first map's ground heights (`TerrainField.LayoutVersion`). Tests 353/353. Next: nothing open here.
 - 2026-12-23: Performance steps 1 and 2: the 16v16 battle runs at 43 fps instead of 32, 1% low 33 instead of 23, no cart or crater stalls (`HudMask`, `GroundNoise`, `BattleRehearsal`, lighter soldier shader and shadows). Same battle and picture. Tests 352/352.

@@ -44,6 +44,8 @@ public sealed class SectorAssaultPlan
                 sim.Artillery.TryOrderFire(sim, gun.Id, ArtilleryFireMode.PointBombardment, aim, aim);
         }
         BattleAi.CastBestSpell(sim, _side);
+        if (sim.ElapsedTime >= _bombardSeconds && sim.Reserves.FirstOrDefault(r => r.Side == _side && !r.Deployed) is { } next)
+            sim.TryDeployReserve(_side, next.Id); // the second army follows as fast as it can
         if (sim.ElapsedTime < _bombardSeconds) return;
 
         var assault = mine.Where(s => !s.Def.Has(UnitTrait.Artillery)).OrderBy(s => s.SpecIndex).ToList();

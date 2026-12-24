@@ -86,6 +86,8 @@
     <Compile Include="..\Scripts\Battle\Playtest\PlaytestCommander.cs" LinkBase="Battle\Playtest" />
     <Compile Include="..\Scripts\Battle\Playtest\ArmyPresets.cs" LinkBase="Battle\Playtest" />
     <Compile Include="..\Scripts\Battle\Playtest\PlaytestRunner.cs" LinkBase="Battle\Playtest" />
+    <Compile Include="..\Scripts\App\SectorAssaultPlan.cs" LinkBase="App" />
+    <Compile Include="..\Scripts\App\FrontAdvancePlan.cs" LinkBase="App" />
     <Compile Include="..\Scripts\Battle\Playtest\PlaytestWatch.cs" LinkBase="Battle\Playtest" />
     <Compile Include="..\Scripts\Magic\AetherPool.cs" LinkBase="Magic" />
     <Compile Include="..\Scripts\Magic\SpellBook.cs" LinkBase="Magic" />

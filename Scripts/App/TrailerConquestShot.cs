@@ -18,6 +18,8 @@ public static class TrailerConquestShot
         game.State.StartNewCampaign(Alliance.Entente);
         game.ResetCampaign();
         var campaign = game.EnsureCampaign();
+        var plan = new FrontAdvancePlan(game.State, campaign);
+        plan.PrepareAttack(ArmyId, CityId); // one regiment a turn: attacking at once would be hopeless
         var (screen, view) = await OpenCampaignAsync(game);
 
         TrailerShotRunner.SetHud(screen, false);
@@ -37,7 +39,6 @@ public static class TrailerConquestShot
         TrailerShotRunner.SetHud(screen, false);
         await TrailerShotRunner.Film(game, "metz_after", 105, t => MetzCamera(view, t));
 
-        var plan = new FrontAdvancePlan(game.State, campaign);
         for (int turn = 0; turn < 45 && !campaign.IsCampaignOver; turn++)
         {
             plan.PlayTurn();
